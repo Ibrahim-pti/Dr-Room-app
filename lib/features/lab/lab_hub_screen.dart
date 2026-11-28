@@ -1454,6 +1454,39 @@ class _LabHubScreenState extends State<LabHubScreen> {
     );
   }
 
+  String _localizeTestCategory(String raw) {
+    final lower = raw.trim().toLowerCase();
+    if (lower.isEmpty || lower == 'general' || lower == 'general test') {
+      return '';
+    }
+    if (lower == 'blood' || lower == 'hematology') return 'پشکنینی خوێن';
+    if (lower == 'hormones' || lower == 'hormone') return 'هۆرمۆنات';
+    if (lower == 'urine') return 'پشکنینی میز';
+    if (lower == 'biochemistry' || lower == 'chemistry') return 'کیمیایی';
+    if (lower == 'vitamins' || lower == 'vitamin') return 'ڤیتامینەکان';
+    return raw.trim();
+  }
+
+  String _localizeCity(String raw) {
+    switch (raw.trim().toLowerCase()) {
+      case 'erbil':
+      case 'hawler':
+        return 'هەولێر';
+      case 'sulaymaniyah':
+      case 'sulaimani':
+        return 'سلێمانی';
+      case 'duhok':
+      case 'dohuk':
+        return 'دهۆک';
+      case 'kirkuk':
+        return 'کەرکوک';
+      case 'halabja':
+        return 'هەڵەبجە';
+      default:
+        return raw.trim();
+    }
+  }
+
   void _showTestPricesModal() {
     showModalBottomSheet(
       context: context,
@@ -1604,21 +1637,31 @@ class _LabHubScreenState extends State<LabHubScreen> {
                                 final itemQty = cart.getItemQuantity(testId);
                                 final isTestInCart = itemQty > 0;
                                 final localizedDesc = _getLocalized(t, 'desc').trim();
-                                final categoryStr = (t['category'] ?? t['type'] ?? '').toString().trim();
-                                final cityStr = (t['city'] ?? '').toString().trim();
-                                final locationStr = (t['location'] ?? '').toString().trim();
+                                final labNameStr = (t['lab'] ?? '').toString().trim();
+                                final categoryLabel = _localizeTestCategory(
+                                  (t['category'] ?? t['type'] ?? '').toString(),
+                                );
+                                final rawLocation = (t['location'] ?? '').toString().trim();
+                                final cityLabel = _localizeCity((t['city'] ?? '').toString());
+                                final placeLabel = (rawLocation.isNotEmpty &&
+                                        rawLocation.toLowerCase() != labNameStr.toLowerCase())
+                                    ? rawLocation
+                                    : (cityLabel.isNotEmpty &&
+                                            cityLabel.toLowerCase() != labNameStr.toLowerCase()
+                                        ? cityLabel
+                                        : '');
                                 final homeSample = t['home_sample_collection'] == true;
                                 final discountInt = int.tryParse('${t['discount'] ?? 0}') ?? 0;
                                 final priceVal = (t['price'] as num?)?.toDouble() ?? 0.0;
                                 final origPriceVal = (t['original_price'] as num?)?.toDouble();
 
                                 return Container(
-                                  padding: const EdgeInsets.all(14),
+                                  padding: const EdgeInsets.all(15),
                                   decoration: BoxDecoration(
                                     color: isDark
                                         ? const Color(0xFF0F172A)
-                                        : const Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.circular(14),
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(18),
                                     border: Border.all(
                                       color: isTestInCart
                                           ? const Color(0xFF10B981)
@@ -1627,242 +1670,287 @@ class _LabHubScreenState extends State<LabHubScreen> {
                                               : const Color(0xFFE2E8F0)),
                                       width: isTestInCart ? 1.5 : 1,
                                     ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.03),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ],
                                   ),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
+                                      // Title + Optional Category / Discount badge
                                       Row(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  localizedTestName,
-                                                  style: TextStyle(
-                                                    fontFamily: 'Rabar',
-                                                    fontSize: 13.5,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: isDark
-                                                        ? Colors.white
-                                                        : const Color(0xFF0F172A),
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 3),
-                                                Text(
-                                                  locationStr.isNotEmpty
-                                                      ? '${'lab_hub_lab_label'.tr()} ${t['lab']} • $locationStr'
-                                                      : (cityStr.isNotEmpty
-                                                          ? '${'lab_hub_lab_label'.tr()} ${t['lab']} • $cityStr'
-                                                          : '${'lab_hub_lab_label'.tr()} ${t['lab']}'),
-                                                  style: const TextStyle(
-                                                    fontFamily: 'Rabar',
-                                                    fontSize: 11.5,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: Color(0xFF64748B),
-                                                  ),
-                                                ),
-                                                if (localizedDesc.isNotEmpty) ...[
-                                                  const SizedBox(height: 5),
-                                                  Text(
-                                                    localizedDesc,
-                                                    maxLines: 2,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                      fontFamily: 'Rabar',
-                                                      fontSize: 11.5,
-                                                      height: 1.4,
-                                                      color: isDark
-                                                          ? const Color(0xFF94A3B8)
-                                                          : const Color(0xFF475569),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ],
+                                            child: Text(
+                                              localizedTestName,
+                                              style: TextStyle(
+                                                fontFamily: 'Rabar',
+                                                fontSize: 14.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: isDark
+                                                    ? Colors.white
+                                                    : const Color(0xFF0F172A),
+                                              ),
                                             ),
                                           ),
-                                          const SizedBox(width: 8),
+                                          if (discountInt > 0) ...[
+                                            const SizedBox(width: 8),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFEC4899).withValues(alpha: 0.1),
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                '$discountInt% داشکاندن',
+                                                style: const TextStyle(
+                                                  fontFamily: 'Rabar',
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Color(0xFFEC4899),
+                                                ),
+                                              ),
+                                            ),
+                                          ] else if (categoryLabel.isNotEmpty) ...[
+                                            const SizedBox(width: 8),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF2563EB).withValues(alpha: 0.08),
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                categoryLabel,
+                                                style: const TextStyle(
+                                                  fontFamily: 'Rabar',
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Color(0xFF2563EB),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+
+                                      if (localizedDesc.isNotEmpty) ...[
+                                        const SizedBox(height: 5),
+                                        Text(
+                                          localizedDesc,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontFamily: 'Rabar',
+                                            fontSize: 12,
+                                            height: 1.45,
+                                            color: isDark
+                                                ? const Color(0xFF94A3B8)
+                                                : const Color(0xFF475569),
+                                          ),
+                                        ),
+                                      ],
+
+                                      const SizedBox(height: 8),
+                                      // Lab name, place, and home collection inline metadata
+                                      Wrap(
+                                        spacing: 10,
+                                        runSpacing: 4,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        children: [
                                           Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              Column(
-                                                crossAxisAlignment: CrossAxisAlignment.end,
-                                                children: [
-                                                  if (origPriceVal != null &&
-                                                      origPriceVal > priceVal)
-                                                    Text(
-                                                      Currency.format(origPriceVal),
-                                                      style: const TextStyle(
-                                                        fontFamily: 'Rabar',
-                                                        fontSize: 10.5,
-                                                        decoration: TextDecoration.lineThrough,
-                                                        color: Color(0xFF94A3B8),
-                                                      ),
-                                                    ),
-                                                  Container(
-                                                    padding: const EdgeInsets.symmetric(
-                                                      horizontal: 10,
-                                                      vertical: 6,
-                                                    ),
-                                                    decoration: BoxDecoration(
-                                                      color: const Color(
-                                                        0xFF10B981,
-                                                      ).withValues(alpha: 0.1),
-                                                      borderRadius: BorderRadius.circular(
-                                                        8,
-                                                      ),
-                                                    ),
-                                                    child: Text(
-                                                      Currency.format(priceVal),
-                                                      style: const TextStyle(
-                                                        fontFamily: 'Rabar',
-                                                        fontSize: 13,
-                                                        fontWeight: FontWeight.bold,
-                                                        color: Color(0xFF10B981),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
+                                              const Icon(Iconsax.hospital, size: 13, color: Color(0xFF64748B)),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                placeLabel.isNotEmpty
+                                                    ? '$labNameStr • $placeLabel'
+                                                    : labNameStr,
+                                                style: const TextStyle(
+                                                  fontFamily: 'Rabar',
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Color(0xFF64748B),
+                                                ),
                                               ),
-                                              const SizedBox(width: 6),
-                                              isTestInCart
-                                                  ? Container(
-                                                      decoration: BoxDecoration(
-                                                        color: const Color(0xFF10B981).withValues(alpha: 0.1),
-                                                        borderRadius: BorderRadius.circular(10),
-                                                        border: Border.all(
-                                                          color: const Color(0xFF10B981).withValues(alpha: 0.3),
-                                                          width: 1,
-                                                        ),
-                                                      ),
-                                                      child: Row(
-                                                        mainAxisSize: MainAxisSize.min,
-                                                        children: [
-                                                          InkWell(
-                                                            borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
-                                                            onTap: () {
-                                                              _decrementTestInCart(t);
-                                                              setModalState(() {});
-                                                            },
-                                                            child: const Padding(
-                                                              padding: EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                                                              child: Icon(
-                                                                Icons.remove_rounded,
-                                                                size: 16,
-                                                                color: Color(0xFFEF4444),
-                                                              ),
-                                                            ),
-                                                          ),
-                                                          Padding(
-                                                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                                                            child: Text(
-                                                              '$itemQty',
-                                                              style: const TextStyle(
-                                                                fontFamily: 'Rabar',
-                                                                fontSize: 13,
-                                                                fontWeight: FontWeight.bold,
-                                                                color: Color(0xFF10B981),
-                                                              ),
-                                                            ),
-                                                          ),
-                                                          InkWell(
-                                                            borderRadius: const BorderRadius.horizontal(left: Radius.circular(9)),
-                                                            onTap: () {
-                                                              _addTestToCart(t);
-                                                              setModalState(() {});
-                                                            },
-                                                            child: const Padding(
-                                                              padding: EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                                                              child: Icon(
-                                                                Icons.add_rounded,
-                                                                size: 16,
-                                                                color: Color(0xFF2563EB),
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    )
-                                                  : IconButton(
-                                                      constraints: const BoxConstraints(),
-                                                      padding: const EdgeInsets.all(4),
-                                                      tooltip: 'lab_hub_select'.tr(),
-                                                      icon: const Icon(
-                                                        Iconsax.add_circle,
-                                                        color: Color(0xFF2563EB),
-                                                        size: 24,
-                                                      ),
-                                                      onPressed: () {
-                                                        _addTestToCart(t);
-                                                        setModalState(() {});
-                                                      },
-                                                    ),
                                             ],
                                           ),
-                                        ],
-                                      ),
-                                      if (categoryStr.isNotEmpty || homeSample || discountInt > 0) ...[
-                                        const SizedBox(height: 8),
-                                        Wrap(
-                                          spacing: 6,
-                                          runSpacing: 6,
-                                          children: [
-                                            if (categoryStr.isNotEmpty)
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                                decoration: BoxDecoration(
-                                                  color: const Color(0xFF2563EB).withValues(alpha: 0.08),
-                                                  borderRadius: BorderRadius.circular(8),
-                                                ),
-                                                child: Text(
-                                                  categoryStr,
-                                                  style: const TextStyle(
-                                                    fontFamily: 'Rabar',
-                                                    fontSize: 10.5,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: Color(0xFF2563EB),
-                                                  ),
-                                                ),
-                                              ),
-                                            if (homeSample)
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                                decoration: BoxDecoration(
-                                                  color: const Color(0xFF0D9488).withValues(alpha: 0.08),
-                                                  borderRadius: BorderRadius.circular(8),
-                                                ),
-                                                child: const Text(
-                                                  'وەرگرتنی نموونە لە ماڵەوە',
+                                          if (homeSample)
+                                            const Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(Iconsax.home_2, size: 13, color: Color(0xFF0D9488)),
+                                                SizedBox(width: 4),
+                                                Text(
+                                                  'نموونە لە ماڵەوە',
                                                   style: TextStyle(
                                                     fontFamily: 'Rabar',
-                                                    fontSize: 10.5,
+                                                    fontSize: 11,
                                                     fontWeight: FontWeight.w600,
                                                     color: Color(0xFF0D9488),
                                                   ),
                                                 ),
+                                              ],
+                                            ),
+                                          if (discountInt > 0 && categoryLabel.isNotEmpty)
+                                            Text(
+                                              categoryLabel,
+                                              style: const TextStyle(
+                                                fontFamily: 'Rabar',
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: Color(0xFF2563EB),
                                               ),
-                                            if (discountInt > 0)
+                                            ),
+                                        ],
+                                      ),
+
+                                      const SizedBox(height: 10),
+                                      Divider(
+                                        height: 1,
+                                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                                      ),
+                                      const SizedBox(height: 10),
+
+                                      // Bottom Price & Cart Action Row
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                padding: const EdgeInsets.symmetric(
+                                                  horizontal: 10,
+                                                  vertical: 5,
+                                                ),
                                                 decoration: BoxDecoration(
-                                                  color: const Color(0xFFEC4899).withValues(alpha: 0.1),
-                                                  borderRadius: BorderRadius.circular(8),
+                                                  color: const Color(0xFF10B981).withValues(alpha: 0.1),
+                                                  borderRadius: BorderRadius.circular(10),
                                                 ),
                                                 child: Text(
-                                                  '$discountInt% داشکاندن',
+                                                  Currency.format(priceVal),
                                                   style: const TextStyle(
                                                     fontFamily: 'Rabar',
-                                                    fontSize: 10.5,
+                                                    fontSize: 13.5,
                                                     fontWeight: FontWeight.bold,
-                                                    color: Color(0xFFEC4899),
+                                                    color: Color(0xFF10B981),
                                                   ),
                                                 ),
                                               ),
-                                          ],
-                                        ),
-                                      ],
+                                              if (origPriceVal != null && origPriceVal > priceVal) ...[
+                                                const SizedBox(width: 8),
+                                                Text(
+                                                  Currency.format(origPriceVal),
+                                                  style: const TextStyle(
+                                                    fontFamily: 'Rabar',
+                                                    fontSize: 11.5,
+                                                    decoration: TextDecoration.lineThrough,
+                                                    color: Color(0xFF94A3B8),
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                          isTestInCart
+                                              ? Container(
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFF10B981).withValues(alpha: 0.1),
+                                                    borderRadius: BorderRadius.circular(10),
+                                                    border: Border.all(
+                                                      color: const Color(0xFF10B981).withValues(alpha: 0.3),
+                                                      width: 1,
+                                                    ),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      InkWell(
+                                                        borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
+                                                        onTap: () {
+                                                          _decrementTestInCart(t);
+                                                          setModalState(() {});
+                                                        },
+                                                        child: const Padding(
+                                                          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                                          child: Icon(
+                                                            Icons.remove_rounded,
+                                                            size: 16,
+                                                            color: Color(0xFFEF4444),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      Padding(
+                                                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                                                        child: Text(
+                                                          '$itemQty',
+                                                          style: const TextStyle(
+                                                            fontFamily: 'Rabar',
+                                                            fontSize: 13,
+                                                            fontWeight: FontWeight.bold,
+                                                            color: Color(0xFF10B981),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      InkWell(
+                                                        borderRadius: const BorderRadius.horizontal(left: Radius.circular(9)),
+                                                        onTap: () {
+                                                          _addTestToCart(t);
+                                                          setModalState(() {});
+                                                        },
+                                                        child: const Padding(
+                                                          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                                          child: Icon(
+                                                            Icons.add_rounded,
+                                                            size: 16,
+                                                            color: Color(0xFF2563EB),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                )
+                                              : InkWell(
+                                                  borderRadius: BorderRadius.circular(10),
+                                                  onTap: () {
+                                                    _addTestToCart(t);
+                                                    setModalState(() {});
+                                                  },
+                                                  child: Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                                                      borderRadius: BorderRadius.circular(10),
+                                                    ),
+                                                    child: Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        const Icon(
+                                                          Icons.add_rounded,
+                                                          size: 16,
+                                                          color: Color(0xFF2563EB),
+                                                        ),
+                                                        const SizedBox(width: 4),
+                                                        Text(
+                                                          'lab_hub_select'.tr(),
+                                                          style: const TextStyle(
+                                                            fontFamily: 'Rabar',
+                                                            fontSize: 12,
+                                                            fontWeight: FontWeight.bold,
+                                                            color: Color(0xFF2563EB),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                        ],
+                                      ),
                                     ],
                                   ),
                                 );
