@@ -47,6 +47,11 @@ class TicketNotificationService
                     'message_ar' => $bodyKu,
                     'message_en' => $bodyKu,
                     'type' => 'ticket_message',
+                    'data' => [
+                        'target' => 'admin_ticket',
+                        'ticket_id' => $ticket->id,
+                        'ticket_number' => $ticket->ticket_number,
+                    ],
                 ]);
             }
 
@@ -56,6 +61,7 @@ class TicketNotificationService
                 $titleKu,
                 $bodyKu,
                 [
+                    'target' => 'admin_ticket',
                     'ticket_id' => (string) $ticket->id,
                     'ticket_number' => (string) $ticket->ticket_number,
                     'type' => 'support_ticket',
@@ -95,6 +101,11 @@ class TicketNotificationService
                 'message_ar' => $bodyAr,
                 'message_en' => $bodyEn,
                 'type' => 'ticket_reply',
+                'data' => [
+                    'target' => 'support_ticket',
+                    'ticket_id' => $ticket->id,
+                    'ticket_number' => $ticket->ticket_number,
+                ],
             ]);
 
             // 2. FCM Push notification
@@ -103,6 +114,7 @@ class TicketNotificationService
                 $titleKu,
                 $bodyKu,
                 [
+                    'target' => 'support_ticket',
                     'ticket_id' => (string) $ticket->id,
                     'ticket_number' => (string) $ticket->ticket_number,
                     'type' => 'support_ticket_reply',
@@ -147,6 +159,12 @@ class TicketNotificationService
                 'message_ar' => $bodyKu,
                 'message_en' => $bodyKu,
                 'type' => 'ticket_status',
+                'data' => [
+                    'target' => 'support_ticket',
+                    'ticket_id' => $ticket->id,
+                    'ticket_number' => $ticket->ticket_number,
+                    'status' => $newStatus,
+                ],
             ]);
 
             app(FcmService::class)->sendToUsers(
@@ -154,7 +172,9 @@ class TicketNotificationService
                 $titleKu,
                 $bodyKu,
                 [
+                    'target' => 'support_ticket',
                     'ticket_id' => (string) $ticket->id,
+                    'ticket_number' => (string) $ticket->ticket_number,
                     'status' => $newStatus,
                     'type' => 'support_ticket_status',
                 ]

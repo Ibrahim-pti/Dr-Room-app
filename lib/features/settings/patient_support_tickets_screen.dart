@@ -8,7 +8,14 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
 
 class PatientSupportTicketsScreen extends StatefulWidget {
-  const PatientSupportTicketsScreen({super.key});
+  final int? initialTicketId;
+  final String? initialTicketNumber;
+
+  const PatientSupportTicketsScreen({
+    super.key,
+    this.initialTicketId,
+    this.initialTicketNumber,
+  });
 
   @override
   State<PatientSupportTicketsScreen> createState() => _PatientSupportTicketsScreenState();
@@ -18,6 +25,7 @@ class _PatientSupportTicketsScreenState extends State<PatientSupportTicketsScree
   List<dynamic> _tickets = [];
   bool _isLoading = true;
   String? _error;
+  bool _didAutoOpenInitial = false;
 
   @override
   void initState() {
@@ -41,6 +49,7 @@ class _PatientSupportTicketsScreenState extends State<PatientSupportTicketsScree
           _tickets = body['data'] ?? [];
           _isLoading = false;
         });
+        _tryAutoOpenInitialTicket();
       } else {
         setState(() {
           _error = 'کێشە لە بارکردنی تیکێتەکان ڕوویدا';
@@ -209,6 +218,33 @@ class _PatientSupportTicketsScreenState extends State<PatientSupportTicketsScree
     } finally {
       subjectCtrl.dispose();
       descCtrl.dispose();
+    }
+  }
+
+  void _tryAutoOpenInitialTicket() {
+    if (_didAutoOpenInitial) return;
+    final targetId = widget.initialTicketId;
+    final targetNum = widget.initialTicketNumber?.trim().toUpperCase();
+    if (targetId == null && (targetNum == null || targetNum.isEmpty)) return;
+
+    _didAutoOpenInitial = true;
+    dynamic matched;
+    for (final t in _tickets) {
+      if (t is! Map) continue;
+      final tid = int.tryParse('${t['id']}');
+      final tnum = '${t['ticket_number'] ?? ''}'.trim().toUpperCase();
+      if ((targetId != null && tid == targetId) ||
+          (targetNum != null && targetNum.isNotEmpty && tnum == targetNum)) {
+        matched = t;
+        break;
+      }
+    }
+
+    final openId = int.tryParse('${matched?['id'] ?? targetId ?? ''}');
+    if (openId != null && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openTicketChat({'id': openId});
+      });
     }
   }
 

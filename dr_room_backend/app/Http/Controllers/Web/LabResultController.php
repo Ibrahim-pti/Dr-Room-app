@@ -121,8 +121,28 @@ class LabResultController extends Controller
             'message_en' => 'Your lab test result has been completed. Official report file is available.',
             'message_ar' => 'تم إكمال نتيجة الفحص المخبري وتوفير تقرير التحليل.',
             'type' => 'lab_result',
+            'data' => [
+                'target' => 'lab_result',
+                'category' => 'lab',
+                'order_id' => $order?->id,
+                'lab_id' => $lab->id,
+            ],
             'is_read' => false,
         ]);
+
+        try {
+            app(\App\Services\FcmService::class)->sendToUsers(
+                [(int) $request->patient_id],
+                'ئەنجامی پشکنین ئامادەیە',
+                'ئەنجامی پشکنینەکەت لەلایەن ' . (Auth::user()->name ?? 'تاقیگە') . ' تۆمارکرا و فایلی ڕاپۆرت بەردەستە.',
+                [
+                    'target' => 'lab_result',
+                    'category' => 'lab',
+                    'order_id' => $order ? (string) $order->id : '',
+                    'type' => 'lab_result',
+                ]
+            );
+        } catch (\Throwable $e) {}
 
         return redirect()->route('lab.patients.index')->with('success', 'ئەنجامی پشکنین بە سەرکەوتوویی تۆمارکرا و ڕاستەوخۆ بۆ نەخۆش نێردرا.');
     }

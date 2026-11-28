@@ -730,6 +730,55 @@ class OrderProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Fetch a single order by ID (used when opening from a notification).
+  /// Falls back to refreshing the full list if the single endpoint is unavailable.
+  Future<OrderModel?> fetchOrderById(String orderId) async {
+    final cleanId = orderId.trim();
+    if (cleanId.isEmpty) return null;
+
+    for (final existing in _orders) {
+      if (existing.id == cleanId) {
+        // Trigger a silent background sync on /orders/$cleanId? No, fetch fresh first
+        break;
+      }
+    }
+
+    try {
+      final response = await ApiClient.get('/orders/$cleanId');
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        final raw = decoded is Map<String, dynamic>
+            ? (decoded['data'] ?? decoded['order'] ?? decoded)
+            : decoded;
+        if (raw is Map<String, dynamic>) {
+          final order = OrderModel.fromJson(raw);
+          final idx = _orders.indexWhere((o) => o.id == order.id);
+          if (idx >= 0) {
+            final copy = List<OrderModel>.from(_orders);
+            copy[idx] = order;
+            _orders = copy;
+          } else {
+            _orders = [order, ..._orders];
+          }
+          notifyListeners();
+          return order;
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching order #$cleanId: $e');
+    }
+
+    for (final existing in _orders) {
+      if (existing.id == cleanId) return existing;
+    }
+
+    await fetchOrders(silent: true);
+    for (final existing in _orders) {
+      if (existing.id == cleanId) return existing;
+    }
+    return null;
+  }
+
   /// Shows the order immediately after checkout instead of waiting for the
   /// next fetch to bring it back from the server.
   Future<void> addOrder(OrderModel order) async {

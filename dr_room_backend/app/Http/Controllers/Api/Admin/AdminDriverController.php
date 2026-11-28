@@ -264,10 +264,11 @@ class AdminDriverController extends Controller
                 'message_ar' => 'مبارك! يمكنك الآن الدخول إلى تطبيق دكتور روم برقم هاتفك وكلمة المرور.',
                 'message_en' => 'Congrats! You can now sign in to Dr. Room with your phone number and password.',
                 'type' => 'system',
+                'data' => ['target' => 'driver_dashboard'],
                 'is_read' => false,
             ]);
 
-            app(FcmService::class)->sendToUsers([$user->id], $title, $msg, ['type' => 'driver_approved']);
+            app(FcmService::class)->sendToUsers([$user->id], $title, $msg, ['target' => 'driver_dashboard', 'type' => 'driver_approved']);
         } catch (\Throwable $e) {}
 
         $smsSent = false;
@@ -410,10 +411,11 @@ class AdminDriverController extends Controller
                 'message_ar' => 'قام المشرف بتصفية المبالغ النقدية المستلمة (تبقى أرباحك وعدد طلباتك محفوظة كما هي).',
                 'message_en' => 'Admin has settled and reset your collected cash balance (your delivery earnings remain intact).',
                 'type' => 'system',
+                'data' => ['target' => 'driver_dashboard'],
                 'is_read' => false,
             ]);
 
-            app(FcmService::class)->sendToUsers([$user->id], $title, $msg, ['type' => 'driver_earnings_reset']);
+            app(FcmService::class)->sendToUsers([$user->id], $title, $msg, ['target' => 'driver_dashboard', 'type' => 'driver_earnings_reset']);
         } catch (\Throwable $e) {}
 
         return response()->json([

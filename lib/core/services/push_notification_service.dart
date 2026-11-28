@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../utils/api_client.dart';
 import '../../firebase_options.dart';
 import '../../main.dart';
-import '../../features/notifications/notifications_screen.dart';
+import 'notification_router.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -77,14 +77,29 @@ class PushNotificationService {
         debugPrint('Foreground notification received: ${message.notification?.title}');
         final title = message.notification?.title ?? message.data['title'] ?? 'ئاگادارکردنەوە';
         final body = message.notification?.body ?? message.data['message'] ?? '';
-        
-        _showTopBanner(title, body.toString());
+
+        _showTopBanner(
+          title,
+          body.toString(),
+          data: Map<String, dynamic>.from(message.data),
+        );
       });
 
-      // Handle notification opened from background / terminated
+      // Handle notification opened from background
       FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
         debugPrint('Notification clicked: ${message.data}');
+        NotificationRouter.openFromPush(Map<String, dynamic>.from(message.data));
       });
+
+      // Handle notification opened from terminated state
+      final initialMessage = await messaging.getInitialMessage();
+      if (initialMessage != null) {
+        Future.delayed(const Duration(milliseconds: 600), () {
+          NotificationRouter.openFromPush(
+            Map<String, dynamic>.from(initialMessage.data),
+          );
+        });
+      }
 
       _initialized = true;
     } catch (e) {
@@ -93,7 +108,11 @@ class PushNotificationService {
   }
 
   /// Displays an animated iOS/Dynamic Island style Top Notification Banner
-  void _showTopBanner(String title, String body) {
+  void _showTopBanner(
+    String title,
+    String body, {
+    Map<String, dynamic> data = const {},
+  }) {
     final overlay = appNavigatorKey.currentState?.overlay;
     if (overlay == null) return;
 
@@ -106,9 +125,7 @@ class PushNotificationService {
         title: title,
         body: body,
         onTap: () {
-          appNavigatorKey.currentState?.push(
-            MaterialPageRoute(builder: (_) => const NotificationsScreen()),
-          );
+          NotificationRouter.openFromPush(data);
         },
         onDismiss: () {
           if (_currentBannerEntry == entry) {

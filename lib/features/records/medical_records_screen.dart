@@ -12,8 +12,13 @@ import 'patient_emr_screen.dart';
 
 class MedicalRecordsScreen extends StatefulWidget {
   final bool showBackButton;
+  final String initialCategory;
 
-  const MedicalRecordsScreen({super.key, this.showBackButton = false});
+  const MedicalRecordsScreen({
+    super.key,
+    this.showBackButton = false,
+    this.initialCategory = 'all',
+  });
 
   @override
   State<MedicalRecordsScreen> createState() => _MedicalRecordsScreenState();
@@ -24,7 +29,7 @@ class _MedicalRecordsScreenState extends State<MedicalRecordsScreen> {
   List<dynamic> _labResults = [];
   List<dynamic> _nurseCares = [];
   Map<String, dynamic> _branding = {};
-  String _selectedCategory = 'all';
+  late String _selectedCategory;
 
   TextStyle _kStyle({
     double fontSize = 14,
@@ -44,6 +49,7 @@ class _MedicalRecordsScreenState extends State<MedicalRecordsScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedCategory = widget.initialCategory;
     _fetchRecords();
   }
 

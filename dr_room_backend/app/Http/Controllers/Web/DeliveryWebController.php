@@ -302,6 +302,10 @@ class DeliveryWebController extends Controller
                     'message_ar' => "تقدم {$user->name} ({$localPhone}) بطلب ({$roleTitleAr}) في {$city}.",
                     'message_en' => "{$user->name} ({$localPhone}) applied as {$roleTitleEn} in {$city}.",
                     'type' => 'admin_notice',
+                    'data' => [
+                        'target' => 'admin_drivers',
+                        'driver_user_id' => $user->id,
+                    ],
                 ]);
             }
 

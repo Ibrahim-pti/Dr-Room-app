@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
+import '../../core/services/notification_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
 
@@ -16,11 +18,43 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   List<dynamic> notifications = [];
   bool _isLoading = true;
+  String _userRole = 'patient';
 
   @override
   void initState() {
     super.initState();
-    _fetchNotifications();
+    _loadRoleAndFetch();
+  }
+
+  Future<void> _loadRoleAndFetch() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) {
+      _userRole = prefs.getString('user_role') ?? 'patient';
+    }
+    await _fetchNotifications();
+  }
+
+  Future<void> _markSingleRead(dynamic notif) async {
+    if (notif is! Map) return;
+    final isPersonal = notif['user_id'] != null;
+    final isRead = notif['is_read'] == 1 || notif['is_read'] == true;
+    final id = notif['id'];
+    if (!isPersonal || isRead || id == null) return;
+
+    if (mounted) {
+      setState(() {
+        notif['is_read'] = true;
+      });
+    }
+    try {
+      await ApiClient.post('/notifications/$id/read');
+    } catch (_) {}
+  }
+
+  Future<void> _openNotification(Map<String, dynamic> notif, String langCode) async {
+    await _markSingleRead(notif);
+    if (!mounted) return;
+    await NotificationRouter.navigate(context, notif, langCode: langCode);
   }
 
   Future<void> _fetchNotifications() async {
@@ -97,7 +131,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     final langCode = context.locale.languageCode;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isKurdishOrArabic = langCode == 'ckb' || langCode == 'ar';
+    final isKurdishOrArabic = langCode == 'ckb' || langCode == 'ar' || langCode == 'kmr';
 
     return Scaffold(
       backgroundColor: AppColors.getBackground(context),
@@ -179,8 +213,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     itemCount: notifications.length,
                     separatorBuilder: (context, index) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
-                      final notif = notifications[index];
-                      final type = (notif['type'] ?? 'general') as String;
+                      final raw = notifications[index];
+                      final notif = raw is Map
+                          ? Map<String, dynamic>.from(raw)
+                          : <String, dynamic>{};
                       final isRead = notif['is_read'] == 1 || notif['is_read'] == true;
                       final imagePath = notif['image_path'] as String?;
                       final hasImage = imagePath != null && imagePath.trim().isNotEmpty;
@@ -191,46 +227,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           ? notif['created_at'].toString().substring(0, 10)
                           : '';
 
-                      IconData icon;
-                      Color iconColor;
-                      Color bgColor;
-
-                      switch (type) {
-                        case 'order':
-                        case 'order_update':
-                        case 'order_status_update':
-                          icon = Iconsax.truck;
-                          iconColor = const Color(0xFFF59E0B);
-                          bgColor = const Color(0xFFF59E0B).withValues(alpha: 0.12);
-                          break;
-                        case 'result':
-                        case 'lab_result':
-                          icon = Iconsax.document_text;
-                          iconColor = const Color(0xFF3B82F6);
-                          bgColor = const Color(0xFF3B82F6).withValues(alpha: 0.12);
-                          break;
-                        case 'calendar':
-                        case 'appointment':
-                          icon = Iconsax.calendar_1;
-                          iconColor = const Color(0xFF8B5CF6);
-                          bgColor = const Color(0xFF8B5CF6).withValues(alpha: 0.12);
-                          break;
-                        case 'promo':
-                          icon = Iconsax.ticket_discount;
-                          iconColor = const Color(0xFFEC4899);
-                          bgColor = const Color(0xFFEC4899).withValues(alpha: 0.12);
-                          break;
-                        case 'system':
-                        case 'success':
-                          icon = Iconsax.tick_circle;
-                          iconColor = const Color(0xFF10B981);
-                          bgColor = const Color(0xFF10B981).withValues(alpha: 0.12);
-                          break;
-                        default:
-                          icon = Iconsax.notification;
-                          iconColor = const Color(0xFF3B82F6);
-                          bgColor = const Color(0xFF3B82F6).withValues(alpha: 0.12);
-                      }
+                      final destination = NotificationRouter.resolve(
+                        notif,
+                        userRole: _userRole,
+                      );
+                      final icon = destination.icon;
+                      final iconColor = destination.color;
+                      final bgColor = iconColor.withValues(alpha: 0.12);
+                      final messageText = _getTranslated(notif, 'message', langCode);
+                      final showActionButton = destination.hasDirectDestination ||
+                          hasImage ||
+                          messageText.length > 75;
 
                       return Dismissible(
                         key: ValueKey(notifId ?? index),
@@ -269,97 +276,158 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               ),
                             ],
                           ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
+                          child: Material(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(16),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => _openNotification(
+                                raw is Map ? Map<String, dynamic>.from(raw) : notif,
+                                langCode,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: bgColor,
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Icon(icon, color: iconColor, size: 22),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
+                                    Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Container(
+                                          width: 44,
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                            color: bgColor,
+                                            borderRadius: BorderRadius.circular(12),
+                                          ),
+                                          child: Icon(icon, color: iconColor, size: 22),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              Expanded(
-                                                child: Text(
-                                                  _getTranslated(notif, 'title', langCode),
-                                                  style: TextStyle(
-                                                    color: AppColors.getTextTitle(context),
-                                                    fontFamily: isKurdishOrArabic ? 'Rabar' : null,
-                                                    fontSize: 15,
-                                                    fontWeight: isRead
-                                                        ? FontWeight.w600
-                                                        : FontWeight.bold,
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      _getTranslated(notif, 'title', langCode),
+                                                      style: TextStyle(
+                                                        color: AppColors.getTextTitle(context),
+                                                        fontFamily: isKurdishOrArabic ? 'Rabar' : null,
+                                                        fontSize: 15,
+                                                        fontWeight: isRead
+                                                            ? FontWeight.w600
+                                                            : FontWeight.bold,
+                                                      ),
+                                                    ),
                                                   ),
+                                                  if (!isRead)
+                                                    Container(
+                                                      width: 8,
+                                                      height: 8,
+                                                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                                                      decoration: const BoxDecoration(
+                                                        color: Color(0xFF3B82F6),
+                                                        shape: BoxShape.circle,
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 6),
+                                              Text(
+                                                messageText,
+                                                style: TextStyle(
+                                                  color: AppColors.getTextSubtitle(context),
+                                                  fontFamily: isKurdishOrArabic ? 'Rabar' : null,
+                                                  fontSize: 13,
+                                                  height: 1.45,
                                                 ),
                                               ),
-                                              if (!isRead)
-                                                Container(
-                                                  width: 8,
-                                                  height: 8,
-                                                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                                                  decoration: const BoxDecoration(
-                                                    color: Color(0xFF3B82F6),
-                                                    shape: BoxShape.circle,
-                                                  ),
-                                                ),
                                             ],
                                           ),
-                                          const SizedBox(height: 6),
-                                          Text(
-                                            _getTranslated(notif, 'message', langCode),
-                                            style: TextStyle(
-                                              color: AppColors.getTextSubtitle(context),
-                                              fontFamily: isKurdishOrArabic ? 'Rabar' : null,
-                                              fontSize: 13,
-                                              height: 1.45,
+                                        ),
+                                      ],
+                                    ),
+                                    if (hasImage) ...[
+                                      const SizedBox(height: 12),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: Image.network(
+                                          ApiClient.getImageUrl(imagePath),
+                                          width: double.infinity,
+                                          height: 160,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
+                                        ),
+                                      ),
+                                    ],
+                                    if (showActionButton || timeString.isNotEmpty) ...[
+                                      const SizedBox(height: 12),
+                                      Row(
+                                        children: [
+                                          if (showActionButton)
+                                            InkWell(
+                                              onTap: () => _openNotification(
+                                                raw is Map ? Map<String, dynamic>.from(raw) : notif,
+                                                langCode,
+                                              ),
+                                              borderRadius: BorderRadius.circular(10),
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(
+                                                  horizontal: 11,
+                                                  vertical: 6,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: iconColor.withValues(alpha: 0.1),
+                                                  borderRadius: BorderRadius.circular(10),
+                                                  border: Border.all(
+                                                    color: iconColor.withValues(alpha: 0.25),
+                                                  ),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      icon,
+                                                      size: 14,
+                                                      color: iconColor,
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                    Text(
+                                                      destination.buttonLabel(langCode),
+                                                      style: TextStyle(
+                                                        color: iconColor,
+                                                        fontFamily: isKurdishOrArabic ? 'Rabar' : null,
+                                                        fontSize: 12,
+                                                        fontWeight: FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Icon(
+                                                      Icons.arrow_forward_ios_rounded,
+                                                      size: 11,
+                                                      color: iconColor,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
                                             ),
-                                          ),
+                                          const Spacer(),
+                                          if (timeString.isNotEmpty)
+                                            Text(
+                                              timeString,
+                                              style: TextStyle(
+                                                color: AppColors.textLight,
+                                                fontSize: 11,
+                                              ),
+                                            ),
                                         ],
                                       ),
-                                    ),
+                                    ],
                                   ],
                                 ),
-                                if (hasImage) ...[
-                                  const SizedBox(height: 12),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: Image.network(
-                                      ApiClient.getImageUrl(imagePath),
-                                      width: double.infinity,
-                                      height: 160,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
-                                    ),
-                                  ),
-                                ],
-                                if (timeString.isNotEmpty) ...[
-                                  const SizedBox(height: 8),
-                                  Align(
-                                    alignment: AlignmentDirectional.centerEnd,
-                                    child: Text(
-                                      timeString,
-                                      style: TextStyle(
-                                        color: AppColors.textLight,
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
+                              ),
                             ),
                           ),
                         ),

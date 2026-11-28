@@ -22,13 +22,21 @@ class NotificationController extends Controller
             'message' => 'required|string',
             'type' => 'nullable|string',
             'user_id' => 'nullable|exists:users,id',
+            'data' => 'nullable|array',
+            'target' => 'nullable|string',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048'
         ]);
+
+        $extraData = is_array($request->data) ? $request->data : [];
+        if ($request->filled('target') && empty($extraData['target'])) {
+            $extraData['target'] = (string) $request->target;
+        }
 
         $data = [
             'title' => $request->title,
             'message' => $request->message,
             'type' => $request->type ?? 'general',
+            'data' => !empty($extraData) ? $extraData : null,
             'user_id' => $request->user_id,
         ];
 

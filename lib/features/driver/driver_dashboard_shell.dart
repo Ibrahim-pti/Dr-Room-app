@@ -919,37 +919,82 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                       itemCount: list.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (_, i) {
-                        final n = list[i] is Map ? list[i] as Map : {};
-                        return Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppColors.getBackground(context),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: AppColors.getBorder(context),
+                        final n = list[i] is Map
+                            ? Map<String, dynamic>.from(list[i] as Map)
+                            : <String, dynamic>{};
+                        final type = '${n['type'] ?? ''}'.toLowerCase();
+                        final data = n['data'] is Map ? n['data'] as Map : const {};
+                        final isTaskNotif = type == 'driver_offer' ||
+                            type == 'driver_assignment' ||
+                            type == 'nurse_pool_order' ||
+                            data['order_id'] != null ||
+                            RegExp(r'#\d+').hasMatch('${n['title'] ?? ''} ${n['message'] ?? ''}');
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            if (isTaskNotif && mounted) {
+                              setState(() {
+                                _tabIndex = 0;
+                                if (type == 'driver_offer' || type == 'nurse_pool_order') {
+                                  _orderSubTab = 1;
+                                }
+                              });
+                              _loadDashboard(silent: true);
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppColors.getBackground(context),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: AppColors.getBorder(context),
+                              ),
                             ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                (n['title'] ?? 'ئاگاداری').toString(),
-                                style: const TextStyle(
-                                  fontFamily: 'Rabar',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  (n['title'] ?? 'ئاگاداری').toString(),
+                                  style: const TextStyle(
+                                    fontFamily: 'Rabar',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                (n['message'] ?? '').toString(),
-                                style: TextStyle(
-                                  fontFamily: 'Rabar',
-                                  fontSize: 12,
-                                  color: AppColors.getTextSubtitle(context),
+                                const SizedBox(height: 4),
+                                Text(
+                                  (n['message'] ?? '').toString(),
+                                  style: TextStyle(
+                                    fontFamily: 'Rabar',
+                                    fontSize: 12,
+                                    color: AppColors.getTextSubtitle(context),
+                                  ),
                                 ),
-                              ),
-                            ],
+                                if (isTaskNotif) ...[
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Iconsax.truck, size: 14, color: AppColors.primary),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        'بینینی ئەرک',
+                                        style: TextStyle(
+                                          fontFamily: 'Rabar',
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Icon(Icons.arrow_forward_ios_rounded, size: 11, color: AppColors.primary),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                         );
                       },

@@ -140,6 +140,8 @@ class OrderNotificationService
             $messageEn .= " ({$customNote})";
         }
 
+        $isCompletedLab = ($newStatus === 'completed') && str_contains($serviceType, 'lab');
+
         // 1. Create in-app notification record
         try {
             AppNotification::create([
@@ -150,7 +152,13 @@ class OrderNotificationService
                 'message'    => $messageKu,
                 'message_ar' => $messageAr,
                 'message_en' => $messageEn,
-                'type'       => 'order_update',
+                'type'       => $isCompletedLab ? 'lab_result' : 'order_update',
+                'data'       => [
+                    'target'       => $isCompletedLab ? 'lab_result' : 'order_details',
+                    'order_id'     => $order->id,
+                    'status'       => $newStatus,
+                    'service_type' => $serviceType,
+                ],
             ]);
         } catch (\Exception $e) {
             Log::error('In-app notification creation failed: ' . $e->getMessage());
@@ -163,10 +171,11 @@ class OrderNotificationService
                 $titleKu,
                 $messageKu,
                 [
+                    'target'       => $isCompletedLab ? 'lab_result' : 'order_details',
                     'order_id'     => (string) $order->id,
                     'status'       => $newStatus,
                     'service_type' => $serviceType,
-                    'type'         => 'order_status_update',
+                    'type'         => $isCompletedLab ? 'lab_result' : 'order_status_update',
                 ]
             );
         } catch (\Exception $e) {
@@ -197,13 +206,18 @@ class OrderNotificationService
                 'message_ar' => "الطلب {$orderNumber} قريب من موقعك. يرجى القبول أو الرفض في التطبيق.",
                 'message_en' => "Order {$orderNumber} is nearby. Please accept or decline in the app.",
                 'type'       => 'driver_offer',
+                'data'       => [
+                    'target'       => 'driver_orders',
+                    'order_id'     => $order->id,
+                    'service_type' => $order->service_type,
+                ],
             ]);
 
             app(FcmService::class)->sendToUsers(
                 [$driver->id],
                 $driverTitle,
                 $driverMsg,
-                ['order_id' => (string) $order->id, 'type' => 'driver_offer']
+                ['target' => 'driver_orders', 'order_id' => (string) $order->id, 'type' => 'driver_offer']
             );
         } catch (\Throwable $e) {
             Log::error('Driver offer notification failed: ' . $e->getMessage());
@@ -233,13 +247,18 @@ class OrderNotificationService
                 'message_ar' => "تم تعيين الطلب {$orderNumber} لك. يرجى مراجعته في التطبيق.",
                 'message_en' => "Order {$orderNumber} has been assigned to you.",
                 'type'       => 'driver_assignment',
+                'data'       => [
+                    'target'       => 'driver_orders',
+                    'order_id'     => $order->id,
+                    'service_type' => $order->service_type,
+                ],
             ]);
 
             app(FcmService::class)->sendToUsers(
                 [$driver->id],
                 $driverTitle,
                 $driverMsg,
-                ['order_id' => (string) $order->id, 'type' => 'driver_assignment']
+                ['target' => 'driver_orders', 'order_id' => (string) $order->id, 'type' => 'driver_assignment']
             );
         } catch (\Throwable $e) {
             Log::error('Driver assignment notification failed: ' . $e->getMessage());
@@ -258,13 +277,18 @@ class OrderNotificationService
                     'message_ar' => "تم تعيين المندوب ({$driver->name}) لطلبك {$orderNumber}.",
                     'message_en' => "Driver {$driver->name} has been assigned to your order {$orderNumber}.",
                     'type'       => 'order_update',
+                    'data'       => [
+                        'target'       => 'order_details',
+                        'order_id'     => $order->id,
+                        'service_type' => $order->service_type,
+                    ],
                 ]);
 
                 app(FcmService::class)->sendToUsers(
                     [$order->patient_id],
                     $patientTitle,
                     $patientMsg,
-                    ['order_id' => (string) $order->id, 'type' => 'delivery_status_update']
+                    ['target' => 'order_details', 'order_id' => (string) $order->id, 'type' => 'delivery_status_update']
                 );
             } catch (\Throwable $e) {
                 Log::error('Patient driver assignment notification failed: ' . $e->getMessage());
@@ -356,6 +380,12 @@ class OrderNotificationService
                 'message_ar' => $msgAr,
                 'message_en' => $msgEn,
                 'type'       => 'order_update',
+                'data'       => [
+                    'target'          => 'order_details',
+                    'order_id'        => $order->id,
+                    'delivery_status' => $stage,
+                    'service_type'    => $order->service_type,
+                ],
             ]);
 
             app(FcmService::class)->sendToUsers(
@@ -363,8 +393,10 @@ class OrderNotificationService
                 $titleKu,
                 $msgKu,
                 [
+                    'target'          => 'order_details',
                     'order_id'        => (string) $order->id,
                     'delivery_status' => $stage,
+                    'service_type'    => $order->service_type,
                     'type'            => 'delivery_status_update',
                 ]
             );
@@ -422,7 +454,13 @@ class OrderNotificationService
                 'message_ar' => "تم استلام طلبك ({$serviceAr}) بنجاح وجاري متابعته.",
                 'message_en' => "Your {$serviceEn} has been received successfully.",
                 'type'       => 'order_update',
+                'data'       => [
+                    'target'       => 'order_details',
+                    'order_id'     => $order->id,
+                    'service_type' => $serviceType,
+                ],
             ], [
+                'target'       => 'order_details',
                 'order_id'     => (string) $order->id,
                 'service_type' => $serviceType,
                 'type'         => 'order_created',
@@ -442,7 +480,13 @@ class OrderNotificationService
             'message_ar' => "سجل {$patientName} طلباً جديداً بقيمة {$totalIqd} د.ع.",
             'message_en' => "{$patientName} placed a new {$serviceEn} totaling {$totalIqd} IQD.",
             'type'       => 'admin_notice',
+            'data'       => [
+                'target'       => 'admin_orders',
+                'order_id'     => $order->id,
+                'service_type' => $serviceType,
+            ],
         ], [
+            'target'   => 'admin_orders',
             'order_id' => (string) $order->id,
             'type'     => 'admin_new_order',
         ]);
@@ -463,7 +507,13 @@ class OrderNotificationService
                 'message_ar' => "أرسل المريض {$patientName} طلباً جديداً.",
                 'message_en' => "Patient {$patientName} submitted a new {$serviceEn}.",
                 'type'       => 'order_update',
+                'data'       => [
+                    'target'       => 'provider_orders',
+                    'order_id'     => $order->id,
+                    'service_type' => $serviceType,
+                ],
             ], [
+                'target'   => 'provider_orders',
                 'order_id' => (string) $order->id,
                 'type'     => 'provider_new_order',
             ]);
@@ -491,7 +541,13 @@ class OrderNotificationService
                     'message_ar' => "أرسل المريض {$patientName} طلب تمريض جديداً. يمكنك قبوله الآن.",
                     'message_en' => "Patient {$patientName} submitted a new nursing request. Open to accept it.",
                     'type'       => 'nurse_pool_order',
+                    'data'       => [
+                        'target'       => 'driver_orders',
+                        'order_id'     => $order->id,
+                        'service_type' => $serviceType,
+                    ],
                 ], [
+                    'target'       => 'driver_orders',
                     'order_id'     => (string) $order->id,
                     'service_type' => $serviceType,
                     'type'         => 'nurse_pool_order',

@@ -168,8 +168,9 @@ class AppController extends Controller
         $request = $request ?: request();
         $user = $request->user('sanctum') ?? auth('sanctum')->user();
         $userId = $user ? $user->id : null;
-        
-        return AppNotification::where(function($q) use ($userId) {
+        $userRole = $user ? strtolower((string) $user->role) : 'patient';
+
+        $items = AppNotification::where(function ($q) use ($userId) {
             $q->whereNull('user_id');
             if ($userId) {
                 $q->orWhere('user_id', $userId);
@@ -177,6 +178,95 @@ class AppController extends Controller
         })
         ->latest()
         ->get();
+
+        foreach ($items as $item) {
+            $existing = is_array($item->data) ? $item->data : [];
+            if (empty($existing['target'])) {
+                $item->setAttribute('data', $this->inferNotificationData($item, $userRole));
+            }
+        }
+
+        return $items;
+    }
+
+    private function inferNotificationData(AppNotification $item, string $userRole = 'patient'): array
+    {
+        $existing = is_array($item->data) ? $item->data : [];
+        $type = strtolower(trim((string) $item->type));
+        $haystack = implode(' ', array_filter([
+            $item->title,
+            $item->title_en,
+            $item->title_ar,
+            $item->message,
+            $item->message_en,
+            $item->message_ar,
+        ]));
+        $lower = mb_strtolower($haystack);
+
+        // 1. Ticket notifications
+        if (str_starts_with($type, 'ticket') || str_starts_with($type, 'support_ticket') || preg_match('/\b(TKT-[A-Z0-9-]+)\b/i', $haystack, $tktMatch)) {
+            $ticketNumber = $tktMatch[1] ?? ($existing['ticket_number'] ?? null);
+            return array_merge($existing, array_filter([
+                'target' => in_array($userRole, ['admin', 'staff'], true) ? 'admin_ticket' : 'support_ticket',
+                'ticket_number' => $ticketNumber,
+            ], fn ($v) => $v !== null));
+        }
+
+        // 2. Lab results
+        if ($type === 'lab_result' || $type === 'result' || str_contains($lower, 'ئەنجامی پشکنین') || str_contains($lower, 'lab test result') || str_contains($lower, 'نتائج تحاليلك') || str_contains($lower, 'نتيجة الفحص')) {
+            preg_match('/#(\d+)/', $haystack, $ordMatch);
+            return array_merge($existing, array_filter([
+                'target' => 'lab_result',
+                'category' => 'lab',
+                'order_id' => isset($ordMatch[1]) ? (int) $ordMatch[1] : ($existing['order_id'] ?? null),
+            ], fn ($v) => $v !== null));
+        }
+
+        // 3. Driver application alert for admins
+        if ($type === 'new_driver_application' || str_contains($lower, 'تیمی پزیشکی گەڕۆک') || str_contains($lower, 'داواکاری پەیوەندیکردن')) {
+            return array_merge($existing, ['target' => 'admin_drivers']);
+        }
+
+        // 4. Orders & deliveries
+        $orderId = $existing['order_id'] ?? null;
+        if (!$orderId && preg_match('/#(\d+)/', $haystack, $ordMatch)) {
+            $orderId = (int) $ordMatch[1];
+        }
+
+        $serviceType = $existing['service_type'] ?? null;
+        if (!$serviceType) {
+            if (str_contains($lower, 'پەرستار') || str_contains($lower, 'تمريض') || str_contains($lower, 'nurs')) {
+                $serviceType = 'nursing';
+            } elseif (str_contains($lower, 'دەرمان') || str_contains($lower, 'صيدل') || str_contains($lower, 'دواء') || str_contains($lower, 'pharmac') || str_contains($lower, 'medic')) {
+                $serviceType = 'pharmacy';
+            } elseif (str_contains($lower, 'تاقیگە') || str_contains($lower, 'مختبر') || str_contains($lower, 'عينة') || str_contains($lower, 'نموونە') || str_contains($lower, 'lab')) {
+                $serviceType = 'lab';
+            }
+        }
+
+        if (str_starts_with($type, 'driver_')) {
+            return array_merge($existing, array_filter([
+                'target' => 'driver_orders',
+                'order_id' => $orderId,
+                'service_type' => $serviceType,
+            ], fn ($v) => $v !== null));
+        }
+
+        if ($orderId || str_starts_with($type, 'order') || str_contains($lower, 'داواکاری') || str_contains($lower, 'الطلب') || str_contains($lower, 'طلبك') || str_contains($lower, 'order')) {
+            $target = in_array($userRole, ['admin', 'staff'], true) ? 'admin_orders' : 'order_details';
+            return array_merge($existing, array_filter([
+                'target' => $target,
+                'order_id' => $orderId,
+                'service_type' => $serviceType,
+            ], fn ($v) => $v !== null));
+        }
+
+        // 5. Appointments
+        if (in_array($type, ['calendar', 'appointment'], true) || str_contains($lower, 'چاوپێکەوتن') || str_contains($lower, 'موعد') || str_contains($lower, 'appointment')) {
+            return array_merge($existing, ['target' => 'appointment']);
+        }
+
+        return $existing;
     }
 
     public function markNotificationsRead(Request $request)
@@ -186,6 +276,17 @@ class AppController extends Controller
             AppNotification::where('user_id', $user->id)->update(['is_read' => true]);
         }
         return response()->json(['message' => 'All marked as read']);
+    }
+
+    public function markSingleNotificationRead(Request $request, $id)
+    {
+        $user = $request->user('sanctum') ?? auth('sanctum')->user();
+        if ($user) {
+            AppNotification::where('id', $id)
+                ->where('user_id', $user->id)
+                ->update(['is_read' => true]);
+        }
+        return response()->json(['message' => 'Marked as read']);
     }
 
     public function deleteNotification(Request $request, $id)

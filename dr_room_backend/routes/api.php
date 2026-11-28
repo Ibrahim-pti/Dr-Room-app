@@ -119,6 +119,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // ─── Patient: Notifications ───────────────────────────────────────────
     Route::post('/notifications/mark-read', [AppController::class, 'markNotificationsRead']);
+    Route::post('/notifications/{id}/read', [AppController::class, 'markSingleNotificationRead']);
     Route::delete('/notifications/{id}', [AppController::class, 'deleteNotification']);
 
     // ─── Patient: Appointment Booking ──────────────────────────────────────

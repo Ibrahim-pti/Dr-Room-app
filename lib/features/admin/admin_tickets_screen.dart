@@ -10,7 +10,14 @@ import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 
 class AdminTicketsScreen extends StatefulWidget {
-  const AdminTicketsScreen({super.key});
+  final int? initialTicketId;
+  final String? initialTicketNumber;
+
+  const AdminTicketsScreen({
+    super.key,
+    this.initialTicketId,
+    this.initialTicketNumber,
+  });
 
   @override
   State<AdminTicketsScreen> createState() => _AdminTicketsScreenState();
@@ -21,6 +28,7 @@ class _AdminTicketsScreenState extends State<AdminTicketsScreen> {
   bool _isLoading = true;
   String? _error;
   String _selectedStatus = '';
+  bool _didAutoOpenInitial = false;
 
   static const _statusFilters = [
     (value: '', label: 'هەمووی'),
@@ -54,6 +62,7 @@ class _AdminTicketsScreenState extends State<AdminTicketsScreen> {
           _tickets = data is Map ? (data['data'] ?? []) : (data ?? []);
           _isLoading = false;
         });
+        _tryAutoOpenInitialTicket();
       } else {
         setState(() {
           _error = AdminUi.readError(res);
@@ -62,6 +71,33 @@ class _AdminTicketsScreenState extends State<AdminTicketsScreen> {
       }
     } catch (e) {
       if (mounted) setState(() { _error = '$e'; _isLoading = false; });
+    }
+  }
+
+  void _tryAutoOpenInitialTicket() {
+    if (_didAutoOpenInitial) return;
+    final targetId = widget.initialTicketId;
+    final targetNum = widget.initialTicketNumber?.trim().toUpperCase();
+    if (targetId == null && (targetNum == null || targetNum.isEmpty)) return;
+
+    _didAutoOpenInitial = true;
+    dynamic matched;
+    for (final t in _tickets) {
+      if (t is! Map) continue;
+      final tid = int.tryParse('${t['id']}');
+      final tnum = '${t['ticket_number'] ?? ''}'.trim().toUpperCase();
+      if ((targetId != null && tid == targetId) ||
+          (targetNum != null && targetNum.isNotEmpty && tnum == targetNum)) {
+        matched = t;
+        break;
+      }
+    }
+
+    final openId = int.tryParse('${matched?['id'] ?? targetId ?? ''}');
+    if (openId != null && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openTicketDetail({'id': openId});
+      });
     }
   }
 
