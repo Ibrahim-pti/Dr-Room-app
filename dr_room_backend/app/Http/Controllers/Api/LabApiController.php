@@ -186,11 +186,15 @@ class LabApiController extends Controller
                     'name' => $t->name,
                     'name_en' => $t->name_en,
                     'name_ar' => $t->name_ar,
+                    'name_kmr' => $t->name_kmr,
                     'price' => (int)$t->price,
                     'original_price' => $originalPrice,
                     'discount' => $disc,
                     'type' => $t->type ?? 'General Test',
                     'desc' => $t->description ?? $t->desc ?? 'پشکنینی پزیشکی ورد',
+                    'desc_en' => $t->description_en ?: $t->description,
+                    'desc_ar' => $t->description_ar ?: $t->description,
+                    'desc_kmr' => $t->description_kmr ?: $t->description,
                 ];
             }) : [],
         ];
@@ -299,10 +303,21 @@ class LabApiController extends Controller
                 'lab_user_id' => $labUser ? $labUser->id : null,
                 'lab' => $labName,
                 'lab_name' => $labName,
+                'lab_name_en' => $labUser?->name_en ?: $labName,
+                'lab_name_ar' => $labUser?->name_ar ?: $labName,
+                'lab_name_kmr' => $labUser?->name_kmr ?: ($lab?->name_kmr ?: $labName),
                 'lab_image' => $lab && $lab->image_path ? $lab->image_path : ($labUser && $labUser->profile_image ? 'storage/' . $labUser->profile_image : 'assets/images/laboratory.jpg'),
                 'city' => $lab ? ($lab->city ?? 'Erbil') : 'Erbil',
+                'location' => $lab?->location,
+                'location_en' => $lab?->location_en,
+                'location_ar' => $lab?->location_ar,
+                'location_kmr' => $lab?->location_kmr,
+                'opening_hours' => $lab?->opening_hours,
                 'home_sample_collection' => $lab ? (bool) $lab->home_sample_collection : true,
                 'desc' => $t->description ?: 'پشکنینی ورد و خێرای تاقیگەیی',
+                'desc_en' => $t->description_en ?: $t->description,
+                'desc_ar' => $t->description_ar ?: $t->description,
+                'desc_kmr' => $t->description_kmr ?: $t->description,
             ];
         });
 
