@@ -8,8 +8,8 @@ import '../../core/utils/api_client.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 
-/// One merged feed of every review left on a doctor, lab, nurse or pharmacy,
-/// so a moderator does not have to check four separate places.
+/// One merged feed of reviews left on a lab or nurse,
+/// so a moderator does not have to check separate places.
 class AdminReviewsScreen extends StatefulWidget {
   const AdminReviewsScreen({super.key});
 
@@ -20,10 +20,8 @@ class AdminReviewsScreen extends StatefulWidget {
 class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
   static const _typeFilters = [
     (value: '', label: 'هەمووی'),
-    (value: 'doctor', label: 'پزیشک'),
     (value: 'nurse', label: 'پەرستار'),
     (value: 'lab', label: 'تاقیگە'),
-    (value: 'pharmacy', label: 'دەرمانخانە'),
   ];
 
   static const _statusFilters = [
@@ -62,8 +60,11 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
       final res = await ApiClient.get('/admin/reviews$query');
       if (!mounted) return;
 
+      final List<dynamic> decoded = res.statusCode == 200 ? jsonDecode(res.body) : [];
       setState(() {
-        _reviews = res.statusCode == 200 ? jsonDecode(res.body) : [];
+        _reviews = decoded
+            .where((r) => r is Map && (r['type'] == 'nurse' || r['type'] == 'lab'))
+            .toList();
         _error = res.statusCode == 200 ? null : AdminUi.readError(res);
         _isLoading = false;
       });

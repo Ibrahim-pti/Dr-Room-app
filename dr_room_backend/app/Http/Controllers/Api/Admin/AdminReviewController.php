@@ -4,25 +4,21 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
-use App\Models\DoctorReview;
 use App\Models\LabReview;
 use App\Models\NurseReview;
-use App\Models\PharmacyReview;
 use Illuminate\Http\Request;
 
 class AdminReviewController extends Controller
 {
-    /** type => [model, provider relation, foreign key on the review] */
+    /** type => [model, provider relation, foreign key on the review, author relation] */
     private const TYPES = [
-        'doctor'   => [DoctorReview::class,   'doctor',   'doctor_id',   'patient'],
-        'lab'      => [LabReview::class,      'lab',      'lab_id',      'patient'],
-        'nurse'    => [NurseReview::class,    'nurse',    'nurse_id',    'patient'],
-        'pharmacy' => [PharmacyReview::class, 'pharmacy', 'pharmacy_id', 'user'],
+        'lab'   => [LabReview::class,   'lab',   'lab_id',   'patient'],
+        'nurse' => [NurseReview::class, 'nurse', 'nurse_id', 'patient'],
     ];
 
     /**
-     * One merged, newest-first feed across all four review tables, so a
-     * moderator does not have to check four separate screens.
+     * One merged, newest-first feed across lab and nurse review tables, so a
+     * moderator does not have to check separate screens.
      */
     public function index(Request $request)
     {
@@ -151,18 +147,14 @@ class AdminReviewController extends Controller
     }
 
     /**
-     * The record that carries `rating` / `total_reviews`. Doctor, lab and nurse
-     * reviews key off the provider table directly; pharmacy reviews key off the
-     * pharmacy's *user* id, so that has to be hopped through.
+     * The record that carries `rating` / `total_reviews`.
      */
     private function resolveProvider(string $type, $providerId)
     {
         return match ($type) {
-            'doctor'   => \App\Models\Doctor::find($providerId),
-            'lab'      => \App\Models\Lab::find($providerId),
-            'nurse'    => \App\Models\Nurse::find($providerId),
-            'pharmacy' => \App\Models\User::find($providerId)?->pharmacy,
-            default    => null,
+            'lab'   => \App\Models\Lab::find($providerId),
+            'nurse' => \App\Models\Nurse::find($providerId),
+            default => null,
         };
     }
 
@@ -177,20 +169,14 @@ class AdminReviewController extends Controller
             return 'نەناسراو';
         }
 
-        if ($type === 'pharmacy') {
-            return \App\Models\User::find($providerId)?->name ?? 'نەناسراو';
-        }
-
         return $this->resolveProvider($type, $providerId)?->user?->name ?? 'نەناسراو';
     }
 
     private function typeLabel(string $type): string
     {
         return [
-            'doctor'   => 'پزیشک',
-            'lab'      => 'تاقیگە',
-            'nurse'    => 'پەرستار',
-            'pharmacy' => 'دەرمانخانە',
+            'lab'   => 'تاقیگە',
+            'nurse' => 'پەرستار',
         ][$type] ?? $type;
     }
 }

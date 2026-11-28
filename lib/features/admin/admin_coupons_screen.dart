@@ -91,7 +91,6 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen>
       }
     }
   }
-
   Future<void> _loadHistory() async {
     try {
       final res = await ApiClient.get('/admin/coupons/history');
