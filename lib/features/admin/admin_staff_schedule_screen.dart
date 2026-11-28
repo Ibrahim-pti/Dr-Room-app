@@ -118,6 +118,7 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
   }
 
   String _shiftLabel(String? s) => switch (s) {
+        'night' => 'admin_staff_schedule_shift_night'.tr(),
         'morning' => 'admin_staff_schedule_shift_morning'.tr(),
         'evening' => 'admin_staff_schedule_shift_evening'.tr(),
         'full_flex' => 'admin_staff_schedule_shift_full'.tr(),

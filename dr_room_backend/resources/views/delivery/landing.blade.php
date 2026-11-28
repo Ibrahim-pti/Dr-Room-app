@@ -354,9 +354,8 @@
           skills: @js($oldSkills),
           languages: @js(array_values($oldLanguages)),
           workHistory: @js(array_values($oldWorkHistory)),
-          shift: '{{ old('availability_shift', 'full_flex') }}',
+          shift: '{{ old('availability_shift', 'morning') }}',
           workDays: '{{ old('work_days', 'daily') }}',
-          hasPrivateCar: '{{ old('has_private_car', '1') }}',
           willingToTravel: '{{ old('willing_to_travel', '1') }}',
           vehicle: '{{ old('vehicle_type', 'car') }}',
           scope: '{{ old('service_scope', 'both') }}',
@@ -713,9 +712,8 @@
                         <input type="hidden" name="gender" :value="gender">
                         <input type="hidden" name="availability_shift" :value="shift">
                         <input type="hidden" name="work_days" :value="workDays">
-                        <input type="hidden" name="has_private_car" :value="hasPrivateCar">
                         <input type="hidden" name="willing_to_travel" :value="willingToTravel">
-                        <input type="hidden" name="vehicle_type" :value="applicantRole === 'courier' ? vehicle : (hasPrivateCar === '1' ? 'car' : 'motorcycle')">
+                        <input type="hidden" name="vehicle_type" :value="applicantRole === 'courier' ? vehicle : 'car'">
                         <input type="hidden" name="service_scope" :value="applicantRole === 'courier' ? scope : (applicantRole === 'phlebotomist' ? 'lab_sample' : 'both')">
 
                         <!-- ==================== STEP 1: Role & Identity ==================== -->
@@ -1014,10 +1012,21 @@
                         <div x-show="step === 3" x-cloak style="display: none;" class="space-y-4">
                             <h3 class="text-sm font-black text-[var(--ink)]">{{ __('delivery.step3_title') }}</h3>
 
-                            <div>
-                                <label class="label">{{ __('delivery.service_areas_label') }}</label>
-                                <input type="text" name="service_areas" value="{{ old('service_areas') }}"
-                                       placeholder="{{ __('delivery.service_areas_placeholder') }}" class="field-box">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                <div>
+                                    <label class="label">{{ __('delivery.work_city_label') }}</label>
+                                    <select name="work_city" class="field-box cursor-pointer">
+                                        @foreach($cities as $c)
+                                            <option value="{{ $c }}" {{ old('work_city', old('city', $cities[0])) == $c ? 'selected' : '' }}>{{ $c }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="label">{{ __('delivery.service_areas_label') }}</label>
+                                    <input type="text" name="service_areas" value="{{ old('service_areas') }}"
+                                           placeholder="{{ __('delivery.service_areas_placeholder') }}" class="field-box">
+                                </div>
                             </div>
 
                             <div>
@@ -1043,19 +1052,6 @@
                                             {{ $wdLabel }}
                                         </button>
                                     @endforeach
-                                </div>
-                            </div>
-
-                            <!-- Simple Yes/No Private Car Question (No bike/motorcycle icons for clinical roles!) -->
-                            <div>
-                                <label class="label">{{ __('delivery.has_car_label') }}</label>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                    <button type="button" @click="hasPrivateCar = '1'" :class="hasPrivateCar === '1' ? 'is-on' : ''" class="opt-pill">
-                                        {{ __('delivery.yes_have_car') }}
-                                    </button>
-                                    <button type="button" @click="hasPrivateCar = '0'" :class="hasPrivateCar === '0' ? 'is-on' : ''" class="opt-pill">
-                                        {{ __('delivery.no_need_car') }}
-                                    </button>
                                 </div>
                             </div>
 
@@ -1100,7 +1096,7 @@
                                 </div>
                             </div>
 
-                            <div x-show="hasPrivateCar === '1' || applicantRole === 'courier'">
+                            <div x-show="applicantRole === 'courier'">
                                 <label class="label">{{ __('delivery.plate_number') }}</label>
                                 <input type="text" name="plate_number" value="{{ old('plate_number') }}"
                                        placeholder="{{ __('delivery.plate_placeholder') }}" class="field-box">

@@ -27,6 +27,9 @@ class DriverProfileFieldsTest extends TestCase
             'password_confirmation' => 'pass123456',
             'applicant_role' => 'both',
             'city' => 'هەولێر',
+            'work_city' => 'سلێمانی',
+            'service_areas' => 'بەختیاری، ئیمپایەر',
+            'availability_shift' => 'night',
             'neighborhood' => 'عەنکاوە',
             'age' => 27,
             'gender' => 'female',
@@ -67,6 +70,8 @@ class DriverProfileFieldsTest extends TestCase
         $this->assertSame('نەخۆشخانەی ڕزگاری', $profile['work_history'][0]['place_name']);
         $this->assertContains('pediatric_draw', $profile['clinical_skills']);
         $this->assertContains('deep_vein_draw', $profile['clinical_skills']);
+        $this->assertSame('سلێمانی', $profile['work_city']);
+        $this->assertSame('night', $profile['availability_shift']);
 
         // Clear web session before calling Sanctum APIs as Admin/Driver
         Auth::guard('web')->logout();
@@ -117,6 +122,7 @@ class DriverProfileFieldsTest extends TestCase
             ->assertSee('زمانەکان و ئاستی زانین')
             ->assertSee('ئەزموونی کار و شوێنەکانی کارکردنی پێشوو')
             ->assertSee('وەرگرتنی خوێن بۆ منداڵان')
-            ->assertSee('دۆزینەوەی خوێنهێنەر و دەماری دیپ (سەخت)');
+            ->assertSee('دۆزینەوەی خوێنهێنەر و دەماری دیپ (سەخت)')
+            ->assertDontSee('ئایا ئۆتۆمبێلی تایبەتی خۆت هەیە بۆ هاتوچۆی ماڵان؟');
     }
 }

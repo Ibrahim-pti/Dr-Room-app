@@ -200,9 +200,12 @@ class DeliveryWebController extends Controller
         $serviceAreas = trim((string) $request->service_areas);
         $serviceAreas = $serviceAreas !== '' ? $serviceAreas : null;
 
-        $availabilityShift = in_array($request->availability_shift, ['morning', 'evening', 'full_flex'], true)
+        $city = trim((string) ($request->city ?: 'هەولێر'));
+        $workCity = trim((string) ($request->work_city ?: $city));
+
+        $availabilityShift = in_array($request->availability_shift, ['night', 'morning', 'evening', 'full_flex'], true)
             ? $request->availability_shift
-            : 'full_flex';
+            : 'morning';
 
         $workDays = in_array($request->work_days, ['daily', 'weekdays', 'part_time'], true)
             ? $request->work_days
@@ -223,13 +226,13 @@ class DeliveryWebController extends Controller
             $serviceScope = $applicantRole === 'phlebotomist' ? 'lab_sample' : 'both';
         }
 
-        $city = trim((string) ($request->city ?: 'هەولێر'));
         $plateNumber = trim((string) ($request->plate_number ?? ''));
 
         $user = DB::transaction(function () use (
             $request,
             $localPhone,
             $city,
+            $workCity,
             $neighborhood,
             $vehicleType,
             $serviceScope,
@@ -285,6 +288,7 @@ class DeliveryWebController extends Controller
                 'clinical_skills' => $clinicalSkills,
                 'languages' => $languages,
                 'work_history' => $workHistory,
+                'work_city' => $workCity,
                 'service_areas' => $serviceAreas,
                 'availability_shift' => $availabilityShift,
                 'work_days' => $workDays,
@@ -317,6 +321,7 @@ class DeliveryWebController extends Controller
                 'clinical_skills' => $clinicalSkills,
                 'languages' => $languages,
                 'work_history' => $workHistory,
+                'work_city' => $workCity,
                 'service_areas' => $serviceAreas,
                 'availability_shift' => $availabilityShift,
                 'work_days' => $workDays,

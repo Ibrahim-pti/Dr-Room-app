@@ -84,33 +84,44 @@ class StaffScheduleAndDispatchTest extends TestCase
     {
         $admin = $this->createAdmin();
 
+        $nightStaff = $this->createApprovedStaff('Night Staff', '07502220000', 'phlebotomist', 'night', 'daily');
         $morningStaff = $this->createApprovedStaff('Morning Staff', '07502220001', 'phlebotomist', 'morning', 'weekdays');
         $eveningStaff = $this->createApprovedStaff('Evening Staff', '07502220002', 'phlebotomist', 'evening', 'part_time');
 
-        // At 10:00 Asia/Baghdad on Thursday: morning is ON shift, evening is OFF shift
-        Carbon::setTestNow(Carbon::create(2026, 11, 26, 10, 0, 0, 'Asia/Baghdad')->utc());
-        $this->assertTrue(ProviderSlotService::isOnShift($morningStaff->id));
-        $this->assertFalse(ProviderSlotService::isOnShift($eveningStaff->id));
-
-        // At 23:15 Asia/Baghdad on Thursday (20:15 UTC): BOTH are OFF shift!
-        Carbon::setTestNow(Carbon::create(2026, 11, 26, 23, 15, 0, 'Asia/Baghdad')->utc());
+        // At 02:30 Asia/Baghdad on Thursday: only night shift (00:00-08:00) is ON shift
+        Carbon::setTestNow(Carbon::create(2026, 11, 26, 2, 30, 0, 'Asia/Baghdad')->utc());
+        $this->assertTrue(ProviderSlotService::isOnShift($nightStaff->id));
         $this->assertFalse(ProviderSlotService::isOnShift($morningStaff->id));
         $this->assertFalse(ProviderSlotService::isOnShift($eveningStaff->id));
 
+        // At 10:00 Asia/Baghdad on Thursday: morning (08:00-16:00) is ON shift, evening & night are OFF shift
+        Carbon::setTestNow(Carbon::create(2026, 11, 26, 10, 0, 0, 'Asia/Baghdad')->utc());
+        $this->assertTrue(ProviderSlotService::isOnShift($morningStaff->id));
+        $this->assertFalse(ProviderSlotService::isOnShift($eveningStaff->id));
+        $this->assertFalse(ProviderSlotService::isOnShift($nightStaff->id));
+
+        // At 23:15 Asia/Baghdad on Thursday: evening (16:00-00:00) is ON shift, morning is OFF shift
+        Carbon::setTestNow(Carbon::create(2026, 11, 26, 23, 15, 0, 'Asia/Baghdad')->utc());
+        $this->assertFalse(ProviderSlotService::isOnShift($morningStaff->id));
+        $this->assertTrue(ProviderSlotService::isOnShift($eveningStaff->id));
+        $this->assertFalse(ProviderSlotService::isOnShift($nightStaff->id));
+
         // Verify Admin Staff Schedule summary payload
-        Carbon::setTestNow(Carbon::create(2026, 11, 26, 15, 0, 0, 'Asia/Baghdad')->utc());
+        Carbon::setTestNow(Carbon::create(2026, 11, 26, 17, 0, 0, 'Asia/Baghdad')->utc());
         $res = $this->actingAs($admin)->getJson('/api/admin/schedules/providers?type=driver');
         $res->assertOk()->assertJsonPath('success', true);
 
         $rows = collect($res->json('data'))->keyBy('id');
+        $this->assertEquals('00:00', $rows[$nightStaff->id]['start_time']);
+        $this->assertEquals('08:00', $rows[$nightStaff->id]['end_time']);
         $this->assertEquals('08:00', $rows[$morningStaff->id]['start_time']);
-        $this->assertEquals('14:00', $rows[$morningStaff->id]['end_time']);
+        $this->assertEquals('16:00', $rows[$morningStaff->id]['end_time']);
         $this->assertEquals(6, $rows[$morningStaff->id]['active_days']);
         $this->assertFalse($rows[$morningStaff->id]['is_on_shift_now']);
         $this->assertTrue($rows[$morningStaff->id]['schedule_matches_website']);
 
-        $this->assertEquals('14:00', $rows[$eveningStaff->id]['start_time']);
-        $this->assertEquals('22:00', $rows[$eveningStaff->id]['end_time']);
+        $this->assertEquals('16:00', $rows[$eveningStaff->id]['start_time']);
+        $this->assertEquals('00:00', $rows[$eveningStaff->id]['end_time']);
         $this->assertEquals(3, $rows[$eveningStaff->id]['active_days']);
         $this->assertTrue($rows[$eveningStaff->id]['is_on_shift_now']);
     }
@@ -123,8 +134,8 @@ class StaffScheduleAndDispatchTest extends TestCase
         $morningDriver = $this->createApprovedStaff('Morning Lab', '07503330001', 'phlebotomist', 'morning', 'daily');
         $eveningDriver = $this->createApprovedStaff('Evening Lab', '07503330002', 'phlebotomist', 'evening', 'daily');
 
-        // Tomorrow (Friday) 14:30 Asia/Baghdad -> Morning driver ends at 14:00, Evening driver works 14:00-22:00
-        $scheduledStr = '2026-11-27 14:30';
+        // Tomorrow (Friday) 16:30 Asia/Baghdad -> Morning driver ends at 16:00, Evening driver works 16:00-00:00
+        $scheduledStr = '2026-11-27 16:30';
 
         // Pool availability for lab must include evening hours from the evening phlebotomist
         $availRes = $this->getJson('/api/schedules/availability?type=lab&days=2');

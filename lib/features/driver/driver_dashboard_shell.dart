@@ -4020,17 +4020,24 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                   const SizedBox(height: 10),
                   _buildInfoRow('گەڕەک', neighborhoodStr),
                 ],
-                const SizedBox(height: 10),
-                _buildInfoRow(
-                  _driver['applicant_role'] == 'courier' ? 'ئامێری گواستنەوە' : 'هاتوچۆ',
-                  _driver['applicant_role'] == 'courier'
-                      ? _vehicleLabel(_driver['vehicle_type']?.toString())
-                      : (_driver['has_private_car'] == true ? 'ئۆتۆمبێلی تایبەت' : 'بێ ئۆتۆمبێل'),
-                ),
+                if (_driver['applicant_role'] == 'courier') ...[
+                  const SizedBox(height: 10),
+                  _buildInfoRow(
+                    'ئامێری گواستنەوە',
+                    _vehicleLabel(_driver['vehicle_type']?.toString()),
+                  ),
+                ],
+                if ((_driver['work_city'] ?? '').toString().trim().isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _buildInfoRow(
+                    'شاری کارکردن',
+                    (_driver['work_city']).toString(),
+                  ),
+                ],
                 if ((_driver['service_areas'] ?? '').toString().trim().isNotEmpty) ...[
                   const SizedBox(height: 10),
                   _buildInfoRow(
-                    'ناوچەی کار',
+                    'شوێنی کارکردن',
                     (_driver['service_areas']).toString(),
                   ),
                 ],

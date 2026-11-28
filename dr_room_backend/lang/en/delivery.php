@@ -129,14 +129,15 @@ return [
     'add_work_place' => 'Add workplace',
 
     // Step 3: Availability & Mobility
-    'step3_title' => 'Coverage Zones, Shift & Mobility',
-    'service_areas_label' => 'Preferred neighborhoods / areas in your city',
+    'step3_title' => 'Work Location, Shift & Mobility',
+    'work_city_label' => 'Work City',
+    'service_areas_label' => 'Where will you work? (Neighborhoods / Areas)',
     'service_areas_placeholder' => 'e.g. Ankawa, Empire, 100m Road, Bakhtiari...',
     'shift_label' => 'Preferred availability shift',
     'shifts' => [
-        'morning' => 'Morning (8:00 AM – 2:00 PM)',
-        'evening' => 'Afternoon & Evening (2:00 PM – 10:00 PM)',
-        'full_flex' => 'Full Day / Flexible per case',
+        'night' => 'Night Shift (12:00 AM – 8:00 AM)',
+        'morning' => 'Morning Shift (8:00 AM – 4:00 PM)',
+        'evening' => 'Evening Shift (4:00 PM – 12:00 AM)',
     ],
     'work_days_label' => 'Weekly work availability',
     'work_days_options' => [

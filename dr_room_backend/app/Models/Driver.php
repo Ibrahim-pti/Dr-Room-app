@@ -89,6 +89,7 @@ class Driver extends Model
             'clinical_skills' => is_array($skills) ? array_values($skills) : [],
             'languages' => is_array($languages) ? array_values($languages) : [],
             'work_history' => is_array($workHistory) ? array_values($workHistory) : [],
+            'work_city' => $this->work_city ?? ($decodedNotes['work_city'] ?? $this->city),
             'service_areas' => $this->service_areas ?? ($decodedNotes['service_areas'] ?? null),
             'availability_shift' => $this->availability_shift ?? ($decodedNotes['availability_shift'] ?? null),
             'work_days' => $this->work_days ?? ($decodedNotes['work_days'] ?? null),

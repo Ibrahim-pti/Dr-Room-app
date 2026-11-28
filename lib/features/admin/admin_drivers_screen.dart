@@ -311,8 +311,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
   }
 
   String? _shiftLabel(String? s) => switch (s) {
-    'morning' => 'شیفتی بەیانی',
-    'evening' => 'شیفتی ئێوارە و شەو',
+    'night' => 'شەفتی شەو (١٢:٠٠ شەو – ٨:٠٠ بەیانی)',
+    'morning' => 'شەفتی بەیانی (٨:٠٠ بەیانی – ٤:٠٠ عەسر)',
+    'evening' => 'شەفتی ئێوارە (٤:٠٠ عەسر – ١٢:٠٠ شەو)',
     'full_flex' => 'تەواوی ڕۆژ / بەپێی نەخۆش',
     _ => null,
   };
@@ -1024,15 +1025,11 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                           : '${d['city'] ?? 'هەولێر'}',
                       Iconsax.location,
                     ),
-                    _tagChip(
-                      (d['applicant_role']?.toString() ?? 'phlebotomist') ==
-                              'courier'
-                          ? _vehicleLabel(d['vehicle_type']?.toString())
-                          : (d['has_private_car'] == true
-                                ? 'ئۆتۆمبێلی تایبەت'
-                                : 'بێ ئۆتۆمبێل'),
-                      Iconsax.car,
-                    ),
+                    if ((d['applicant_role']?.toString() ?? 'phlebotomist') == 'courier')
+                      _tagChip(
+                        _vehicleLabel(d['vehicle_type']?.toString()),
+                        Iconsax.car,
+                      ),
                     _tagChip(
                       _scopeLabel(d['service_scope']?.toString()),
                       Iconsax.box,
@@ -2842,13 +2839,16 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
               'بواری خزمەتگوزاری',
               _scopeLabel(driver['service_scope']?.toString()),
             ),
-            const SizedBox(height: 7),
-            _profileRow(
-              'ئامرازی گەیاندن',
-              _vehicleLabel(driver['vehicle_type']?.toString()),
-            ),
-            const SizedBox(height: 7),
-            _profileRow('ئۆتۆمبێلی تایبەت', hasPrivateCar ? 'بەڵێ' : 'نەخێر'),
+            if ((driver['applicant_role']?.toString() ?? 'phlebotomist') == 'courier') ...[
+              const SizedBox(height: 7),
+              _profileRow(
+                'ئامرازی گەیاندن',
+                _vehicleLabel(driver['vehicle_type']?.toString()),
+              ),
+            ] else if (hasPrivateCar) ...[
+              const SizedBox(height: 7),
+              _profileRow('ئۆتۆمبێلی تایبەت', 'بەڵێ'),
+            ],
             if (plate.isNotEmpty) ...[
               const SizedBox(height: 7),
               _profileRow('ژمارەی تابلۆ', plate),
@@ -2861,9 +2861,13 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
               const SizedBox(height: 7),
               _profileRow('ڕۆژانی کارکردن', workDaysStr),
             ],
+            if ((driver['work_city'] ?? '').toString().trim().isNotEmpty) ...[
+              const SizedBox(height: 7),
+              _profileRow('شاری کارکردن', '${driver['work_city']}'),
+            ],
             const SizedBox(height: 7),
             _profileRow(
-              'ناوچەکانی کارکردن',
+              'شوێنی کارکردن',
               areas.isNotEmpty ? areas : 'دیاری نەکراوە',
             ),
             const SizedBox(height: 7),

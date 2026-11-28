@@ -73,6 +73,7 @@ class AdminDriverController extends Controller
                     'clinical_skills' => [],
                     'languages' => [],
                     'work_history' => [],
+                    'work_city' => null,
                     'service_areas' => null,
                     'availability_shift' => null,
                     'work_days' => null,

@@ -145,8 +145,9 @@ class ProviderSlotService
     public static function driverScheduleTemplate(?string $shift, ?string $workDays): array
     {
         [$start, $end] = match ($shift) {
-            'morning' => ['08:00:00', '14:00:00'],
-            'evening' => ['14:00:00', '22:00:00'],
+            'night' => ['00:00:00', '08:00:00'],
+            'morning' => ['08:00:00', '16:00:00'],
+            'evening' => ['16:00:00', '00:00:00'],
             default => ['08:00:00', '22:00:00'],
         };
 
@@ -289,6 +290,7 @@ class ProviderSlotService
                     'availability_shift' => $shift,
                     'work_days' => $workDays,
                     'schedule_matches_website' => $matchesWebsite,
+                    'work_city' => $profile['work_city'] ?? ($u->driver?->city ?? null),
                     'service_areas' => $profile['service_areas'] ?? null,
                     'start_time' => $firstOpen['start_time'] ?? '08:00',
                     'end_time' => $firstOpen['end_time'] ?? '22:00',
