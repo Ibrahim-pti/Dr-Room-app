@@ -31,11 +31,11 @@ class _AdminDashboardShellState extends State<AdminDashboardShell> {
   List<_NavItem> get _visibleNavItems {
     final all = <_NavItem>[
       const _NavItem(icon: Iconsax.category_2, label: 'سەرەکی', screen: AdminDashboardScreen()),
-      if (AdminPermissions.can('manage_orders'))
+      if (AdminPermissions.can(AdminPermissions.manageOrders))
         const _NavItem(icon: Iconsax.box, label: 'داواکارییەکان', screen: AdminOrdersScreen(isRoot: true)),
-      if (AdminPermissions.can('manage_nurses'))
+      if (AdminPermissions.can(AdminPermissions.manageProviders))
         _NavItem(icon: Iconsax.profile_2user, label: 'admin_health_centers'.tr(), screen: const AdminNursesScreen(isRoot: true)),
-      if (AdminPermissions.can('manage_labs'))
+      if (AdminPermissions.can(AdminPermissions.manageProviders))
         const _NavItem(icon: Iconsax.microscope, label: 'تاقیگەکان', screen: AdminLabsScreen(isRoot: true)),
       const _NavItem(icon: Iconsax.setting_2, label: 'ڕێکخستن', screen: AdminMenuScreen()),
     ];
