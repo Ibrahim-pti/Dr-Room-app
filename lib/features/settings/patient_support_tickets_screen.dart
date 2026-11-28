@@ -18,10 +18,12 @@ class PatientSupportTicketsScreen extends StatefulWidget {
   });
 
   @override
-  State<PatientSupportTicketsScreen> createState() => _PatientSupportTicketsScreenState();
+  State<PatientSupportTicketsScreen> createState() =>
+      _PatientSupportTicketsScreenState();
 }
 
-class _PatientSupportTicketsScreenState extends State<PatientSupportTicketsScreen> {
+class _PatientSupportTicketsScreenState
+    extends State<PatientSupportTicketsScreen> {
   List<dynamic> _tickets = [];
   bool _isLoading = true;
   String? _error;
@@ -57,7 +59,11 @@ class _PatientSupportTicketsScreenState extends State<PatientSupportTicketsScree
         });
       }
     } catch (e) {
-      if (mounted) setState(() { _error = '$e'; _isLoading = false; });
+      if (mounted)
+        setState(() {
+          _error = '$e';
+          _isLoading = false;
+        });
     }
   }
 
@@ -113,8 +119,18 @@ class _PatientSupportTicketsScreenState extends State<PatientSupportTicketsScree
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('create_ticket'.tr(), style: const TextStyle(fontFamily: 'Rabar', fontSize: 16, fontWeight: FontWeight.bold)),
-                        IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                        Text(
+                          'create_ticket'.tr(),
+                          style: const TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -122,15 +138,35 @@ class _PatientSupportTicketsScreenState extends State<PatientSupportTicketsScree
                       initialValue: category,
                       decoration: InputDecoration(
                         labelText: 'ticket_category'.tr(),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                       items: const [
-                        DropdownMenuItem(value: 'general', child: Text('پرسیار و پێشنیاری گشتی')),
-                        DropdownMenuItem(value: 'order', child: Text('کێشە لە داواکاری')),
-                        DropdownMenuItem(value: 'nurse', child: Text('تێبینی لەسەر پەرستار')),
-                        DropdownMenuItem(value: 'lab', child: Text('کێشەی ئەنجامی تاقیگە')),
-                        DropdownMenuItem(value: 'payment', child: Text('کێشەی پارەدان')),
-                        DropdownMenuItem(value: 'complaint', child: Text('سکاڵای فەرمی')),
+                        DropdownMenuItem(
+                          value: 'general',
+                          child: Text('پرسیار و پێشنیاری گشتی'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'order',
+                          child: Text('کێشە لە داواکاری'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'nurse',
+                          child: Text('تێبینی لەسەر پەرستار'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'lab',
+                          child: Text('کێشەی ئەنجامی تاقیگە'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'payment',
+                          child: Text('کێشەی پارەدان'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'complaint',
+                          child: Text('سکاڵای فەرمی'),
+                        ),
                       ],
                       onChanged: (v) {
                         if (v != null) setSheetState(() => category = v);
@@ -141,7 +177,9 @@ class _PatientSupportTicketsScreenState extends State<PatientSupportTicketsScree
                       controller: subjectCtrl,
                       decoration: InputDecoration(
                         labelText: 'ticket_subject'.tr(),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -150,7 +188,9 @@ class _PatientSupportTicketsScreenState extends State<PatientSupportTicketsScree
                       maxLines: 4,
                       decoration: InputDecoration(
                         labelText: 'ticket_description'.tr(),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -162,51 +202,91 @@ class _PatientSupportTicketsScreenState extends State<PatientSupportTicketsScree
                               final desc = descCtrl.text.trim();
                               if (sub.isEmpty || desc.isEmpty) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('تکایە بابەت و کێشەکە بنووسە', style: TextStyle(fontFamily: 'Rabar'))),
+                                  const SnackBar(
+                                    content: Text(
+                                      'تکایە بابەت و کێشەکە بنووسە',
+                                      style: TextStyle(fontFamily: 'Rabar'),
+                                    ),
+                                  ),
                                 );
                                 return;
                               }
 
                               setSheetState(() => isSubmitting = true);
                               try {
-                                final res = await ApiClient.post('/support-tickets', body: {
-                                  'category': category,
-                                  'subject': sub,
-                                  'description': desc,
-                                });
+                                final res = await ApiClient.post(
+                                  '/support-tickets',
+                                  body: {
+                                    'category': category,
+                                    'subject': sub,
+                                    'description': desc,
+                                  },
+                                );
 
-                                if (res.statusCode == 200 || res.statusCode == 201) {
+                                if (res.statusCode == 200 ||
+                                    res.statusCode == 201) {
                                   if (ctx.mounted) Navigator.pop(ctx);
                                   _load();
                                   if (mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('تیکێتەکەت بە سەرکەوتوویی نێردرا', style: TextStyle(fontFamily: 'Rabar'))),
+                                      const SnackBar(
+                                        content: Text(
+                                          'تیکێتەکەت بە سەرکەوتوویی نێردرا',
+                                          style: TextStyle(fontFamily: 'Rabar'),
+                                        ),
+                                      ),
                                     );
                                   }
                                 } else if (mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('ناردنی تیکێت سەرکەوتوو نەبوو', style: TextStyle(fontFamily: 'Rabar'))),
+                                    const SnackBar(
+                                      content: Text(
+                                        'ناردنی تیکێت سەرکەوتوو نەبوو',
+                                        style: TextStyle(fontFamily: 'Rabar'),
+                                      ),
+                                    ),
                                   );
                                 }
                               } catch (_) {
                                 if (mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('کێشەی پەیوەندی ڕوویدا', style: TextStyle(fontFamily: 'Rabar'))),
+                                    const SnackBar(
+                                      content: Text(
+                                        'کێشەی پەیوەندی ڕوویدا',
+                                        style: TextStyle(fontFamily: 'Rabar'),
+                                      ),
+                                    ),
                                   );
                                 }
                               } finally {
-                                if (ctx.mounted) setSheetState(() => isSubmitting = false);
+                                if (ctx.mounted)
+                                  setSheetState(() => isSubmitting = false);
                               }
                             },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
                       child: isSubmitting
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                          : Text('create_ticket'.tr(), style: const TextStyle(fontFamily: 'Rabar', fontSize: 14)),
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : Text(
+                              'create_ticket'.tr(),
+                              style: const TextStyle(
+                                fontFamily: 'Rabar',
+                                fontSize: 14,
+                              ),
+                            ),
                     ),
                   ],
                 ),
@@ -253,7 +333,8 @@ class _PatientSupportTicketsScreenState extends State<PatientSupportTicketsScree
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => _PatientTicketChatSheet(ticketId: ticket['id'], onUpdated: _load),
+      builder: (context) =>
+          _PatientTicketChatSheet(ticketId: ticket['id'], onUpdated: _load),
     );
   }
 
@@ -266,7 +347,13 @@ class _PatientSupportTicketsScreenState extends State<PatientSupportTicketsScree
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('my_tickets'.tr(), style: const TextStyle(fontFamily: 'Rabar', fontWeight: FontWeight.bold)),
+        title: Text(
+          'my_tickets'.tr(),
+          style: const TextStyle(
+            fontFamily: 'Rabar',
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         backgroundColor: Colors.white,
         elevation: 0,
         foregroundColor: const Color(0xFF0F172A),
@@ -275,169 +362,269 @@ class _PatientSupportTicketsScreenState extends State<PatientSupportTicketsScree
         onPressed: _openCreateTicketSheet,
         backgroundColor: AppColors.primary,
         icon: const Icon(Icons.add, color: Colors.white),
-        label: Text('create_ticket'.tr(), style: const TextStyle(fontFamily: 'Rabar', color: Colors.white)),
+        label: Text(
+          'create_ticket'.tr(),
+          style: const TextStyle(fontFamily: 'Rabar', color: Colors.white),
+        ),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Iconsax.info_circle, size: 48, color: Colors.amber),
-                        const SizedBox(height: 12),
-                        Text(_error!, style: const TextStyle(fontFamily: 'Rabar', color: Colors.grey), textAlign: TextAlign.center),
-                        const SizedBox(height: 16),
-                        ElevatedButton.icon(
-                          onPressed: _load,
-                          icon: const Icon(Icons.refresh, size: 18),
-                          label: const Text('دووبارە هەوڵبدەرەوە', style: TextStyle(fontFamily: 'Rabar')),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Iconsax.info_circle,
+                      size: 48,
+                      color: Colors.amber,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _error!,
+                      style: const TextStyle(
+                        fontFamily: 'Rabar',
+                        color: Colors.grey,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      onPressed: _load,
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text(
+                        'دووبارە هەوڵبدەرەوە',
+                        style: TextStyle(fontFamily: 'Rabar'),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                      ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : _tickets.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Iconsax.message_tick,
+                    size: 64,
+                    color: Color(0xFF94A3B8),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'هیچ تیکێتێکت تۆمارنەکردووە',
+                    style: TextStyle(
+                      fontFamily: 'Rabar',
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                )
-              : _tickets.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Iconsax.message_tick, size: 64, color: Color(0xFF94A3B8)),
-                          const SizedBox(height: 12),
-                          const Text('هیچ تیکێتێکت تۆمارنەکردووە', style: TextStyle(fontFamily: 'Rabar', fontSize: 16, fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 6),
-                          const Text('ئەگەر کێشەیەک یان پرسیارێکت هەیە دەتوانیت تیکێت بکەیتەوە', style: TextStyle(fontFamily: 'Rabar', fontSize: 12, color: Colors.grey)),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'ئەگەر کێشەیەک یان پرسیارێکت هەیە دەتوانیت تیکێت بکەیتەوە',
+                    style: TextStyle(
+                      fontFamily: 'Rabar',
+                      fontSize: 12,
+                      color: Colors.grey,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: _tickets.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (context, i) {
+                  final t = _tickets[i];
+                  final status = t['status'] ?? 'open';
+                  final unread = (t['unread_messages_count'] ?? 0) > 0;
+
+                  return InkWell(
+                    onTap: () => _openTicketChat(t),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: unread
+                              ? AppColors.primary
+                              : const Color(0xFFE2E8F0),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.02),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
                         ],
                       ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _tickets.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 12),
-                        itemBuilder: (context, i) {
-                          final t = _tickets[i];
-                          final status = t['status'] ?? 'open';
-                          final unread = (t['unread_messages_count'] ?? 0) > 0;
-
-                          return InkWell(
-                            onTap: () => _openTicketChat(t),
-                            borderRadius: BorderRadius.circular(16),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: unread ? AppColors.primary : const Color(0xFFE2E8F0)),
-                                boxShadow: [
-                                  BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 8, offset: const Offset(0, 2)),
-                                ],
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                t['ticket_number'] ?? '#TKT',
+                                style: TextStyle(
+                                  fontFamily: 'Rabar',
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primary,
+                                ),
                               ),
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        t['ticket_number'] ?? '#TKT',
-                                        style: TextStyle(
-                                          fontFamily: 'Rabar',
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                          color: AppColors.primary,
+                                  if (unread)
+                                    Container(
+                                      margin: const EdgeInsets.only(left: 6),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(
+                                          0xFFEF4444,
+                                        ).withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: const Color(0xFFEF4444),
+                                          width: 1,
                                         ),
                                       ),
-                                      Row(
+                                      child: const Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          if (unread)
-                                            Container(
-                                              margin: const EdgeInsets.only(left: 6),
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFFEF4444).withValues(alpha: 0.12),
-                                                borderRadius: BorderRadius.circular(8),
-                                                border: Border.all(color: const Color(0xFFEF4444), width: 1),
-                                              ),
-                                              child: const Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Icon(Iconsax.notification_status, size: 12, color: Color(0xFFEF4444)),
-                                                  SizedBox(width: 4),
-                                                  Text(
-                                                    'وەڵامی نوێ',
-                                                    style: TextStyle(fontFamily: 'Rabar', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFEF4444)),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                                            decoration: BoxDecoration(
-                                              color: _statusColor(status).withValues(alpha: 0.12),
-                                              borderRadius: BorderRadius.circular(8),
-                                            ),
-                                            child: Text(
-                                              _statusLabel(status),
-                                              style: TextStyle(
-                                                fontFamily: 'Rabar',
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.bold,
-                                                color: _statusColor(status),
-                                              ),
+                                          Icon(
+                                            Iconsax.notification_status,
+                                            size: 12,
+                                            color: Color(0xFFEF4444),
+                                          ),
+                                          SizedBox(width: 4),
+                                          Text(
+                                            'وەڵامی نوێ',
+                                            style: TextStyle(
+                                              fontFamily: 'Rabar',
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFFEF4444),
                                             ),
                                           ),
                                         ],
                                       ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    t['subject'] ?? '',
-                                    style: const TextStyle(fontFamily: 'Rabar', fontSize: 15, fontWeight: FontWeight.bold),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    t['description'] ?? '',
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontFamily: 'Rabar', fontSize: 13, color: Color(0xFF64748B)),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Row(
-                                    children: [
-                                      const Icon(Iconsax.clock, size: 14, color: Colors.grey),
-                                      const SizedBox(width: 4),
-                                      Builder(
-                                        builder: (_) {
-                                          final dt = DateTime.tryParse('${t['created_at'] ?? ''}');
-                                          return Text(
-                                            dt != null ? DateFormat('yyyy/MM/dd HH:mm').format(dt) : '',
-                                            style: const TextStyle(fontFamily: 'Rabar', fontSize: 11, color: Colors.grey),
-                                          );
-                                        },
+                                    ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _statusColor(
+                                        status,
+                                      ).withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      _statusLabel(status),
+                                      style: TextStyle(
+                                        fontFamily: 'Rabar',
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: _statusColor(status),
                                       ),
-                                      const Spacer(),
-                                      const Text('بینینی گفتوگۆ', style: TextStyle(fontFamily: 'Rabar', fontSize: 12, color: Colors.blue)),
-                                      const Icon(Icons.arrow_forward_ios, size: 10, color: Colors.blue),
-                                    ],
+                                    ),
                                   ),
                                 ],
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            t['subject'] ?? '',
+                            style: const TextStyle(
+                              fontFamily: 'Rabar',
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
                             ),
-                          ).animate().fadeIn(duration: 150.ms);
-                        },
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            t['description'] ?? '',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'Rabar',
+                              fontSize: 13,
+                              color: Color(0xFF64748B),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              const Icon(
+                                Iconsax.clock,
+                                size: 14,
+                                color: Colors.grey,
+                              ),
+                              const SizedBox(width: 4),
+                              Builder(
+                                builder: (_) {
+                                  final dt = DateTime.tryParse(
+                                    '${t['created_at'] ?? ''}',
+                                  );
+                                  return Text(
+                                    dt != null
+                                        ? DateFormat(
+                                            'yyyy/MM/dd HH:mm',
+                                          ).format(dt)
+                                        : '',
+                                    style: const TextStyle(
+                                      fontFamily: 'Rabar',
+                                      fontSize: 11,
+                                      color: Colors.grey,
+                                    ),
+                                  );
+                                },
+                              ),
+                              const Spacer(),
+                              const Text(
+                                'بینینی گفتوگۆ',
+                                style: TextStyle(
+                                  fontFamily: 'Rabar',
+                                  fontSize: 12,
+                                  color: Colors.blue,
+                                ),
+                              ),
+                              const Icon(
+                                Icons.arrow_forward_ios,
+                                size: 10,
+                                color: Colors.blue,
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
+                  ).animate().fadeIn(duration: 150.ms);
+                },
+              ),
+            ),
     );
   }
 }
@@ -446,10 +633,14 @@ class _PatientTicketChatSheet extends StatefulWidget {
   final int ticketId;
   final VoidCallback onUpdated;
 
-  const _PatientTicketChatSheet({required this.ticketId, required this.onUpdated});
+  const _PatientTicketChatSheet({
+    required this.ticketId,
+    required this.onUpdated,
+  });
 
   @override
-  State<_PatientTicketChatSheet> createState() => _PatientTicketChatSheetState();
+  State<_PatientTicketChatSheet> createState() =>
+      _PatientTicketChatSheetState();
 }
 
 class _PatientTicketChatSheetState extends State<_PatientTicketChatSheet> {
@@ -493,9 +684,10 @@ class _PatientTicketChatSheetState extends State<_PatientTicketChatSheet> {
 
     setState(() => _isSending = true);
     try {
-      final res = await ApiClient.post('/support-tickets/${widget.ticketId}/reply', body: {
-        'message': text,
-      });
+      final res = await ApiClient.post(
+        '/support-tickets/${widget.ticketId}/reply',
+        body: {'message': text},
+      );
       if (!mounted) return;
       if (res.statusCode == 200) {
         _msgCtrl.clear();
@@ -503,13 +695,23 @@ class _PatientTicketChatSheetState extends State<_PatientTicketChatSheet> {
         widget.onUpdated();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ناردنی پەیام سەرکەوتوو نەبوو', style: TextStyle(fontFamily: 'Rabar'))),
+          const SnackBar(
+            content: Text(
+              'ناردنی پەیام سەرکەوتوو نەبوو',
+              style: TextStyle(fontFamily: 'Rabar'),
+            ),
+          ),
         );
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('کێشەی پەیوەندی ڕوویدا', style: TextStyle(fontFamily: 'Rabar'))),
+          const SnackBar(
+            content: Text(
+              'کێشەی پەیوەندی ڕوویدا',
+              style: TextStyle(fontFamily: 'Rabar'),
+            ),
+          ),
         );
       }
     } finally {
@@ -544,15 +746,26 @@ class _PatientTicketChatSheetState extends State<_PatientTicketChatSheet> {
                     Expanded(
                       child: Text(
                         _ticket?['subject'] ?? 'تیکێت',
-                        style: const TextStyle(fontFamily: 'Rabar', fontSize: 16, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
-                    IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                    ),
                   ],
                 ),
                 Text(
                   'ژمارەی تیکێت: ${_ticket?['ticket_number'] ?? ''}',
-                  style: const TextStyle(fontFamily: 'Rabar', fontSize: 12, color: Colors.grey),
+                  style: const TextStyle(
+                    fontFamily: 'Rabar',
+                    fontSize: 12,
+                    color: Colors.grey,
+                  ),
                 ),
                 const Divider(height: 20),
 
@@ -562,15 +775,23 @@ class _PatientTicketChatSheetState extends State<_PatientTicketChatSheet> {
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, i) {
                       final m = messages[i];
-                      final isAdmin = m['is_admin_reply'] == true || m['is_admin_reply'] == 1;
+                      final isAdmin =
+                          m['is_admin_reply'] == true ||
+                          m['is_admin_reply'] == 1;
 
                       return Align(
-                        alignment: isAdmin ? Alignment.centerLeft : Alignment.centerRight,
+                        alignment: isAdmin
+                            ? Alignment.centerLeft
+                            : Alignment.centerRight,
                         child: Container(
-                          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.of(context).size.width * 0.75,
+                          ),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: isAdmin ? const Color(0xFFF1F5F9) : AppColors.primary,
+                            color: isAdmin
+                                ? const Color(0xFFF1F5F9)
+                                : AppColors.primary,
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Column(
@@ -582,7 +803,9 @@ class _PatientTicketChatSheetState extends State<_PatientTicketChatSheet> {
                                   fontFamily: 'Rabar',
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
-                                  color: isAdmin ? const Color(0xFF64748B) : Colors.white70,
+                                  color: isAdmin
+                                      ? const Color(0xFF64748B)
+                                      : Colors.white70,
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -591,7 +814,9 @@ class _PatientTicketChatSheetState extends State<_PatientTicketChatSheet> {
                                 style: TextStyle(
                                   fontFamily: 'Rabar',
                                   fontSize: 13,
-                                  color: isAdmin ? const Color(0xFF0F172A) : Colors.white,
+                                  color: isAdmin
+                                      ? const Color(0xFF0F172A)
+                                      : Colors.white,
                                 ),
                               ),
                             ],
@@ -610,9 +835,17 @@ class _PatientTicketChatSheetState extends State<_PatientTicketChatSheet> {
                         controller: _msgCtrl,
                         decoration: InputDecoration(
                           hintText: 'reply_hint'.tr(),
-                          hintStyle: const TextStyle(fontFamily: 'Rabar', fontSize: 13),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          hintStyle: const TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 13,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
                         ),
                       ),
                     ),
@@ -620,9 +853,18 @@ class _PatientTicketChatSheetState extends State<_PatientTicketChatSheet> {
                     IconButton.filled(
                       onPressed: _isSending ? null : _send,
                       icon: _isSending
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
                           : const Icon(Icons.send),
-                      style: IconButton.styleFrom(backgroundColor: AppColors.primary),
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                      ),
                     ),
                   ],
                 ),
