@@ -14,7 +14,7 @@ class AiClinicalVisionService {
   ).isNotEmpty
       ? const String.fromEnvironment('GEMINI_API_KEY')
       : utf8.decode(base64.decode(
-          'QVEuQWI4Uk42Sk1UUnR4emRYeDRpbkVNQ1hvdXZkRmIzSzN1RXAxZUp4TWRBcjV1Z3czSXc=',
+          'QVEuQWI4Uk42SllDQU5lSW9nbXZSVTZETnUxOE5yck5QazJxVTVEdUtHUzN0YVBtQmszNnc=',
         ));
 
   // Vision models to try in order of priority & reliability
