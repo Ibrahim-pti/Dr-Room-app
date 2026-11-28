@@ -94,6 +94,7 @@ class DeliveryWebController extends Controller
 
         $fileValidator = Validator::make($request->all(), [
             'personal_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'vehicle_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'id_document' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:20480'],
             'certificate' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:20480'],
             'license' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:20480'],
@@ -268,6 +269,14 @@ class DeliveryWebController extends Controller
                 $created->update(['profile_image' => $personalPhotoPath]);
             }
 
+            $vehiclePhotoPath = null;
+            if ($request->hasFile('vehicle_photo') && $request->file('vehicle_photo')->isValid()) {
+                $vehiclePhotoPath = $request->file('vehicle_photo')->store(
+                    "driver_photos/{$created->id}",
+                    'public'
+                );
+            }
+
             $docPaths = [];
             foreach (['id_document', 'certificate', 'license', 'cv'] as $fileField) {
                 if ($request->hasFile($fileField) && $request->file($fileField)->isValid()) {
@@ -295,6 +304,7 @@ class DeliveryWebController extends Controller
                 'willing_to_travel' => $willingToTravel,
                 'has_private_car' => $hasPrivateCar,
                 'profile_photo_path' => $personalPhotoPath,
+                'vehicle_photo_path' => $vehiclePhotoPath,
                 'id_document_path' => $docPaths['id_document_path'] ?? null,
                 'certificate_path' => $docPaths['certificate_path'] ?? null,
                 'license_path' => $docPaths['license_path'] ?? null,
@@ -328,6 +338,7 @@ class DeliveryWebController extends Controller
                 'willing_to_travel' => $willingToTravel,
                 'has_private_car' => $hasPrivateCar,
                 'profile_photo_path' => $personalPhotoPath,
+                'vehicle_photo_path' => $vehiclePhotoPath,
                 'id_document_path' => $docPaths['id_document_path'] ?? null,
                 'certificate_path' => $docPaths['certificate_path'] ?? null,
                 'license_path' => $docPaths['license_path'] ?? null,

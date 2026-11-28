@@ -19,6 +19,7 @@ class DriverProfileFieldsTest extends TestCase
         Storage::fake('public');
 
         $photo = UploadedFile::fake()->image('staff_avatar.jpg', 300, 300);
+        $vehiclePhoto = UploadedFile::fake()->image('car.jpg', 400, 300);
 
         $this->post('/delivery/register', [
             'name' => 'سارا کاروان ئەحمەد',
@@ -33,7 +34,9 @@ class DriverProfileFieldsTest extends TestCase
             'neighborhood' => 'عەنکاوە',
             'age' => 27,
             'gender' => 'female',
+            'plate_number' => '22 A 99881',
             'personal_photo' => $photo,
+            'vehicle_photo' => $vehiclePhoto,
             'clinical_skills' => ['pediatric_draw', 'deep_vein_draw'],
             'languages' => [
                 ['language' => 'کوردی (سۆرانی)', 'level' => 'native'],
@@ -72,6 +75,8 @@ class DriverProfileFieldsTest extends TestCase
         $this->assertContains('deep_vein_draw', $profile['clinical_skills']);
         $this->assertSame('سلێمانی', $profile['work_city']);
         $this->assertSame('night', $profile['availability_shift']);
+        $this->assertNotEmpty($profile['vehicle_photo_url']);
+        Storage::disk('public')->assertExists($driver->vehicle_photo_path);
 
         // Clear web session before calling Sanctum APIs as Admin/Driver
         Auth::guard('web')->logout();
@@ -123,6 +128,10 @@ class DriverProfileFieldsTest extends TestCase
             ->assertSee('ئەزموونی کار و شوێنەکانی کارکردنی پێشوو')
             ->assertSee('وەرگرتنی خوێن بۆ منداڵان')
             ->assertSee('دۆزینەوەی خوێنهێنەر و دەماری دیپ (سەخت)')
+            ->assertSee('وێنەی ئۆتۆمبێلەکە')
+            ->assertSee('ئایا دەتەوێت لە کاتی پشوودا لە کاردا بیت؟')
+            ->assertDontSee('بەشێک لە ڕۆژەکان / پشووەکان')
+            ->assertDontSee('ژمارەی تابلۆی ئۆتۆمبێل (ئارەزوومەندانە)')
             ->assertDontSee('ئایا ئۆتۆمبێلی تایبەتی خۆت هەیە بۆ هاتوچۆی ماڵان؟');
     }
 }

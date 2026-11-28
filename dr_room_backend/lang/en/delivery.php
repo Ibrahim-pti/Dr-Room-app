@@ -139,11 +139,10 @@ return [
         'morning' => 'Morning Shift (8:00 AM – 4:00 PM)',
         'evening' => 'Evening Shift (4:00 PM – 12:00 AM)',
     ],
-    'work_days_label' => 'Weekly work availability',
+    'work_days_label' => 'Do you want to work during holidays?',
     'work_days_options' => [
-        'daily' => 'All days of the week',
-        'weekdays' => 'Weekdays (Saturday – Thursday)',
-        'part_time' => 'Selected days / Weekends',
+        'daily' => 'Yes',
+        'weekdays' => 'No',
     ],
     'has_car_label' => 'Do you own a private car for home visits?',
     'yes_have_car' => 'Yes, I have my own car',
@@ -163,8 +162,12 @@ return [
         'pharmacy' => 'Pharmacy Delivery Only',
         'lab_sample' => 'Lab Samples Transport Only',
     ],
-    'plate_number' => 'Plate Number (Optional)',
+    'plate_number' => 'Vehicle Plate Number',
     'plate_placeholder' => 'e.g. 22 A 12345',
+    'vehicle_photo' => 'Vehicle Photo',
+    'vehicle_photo_hint' => 'Clear vehicle photo (JPG or PNG)',
+    'vehicle_photo_choose' => 'Choose Photo',
+    'vehicle_photo_change' => 'Change Photo',
 
     // Step 4: Verification Uploads & Terms
     'step4_title' => 'Identity & Credential Verification',

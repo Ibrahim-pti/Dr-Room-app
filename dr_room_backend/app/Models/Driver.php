@@ -76,6 +76,7 @@ class Driver extends Model
         $licPath = $this->license_path ?? ($decodedNotes['license_path'] ?? null);
         $cvPath = $this->cv_path ?? ($decodedNotes['cv_path'] ?? null);
         $photoPath = $this->profile_photo_path ?? ($decodedNotes['profile_photo_path'] ?? null);
+        $vehiclePhotoPath = $this->vehicle_photo_path ?? ($decodedNotes['vehicle_photo_path'] ?? null);
         $resolvedAge = $this->age ?? (isset($decodedNotes['age']) ? (int) $decodedNotes['age'] : null);
         $resolvedNeighborhood = $this->neighborhood ?? ($decodedNotes['neighborhood'] ?? null);
 
@@ -96,6 +97,7 @@ class Driver extends Model
             'willing_to_travel' => $this->willing_to_travel ?? ($decodedNotes['willing_to_travel'] ?? true),
             'has_private_car' => $this->has_private_car ?? ($decodedNotes['has_private_car'] ?? false),
             'profile_photo_url' => $toStorageUrl($photoPath) ?? $this->user?->avatar_url,
+            'vehicle_photo_url' => $toStorageUrl($vehiclePhotoPath),
             'id_document_url' => $toStorageUrl($idPath),
             'certificate_url' => $toStorageUrl($certPath),
             'license_url' => $toStorageUrl($licPath),

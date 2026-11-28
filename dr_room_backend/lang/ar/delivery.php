@@ -139,11 +139,10 @@ return [
         'morning' => 'شفت الصباح (٨:٠٠ ص – ٤:٠٠ م)',
         'evening' => 'شفت المساء (٤:٠٠ م – ١٢:٠٠ ص)',
     ],
-    'work_days_label' => 'أيام العمل في الأسبوع',
+    'work_days_label' => 'هل ترغب بالعمل خلال أيام العطل؟',
     'work_days_options' => [
-        'daily' => 'جميع أيام الأسبوع',
-        'weekdays' => 'أيام الدوام (السبت – الخميس)',
-        'part_time' => 'أيام محددة / عطلات نهاية الأسبوع',
+        'daily' => 'نعم',
+        'weekdays' => 'لا',
     ],
     'has_car_label' => 'هل تمتلك سيارة خاصة للتنقل بين المنازل؟',
     'yes_have_car' => 'نعم، لدي سيارة خاصة',
@@ -163,8 +162,12 @@ return [
         'pharmacy' => 'توصيل الأدوية فقط',
         'lab_sample' => 'نقل عينات المختبر فقط',
     ],
-    'plate_number' => 'رقم لوحة المركبة (اختياري)',
+    'plate_number' => 'رقم لوحة المركبة',
     'plate_placeholder' => 'مثال: 22 A 12345',
+    'vehicle_photo' => 'صورة المركبة',
+    'vehicle_photo_hint' => 'صورة واضحة للمركبة (JPG أو PNG)',
+    'vehicle_photo_choose' => 'اختيار صورة',
+    'vehicle_photo_change' => 'تغيير الصورة',
 
     // Step 4: Verification Uploads & Terms
     'step4_title' => 'التحقق من الهوية والشهادات المهنية',

@@ -4048,6 +4048,28 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                     (_driver['plate_number']).toString(),
                   ),
                 ],
+                if ((_driver['vehicle_photo_url'] ?? '').toString().trim().isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'وێنەی ئۆتۆمبێل',
+                    style: TextStyle(
+                      fontFamily: 'Rabar',
+                      fontSize: 12.5,
+                      color: AppColors.getTextSubtitle(context),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      ApiClient.getImageUrl(_driver['vehicle_photo_url'].toString()),
+                      height: 140,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 _buildInfoRow(
                   'بوار',

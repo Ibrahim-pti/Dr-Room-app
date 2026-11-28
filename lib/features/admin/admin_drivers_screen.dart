@@ -325,8 +325,8 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
   };
 
   String? _workDaysLabel(String? w) => switch (w) {
-    'daily' => 'هەموو ڕۆژێک',
-    'weekdays' => 'ڕۆژانی کار',
+    'daily' => 'کارکردن لە پشوو: بەڵێ (هەموو ڕۆژێک)',
+    'weekdays' => 'کارکردن لە پشوو: نەخێر (تەنها ڕۆژانی دەوام)',
     'part_time' => 'کاتی دیاریکراو',
     _ => null,
   };
@@ -381,7 +381,10 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 child: Row(
                   children: [
                     Expanded(
@@ -896,10 +899,8 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
     }
 
     return GestureDetector(
-      onTap: () => _previewOrOpenDoc(
-        'وێنەی کەسی: ${d['name'] ?? ''}',
-        photoUrl,
-      ),
+      onTap: () =>
+          _previewOrOpenDoc('وێنەی کەسی: ${d['name'] ?? ''}', photoUrl),
       child: Container(
         width: size,
         height: size,
@@ -957,7 +958,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                       d,
                       size: 46,
                       radius: 13,
-                      fallbackBg: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+                      fallbackBg: const Color(
+                        0xFFF59E0B,
+                      ).withValues(alpha: 0.12),
                       fallbackChild: const Icon(
                         Iconsax.user_add,
                         color: Color(0xFFF59E0B),
@@ -1015,17 +1018,15 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                         Iconsax.user,
                       ),
                     if ((int.tryParse('${d['age'] ?? ''}') ?? 0) > 0)
-                      _tagChip(
-                        '${d['age']} ساڵ',
-                        Iconsax.cake,
-                      ),
+                      _tagChip('${d['age']} ساڵ', Iconsax.cake),
                     _tagChip(
                       (d['neighborhood'] ?? '').toString().trim().isNotEmpty
                           ? '${d['city'] ?? 'هەولێر'} · ${d['neighborhood']}'
                           : '${d['city'] ?? 'هەولێر'}',
                       Iconsax.location,
                     ),
-                    if ((d['applicant_role']?.toString() ?? 'phlebotomist') == 'courier')
+                    if ((d['applicant_role']?.toString() ?? 'phlebotomist') ==
+                        'courier')
                       _tagChip(
                         _vehicleLabel(d['vehicle_type']?.toString()),
                         Iconsax.car,
@@ -1059,17 +1060,22 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                       ),
                     if ((d['service_areas'] ?? '').toString().trim().isNotEmpty)
                       _tagChip('${d['service_areas']}', Iconsax.map_1),
-                    if (d['languages'] is List && (d['languages'] as List).isNotEmpty)
+                    if (d['languages'] is List &&
+                        (d['languages'] as List).isNotEmpty)
                       _tagChip(
                         (d['languages'] as List)
                             .whereType<Map>()
-                            .map((l) => '${l['language'] ?? ''} (${_languageLevelLabel(l['level']?.toString())})')
+                            .map(
+                              (l) =>
+                                  '${l['language'] ?? ''} (${_languageLevelLabel(l['level']?.toString())})',
+                            )
                             .where((s) => s.trim().isNotEmpty)
                             .take(3)
                             .join(' · '),
                         Iconsax.translate,
                       ),
-                    if (d['work_history'] is List && (d['work_history'] as List).isNotEmpty)
+                    if (d['work_history'] is List &&
+                        (d['work_history'] as List).isNotEmpty)
                       _tagChip(
                         '${(d['work_history'] as List).length} شوێنی کار',
                         Iconsax.building,
@@ -1110,6 +1116,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                   ),
                 ],
                 if ([
+                  d['vehicle_photo_url'],
                   d['id_document_url'],
                   d['certificate_url'],
                   d['license_url'],
@@ -1120,6 +1127,10 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                     spacing: 6,
                     runSpacing: 6,
                     children: [
+                      _docLinkChip(
+                        'وێنەی ئۆتۆمبێل',
+                        d['vehicle_photo_url']?.toString(),
+                      ),
                       _docLinkChip('ناسنامە', d['id_document_url']?.toString()),
                       _docLinkChip(
                         'بڕوانامە',
@@ -1335,285 +1346,291 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
         padding: const EdgeInsets.all(14),
         child: Column(
           children: [
-          Row(
-            children: [
-              _buildDriverAvatar(
-                d,
-                size: 46,
-                radius: 14,
-                fallbackBg: color.withValues(alpha: 0.14),
-                fallbackChild: Icon(Iconsax.truck_fast, color: color, size: 22),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            (d['name'] ?? '').toString(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AdminUi.title.copyWith(fontSize: 14),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: color.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            _dutyLabel(duty, status),
-                            style: TextStyle(
-                              fontFamily: 'Rabar',
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: color,
+            Row(
+              children: [
+                _buildDriverAvatar(
+                  d,
+                  size: 46,
+                  radius: 14,
+                  fallbackBg: color.withValues(alpha: 0.14),
+                  fallbackChild: Icon(
+                    Iconsax.truck_fast,
+                    color: color,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              (d['name'] ?? '').toString(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AdminUi.title.copyWith(fontSize: 14),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: Text(
-                        '\u200E$phone',
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          color: const Color(0xFF64748B),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _tagChip(
-                _applicantRoleLabel(d['applicant_role']?.toString()),
-                Iconsax.health,
-              ),
-              if ((int.tryParse('${d['age'] ?? ''}') ?? 0) > 0)
-                _tagChip(
-                  '${d['age']} ساڵ',
-                  Iconsax.cake,
-                ),
-              _tagChip(
-                (d['neighborhood'] ?? '').toString().trim().isNotEmpty
-                    ? '${d['city'] ?? 'هەولێر'} (${d['neighborhood']}) · ${_vehicleLabel(d['vehicle_type']?.toString())}'
-                    : '${d['city'] ?? 'هەولێر'} · ${_vehicleLabel(d['vehicle_type']?.toString())}',
-                Iconsax.location,
-              ),
-              _tagChip(
-                '${d['completed_deliveries'] ?? 0} ئەرک · ${_formatIqd(d['total_earnings'])}',
-                Iconsax.box_tick,
-              ),
-              _tagChip(
-                'کاشی وەرگیراو: ${_formatIqd(d['cash_total_collected'] ?? 0)}',
-                Iconsax.money_recive,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      onPressed: () => _callPhone(phone),
-                      icon: const Icon(
-                        Iconsax.call,
-                        size: 18,
-                        color: Color(0xFF2563EB),
-                      ),
-                      tooltip: 'پەیوەندی',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 32,
-                        minHeight: 32,
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => _openWhatsApp(phone),
-                      icon: const Icon(
-                        Iconsax.message,
-                        size: 18,
-                        color: Color(0xFF10B981),
-                      ),
-                      tooltip: 'واتسئاپ',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 32,
-                        minHeight: 32,
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () {
-                        setState(() {
-                          _scheduleDriverId = int.tryParse('${d['id']}');
-                        });
-                        _tabCtrl.animateTo(3);
-                      },
-                      icon: const Icon(
-                        Iconsax.calendar_tick,
-                        size: 18,
-                        color: Color(0xFF0D9488),
-                      ),
-                      tooltip: 'admin_staff_schedule_title'.tr(),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 32,
-                        minHeight: 32,
-                      ),
-                    ),
-                    if (d['current_lat'] != null && d['current_lng'] != null)
-                      TextButton.icon(
-                        onPressed: () {
-                          final lat = double.tryParse('${d['current_lat']}');
-                          final lng = double.tryParse('${d['current_lng']}');
-                          _tabCtrl.animateTo(0);
-                          setState(
-                            () => _selectedMapDriver =
-                                Map<String, dynamic>.from(d),
-                          );
-                          if (lat != null && lng != null) {
-                            _mapCtrl
-                                ?.animateCamera(
-                                  CameraUpdate.newLatLngZoom(
-                                    LatLng(lat, lng),
-                                    15,
-                                  ),
-                                )
-                                .catchError((_) {});
-                          }
-                        },
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 5),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        icon: const Icon(Iconsax.gps, size: 14),
-                        label: Text(
-                          _lastSeenText(d['last_seen_seconds']),
-                          style: const TextStyle(
-                            fontFamily: 'Rabar',
-                            fontSize: 10.5,
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              _dutyLabel(duty, status),
+                              style: TextStyle(
+                                fontFamily: 'Rabar',
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: color,
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                  ],
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextButton.icon(
-                      onPressed: () => _openDriverProfileSheet(d, initialTab: 0),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      icon: const Icon(Iconsax.user_octagon, size: 15),
-                      label: const Text(
-                        'پرۆفایل',
-                        style: TextStyle(
-                          fontFamily: 'Rabar',
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 2),
-                    TextButton.icon(
-                      onPressed: () => _openDriverProfileSheet(d, initialTab: 1),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      icon: const Icon(Iconsax.wallet_money, size: 15),
-                      label: const Text(
-                        'داهات',
-                        style: TextStyle(
-                          fontFamily: 'Rabar',
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    if (status == 'pending')
-                      ElevatedButton(
-                        onPressed: () => _approveDriver(d),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF10B981),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          minimumSize: const Size(0, 32),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: const Text(
-                          'پەسەندکردن',
-                          style: TextStyle(fontFamily: 'Rabar', fontSize: 11.5),
-                        ),
-                      )
-                    else
-                      OutlinedButton(
-                        onPressed: () => _toggleBlock(d),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: isBlocked
-                              ? const Color(0xFF10B981)
-                              : const Color(0xFFEF4444),
-                          side: BorderSide(
-                            color: isBlocked
-                                ? const Color(0xFF10B981)
-                                : const Color(0xFFEF4444),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          minimumSize: const Size(0, 32),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
+                      const SizedBox(height: 3),
+                      Directionality(
+                        textDirection: TextDirection.ltr,
                         child: Text(
-                          isBlocked ? 'چالاککردن' : 'بلۆککردن',
-                          style: const TextStyle(
-                            fontFamily: 'Rabar',
-                            fontSize: 11.5,
+                          '\u200E$phone',
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            color: const Color(0xFF64748B),
                           ),
                         ),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _tagChip(
+                  _applicantRoleLabel(d['applicant_role']?.toString()),
+                  Iconsax.health,
+                ),
+                if ((int.tryParse('${d['age'] ?? ''}') ?? 0) > 0)
+                  _tagChip('${d['age']} ساڵ', Iconsax.cake),
+                _tagChip(
+                  (d['neighborhood'] ?? '').toString().trim().isNotEmpty
+                      ? '${d['city'] ?? 'هەولێر'} (${d['neighborhood']}) · ${_vehicleLabel(d['vehicle_type']?.toString())}'
+                      : '${d['city'] ?? 'هەولێر'} · ${_vehicleLabel(d['vehicle_type']?.toString())}',
+                  Iconsax.location,
+                ),
+                _tagChip(
+                  '${d['completed_deliveries'] ?? 0} ئەرک · ${_formatIqd(d['total_earnings'])}',
+                  Iconsax.box_tick,
+                ),
+                _tagChip(
+                  'کاشی وەرگیراو: ${_formatIqd(d['cash_total_collected'] ?? 0)}',
+                  Iconsax.money_recive,
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        onPressed: () => _callPhone(phone),
+                        icon: const Icon(
+                          Iconsax.call,
+                          size: 18,
+                          color: Color(0xFF2563EB),
+                        ),
+                        tooltip: 'پەیوەندی',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => _openWhatsApp(phone),
+                        icon: const Icon(
+                          Iconsax.message,
+                          size: 18,
+                          color: Color(0xFF10B981),
+                        ),
+                        tooltip: 'واتسئاپ',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          setState(() {
+                            _scheduleDriverId = int.tryParse('${d['id']}');
+                          });
+                          _tabCtrl.animateTo(3);
+                        },
+                        icon: const Icon(
+                          Iconsax.calendar_tick,
+                          size: 18,
+                          color: Color(0xFF0D9488),
+                        ),
+                        tooltip: 'admin_staff_schedule_title'.tr(),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                      ),
+                      if (d['current_lat'] != null && d['current_lng'] != null)
+                        TextButton.icon(
+                          onPressed: () {
+                            final lat = double.tryParse('${d['current_lat']}');
+                            final lng = double.tryParse('${d['current_lng']}');
+                            _tabCtrl.animateTo(0);
+                            setState(
+                              () => _selectedMapDriver =
+                                  Map<String, dynamic>.from(d),
+                            );
+                            if (lat != null && lng != null) {
+                              _mapCtrl
+                                  ?.animateCamera(
+                                    CameraUpdate.newLatLngZoom(
+                                      LatLng(lat, lng),
+                                      15,
+                                    ),
+                                  )
+                                  .catchError((_) {});
+                            }
+                          },
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 5),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          icon: const Icon(Iconsax.gps, size: 14),
+                          label: Text(
+                            _lastSeenText(d['last_seen_seconds']),
+                            style: const TextStyle(
+                              fontFamily: 'Rabar',
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () =>
+                            _openDriverProfileSheet(d, initialTab: 0),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: const Icon(Iconsax.user_octagon, size: 15),
+                        label: const Text(
+                          'پرۆفایل',
+                          style: TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      TextButton.icon(
+                        onPressed: () =>
+                            _openDriverProfileSheet(d, initialTab: 1),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: const Icon(Iconsax.wallet_money, size: 15),
+                        label: const Text(
+                          'داهات',
+                          style: TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      if (status == 'pending')
+                        ElevatedButton(
+                          onPressed: () => _approveDriver(d),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF10B981),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            minimumSize: const Size(0, 32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text(
+                            'پەسەندکردن',
+                            style: TextStyle(
+                              fontFamily: 'Rabar',
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        )
+                      else
+                        OutlinedButton(
+                          onPressed: () => _toggleBlock(d),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: isBlocked
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFFEF4444),
+                            side: BorderSide(
+                              color: isBlocked
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFFEF4444),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            minimumSize: const Size(0, 32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            isBlocked ? 'چالاککردن' : 'بلۆککردن',
+                            style: const TextStyle(
+                              fontFamily: 'Rabar',
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
     );
   }
 
@@ -1654,7 +1671,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                   setSheetState(() {
                     profileData = data;
                     selectedMonth =
-                        month ?? fin['selected_month']?.toString() ?? selectedMonth;
+                        month ??
+                        fin['selected_month']?.toString() ??
+                        selectedMonth;
                     loadErr = null;
                     isLoading = false;
                     isMonthLoading = false;
@@ -1682,7 +1701,8 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
 
             Future<void> confirmAndReset(Map<String, dynamic> finance) async {
               final cashTotal =
-                  double.tryParse('${finance['cash_total_collected'] ?? 0}') ?? 0;
+                  double.tryParse('${finance['cash_total_collected'] ?? 0}') ??
+                  0;
 
               final ok = await showDialog<bool>(
                 context: ctx,
@@ -1737,10 +1757,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                 );
                 if (res.statusCode == 200) {
                   if (mounted) {
-                    AdminUi.toast(
-                      context,
-                      'پارەی کاشی کارمەند سفرکرایەوە',
-                    );
+                    AdminUi.toast(context, 'پارەی کاشی کارمەند سفرکرایەوە');
                   }
                   await fetchProfile();
                   await _loadAll();
@@ -1800,7 +1817,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                               driver,
                               size: 46,
                               radius: 14,
-                              fallbackBg: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                              fallbackBg: const Color(
+                                0xFF2563EB,
+                              ).withValues(alpha: 0.1),
                               fallbackChild: const Icon(
                                 Iconsax.user,
                                 color: Color(0xFF2563EB),
@@ -1855,7 +1874,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                                 onTap: () =>
                                     setSheetState(() => activeSheetTab = 0),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 9),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 9,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: activeSheetTab == 0
                                         ? const Color(0xFF2563EB)
@@ -1875,7 +1896,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                                         size: 16,
                                         color: activeSheetTab == 0
                                             ? Colors.white
-                                            : AppColors.getTextSubtitle(context),
+                                            : AppColors.getTextSubtitle(
+                                                context,
+                                              ),
                                       ),
                                       const SizedBox(width: 6),
                                       Text(
@@ -1900,7 +1923,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                                 onTap: () =>
                                     setSheetState(() => activeSheetTab = 1),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 9),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 9,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: activeSheetTab == 1
                                         ? const Color(0xFF059669)
@@ -1920,7 +1945,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                                         size: 16,
                                         color: activeSheetTab == 1
                                             ? Colors.white
-                                            : AppColors.getTextSubtitle(context),
+                                            : AppColors.getTextSubtitle(
+                                                context,
+                                              ),
                                       ),
                                       const SizedBox(width: 6),
                                       Text(
@@ -1963,7 +1990,8 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                                 finance: finance,
                                 orders: orders,
                                 resetAt: resetAt,
-                                selectedMonth: selectedMonth ??
+                                selectedMonth:
+                                    selectedMonth ??
                                     finance['selected_month']?.toString() ??
                                     'all',
                                 isMonthLoading: isMonthLoading,
@@ -2007,7 +2035,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                                     }
                                   } finally {
                                     if (ctx.mounted) {
-                                      setSheetState(() => isExportingPdf = false);
+                                      setSheetState(
+                                        () => isExportingPdf = false,
+                                      );
                                     }
                                   }
                                 },
@@ -2050,19 +2080,40 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
         (period['label'] ?? finance['selected_month_label'] ?? 'هەموو مانگەکان')
             .toString();
     final periodDeliveries =
-        int.tryParse('${period['deliveries'] ?? finance['total_deliveries'] ?? 0}') ?? 0;
+        int.tryParse(
+          '${period['deliveries'] ?? finance['total_deliveries'] ?? 0}',
+        ) ??
+        0;
     final periodEarnings =
-        double.tryParse('${period['earnings'] ?? finance['total_earnings'] ?? 0}') ?? 0;
+        double.tryParse(
+          '${period['earnings'] ?? finance['total_earnings'] ?? 0}',
+        ) ??
+        0;
     final periodCashCount =
-        int.tryParse('${period['cash_count'] ?? finance['cash_all_time_count'] ?? 0}') ?? 0;
+        int.tryParse(
+          '${period['cash_count'] ?? finance['cash_all_time_count'] ?? 0}',
+        ) ??
+        0;
     final periodCashCollected =
-        double.tryParse('${period['cash_collected'] ?? finance['lifetime_cash_collected'] ?? 0}') ?? 0;
+        double.tryParse(
+          '${period['cash_collected'] ?? finance['lifetime_cash_collected'] ?? 0}',
+        ) ??
+        0;
     final periodCashFee =
-        double.tryParse('${period['cash_delivery_fee'] ?? finance['cash_total_delivery_fee'] ?? 0}') ?? 0;
+        double.tryParse(
+          '${period['cash_delivery_fee'] ?? finance['cash_total_delivery_fee'] ?? 0}',
+        ) ??
+        0;
     final periodOnlineCount =
-        int.tryParse('${period['online_count'] ?? finance['online_total_count'] ?? 0}') ?? 0;
+        int.tryParse(
+          '${period['online_count'] ?? finance['online_total_count'] ?? 0}',
+        ) ??
+        0;
     final periodOnlineFee =
-        double.tryParse('${period['online_delivery_fee'] ?? finance['online_total_delivery_fee'] ?? 0}') ?? 0;
+        double.tryParse(
+          '${period['online_delivery_fee'] ?? finance['online_total_delivery_fee'] ?? 0}',
+        ) ??
+        0;
     final periodLabCount = int.tryParse('${period['lab_count'] ?? 0}') ?? 0;
     final periodPharmacyCount =
         int.tryParse('${period['pharmacy_count'] ?? 0}') ?? 0;
@@ -2077,7 +2128,8 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
           child: Row(
             children: [
               _monthChip(
-                label: 'هەموو (${finance['lifetime_deliveries'] ?? finance['total_deliveries'] ?? 0})',
+                label:
+                    'هەموو (${finance['lifetime_deliveries'] ?? finance['total_deliveries'] ?? 0})',
                 selected: selectedMonth == 'all',
                 onTap: () => onSelectMonth('all'),
               ),
@@ -2221,7 +2273,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
             Expanded(
               flex: 2,
               child: ElevatedButton.icon(
-                onPressed: isExportingPdf ? null : () => onExportPdf(share: false),
+                onPressed: isExportingPdf
+                    ? null
+                    : () => onExportPdf(share: false),
                 icon: isExportingPdf
                     ? const SizedBox(
                         width: 16,
@@ -2252,7 +2306,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
             const SizedBox(width: 8),
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: isExportingPdf ? null : () => onExportPdf(share: true),
+                onPressed: isExportingPdf
+                    ? null
+                    : () => onExportPdf(share: true),
                 icon: const Icon(Iconsax.share, size: 17),
                 label: const Text(
                   'ناردن',
@@ -2337,10 +2393,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
             child: Center(
               child: Text(
                 'هیچ گەیاندنێکی تەواوبوو لەم ماوەیەدا نییە',
-                style: TextStyle(
-                  fontFamily: 'Rabar',
-                  color: Color(0xFF64748B),
-                ),
+                style: TextStyle(fontFamily: 'Rabar', color: Color(0xFF64748B)),
               ),
             ),
           )
@@ -2381,12 +2434,13 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: (isCashSettled
-                                  ? Colors.grey
-                                  : (isCash
-                                      ? const Color(0xFF10B981)
-                                      : const Color(0xFF2563EB)))
-                              .withValues(alpha: 0.12),
+                          color:
+                              (isCashSettled
+                                      ? Colors.grey
+                                      : (isCash
+                                            ? const Color(0xFF10B981)
+                                            : const Color(0xFF2563EB)))
+                                  .withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
@@ -2400,8 +2454,8 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                             color: isCashSettled
                                 ? Colors.grey.shade700
                                 : (isCash
-                                    ? const Color(0xFF059669)
-                                    : const Color(0xFF2563EB)),
+                                      ? const Color(0xFF059669)
+                                      : const Color(0xFF2563EB)),
                           ),
                         ),
                       ),
@@ -2509,20 +2563,22 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
         : <String>[];
     final languages = driver['languages'] is List
         ? (driver['languages'] as List)
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .where((e) => '${e['language'] ?? ''}'.trim().isNotEmpty)
-            .toList()
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .where((e) => '${e['language'] ?? ''}'.trim().isNotEmpty)
+              .toList()
         : <Map<String, dynamic>>[];
     final workHistory = driver['work_history'] is List
         ? (driver['work_history'] as List)
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .where((e) =>
-                '${e['place_name'] ?? ''}'.trim().isNotEmpty ||
-                '${e['location'] ?? ''}'.trim().isNotEmpty ||
-                '${e['role_or_period'] ?? ''}'.trim().isNotEmpty)
-            .toList()
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .where(
+                (e) =>
+                    '${e['place_name'] ?? ''}'.trim().isNotEmpty ||
+                    '${e['location'] ?? ''}'.trim().isNotEmpty ||
+                    '${e['role_or_period'] ?? ''}'.trim().isNotEmpty,
+              )
+              .toList()
         : <Map<String, dynamic>>[];
     final genderStr = _genderLabel(driver['gender']?.toString());
     final ageVal = int.tryParse('${driver['age'] ?? ''}') ?? 0;
@@ -2546,6 +2602,13 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
         icon: Iconsax.user,
       ),
       (
+        label: 'وێنەی ئۆتۆمبێل',
+        url: _resolveMediaUrl(
+          driver['vehicle_photo_url'] ?? driver['vehicle_photo_path'],
+        ),
+        icon: Iconsax.car,
+      ),
+      (
         label: 'ناسنامە / کارتی نیشتمانی',
         url: _resolveMediaUrl(
           driver['id_document_url'] ?? driver['id_document_path'],
@@ -2561,16 +2624,12 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
       ),
       (
         label: 'مۆڵەتی لێخوڕین',
-        url: _resolveMediaUrl(
-          driver['license_url'] ?? driver['license_path'],
-        ),
+        url: _resolveMediaUrl(driver['license_url'] ?? driver['license_path']),
         icon: Iconsax.card,
       ),
       (
         label: 'سی ڤی (CV)',
-        url: _resolveMediaUrl(
-          driver['cv_url'] ?? driver['cv_path'],
-        ),
+        url: _resolveMediaUrl(driver['cv_url'] ?? driver['cv_path']),
         icon: Iconsax.document_text,
       ),
     ];
@@ -2603,7 +2662,10 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
               _profileRow('ڕەگەز', genderStr),
             ],
             const SizedBox(height: 7),
-            _profileRow('دۆخی هەژمار', _statusLabel(driver['status']?.toString())),
+            _profileRow(
+              'دۆخی هەژمار',
+              _statusLabel(driver['status']?.toString()),
+            ),
             const SizedBox(height: 7),
             _profileRow('هەڵسەنگاندن', '${rating.toStringAsFixed(1)} ★'),
             if ((driver['created_at'] ?? '').toString().isNotEmpty) ...[
@@ -2717,10 +2779,10 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                     final Color badgeColor = lvlKey == 'native'
                         ? const Color(0xFF059669)
                         : (lvlKey == 'very_good'
-                            ? const Color(0xFF2563EB)
-                            : (lvlKey == 'good'
-                                ? const Color(0xFFD97706)
-                                : const Color(0xFF64748B)));
+                              ? const Color(0xFF2563EB)
+                              : (lvlKey == 'good'
+                                    ? const Color(0xFFD97706)
+                                    : const Color(0xFF64748B)));
                     return Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -2782,7 +2844,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if ('${workHistory[idx]['place_name'] ?? ''}'.trim().isNotEmpty)
+                          if ('${workHistory[idx]['place_name'] ?? ''}'
+                              .trim()
+                              .isNotEmpty)
                             Text(
                               '${workHistory[idx]['place_name']}',
                               style: const TextStyle(
@@ -2791,11 +2855,17 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                          if ('${workHistory[idx]['location'] ?? ''}'.trim().isNotEmpty) ...[
+                          if ('${workHistory[idx]['location'] ?? ''}'
+                              .trim()
+                              .isNotEmpty) ...[
                             const SizedBox(height: 3),
                             Row(
                               children: [
-                                const Icon(Iconsax.location, size: 12, color: Color(0xFF64748B)),
+                                const Icon(
+                                  Iconsax.location,
+                                  size: 12,
+                                  color: Color(0xFF64748B),
+                                ),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
@@ -2810,7 +2880,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                               ],
                             ),
                           ],
-                          if ('${workHistory[idx]['role_or_period'] ?? ''}'.trim().isNotEmpty) ...[
+                          if ('${workHistory[idx]['role_or_period'] ?? ''}'
+                              .trim()
+                              .isNotEmpty) ...[
                             const SizedBox(height: 3),
                             Text(
                               '${workHistory[idx]['role_or_period']}',
@@ -2839,7 +2911,8 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
               'بواری خزمەتگوزاری',
               _scopeLabel(driver['service_scope']?.toString()),
             ),
-            if ((driver['applicant_role']?.toString() ?? 'phlebotomist') == 'courier') ...[
+            if ((driver['applicant_role']?.toString() ?? 'phlebotomist') ==
+                'courier') ...[
               const SizedBox(height: 7),
               _profileRow(
                 'ئامرازی گەیاندن',
@@ -2859,7 +2932,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
             ],
             if (workDaysStr != null) ...[
               const SizedBox(height: 7),
-              _profileRow('ڕۆژانی کارکردن', workDaysStr),
+              _profileRow('کارکردن لە کاتی پشوو', workDaysStr),
             ],
             if ((driver['work_city'] ?? '').toString().trim().isNotEmpty) ...[
               const SizedBox(height: 7),
@@ -2900,7 +2973,10 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
               final isImage = hasUrl && _isImageDocUrl(doc.url);
               return Container(
                 margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 9,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.getSurface(context),
                   borderRadius: BorderRadius.circular(12),

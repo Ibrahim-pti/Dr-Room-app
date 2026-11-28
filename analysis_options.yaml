@@ -10,6 +10,8 @@
 analyzer:
   exclude:
     - build/**
+    - .dart_tool/**
+    - dr_room_backend/**
     - android/**
     - ios/**
     - web/**

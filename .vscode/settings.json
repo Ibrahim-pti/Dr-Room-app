@@ -6,18 +6,47 @@
         "LANG": "en_US.UTF-8",
         "LC_ALL": "en_US.UTF-8"
     },
+    "dart.analysisExcludedFolders": [
+        "dr_room_backend",
+        "build",
+        ".dart_tool",
+        "ios/Pods",
+        "ios/.symlinks",
+        "android/.gradle",
+        "android/app/build",
+        "assets",
+        ".git"
+    ],
+    "files.saveConflictResolution": "overwriteFileOnDisk",
+    "files.participants.timeout": 1500,
+    "[dart]": {
+        "editor.formatOnSave": false,
+        "editor.codeActionsOnSave": {
+            "source.fixAll": "never",
+            "source.organizeImports": "never"
+        }
+    },
     "files.watcherExclude": {
         "**/build/**": true,
         "**/.dart_tool/**": true,
         "**/.git/objects/**": true,
         "**/.git/subtree-cache/**": true,
         "**/node_modules/**": true,
+        "**/ios/Pods/**": true,
+        "**/ios/.symlinks/**": true,
+        "**/android/.gradle/**": true,
+        "**/android/.cxx/**": true,
         "**/dr_room_backend/vendor/**": true,
-        "**/dr_room_backend/storage/**": true
+        "**/dr_room_backend/storage/**": true,
+        "**/dr_room_backend/bootstrap/cache/**": true
     },
     "search.exclude": {
         "**/build": true,
         "**/.dart_tool": true,
-        "**/dr_room_backend/vendor": true
+        "**/ios/Pods": true,
+        "**/ios/.symlinks": true,
+        "**/android/.gradle": true,
+        "**/dr_room_backend/vendor": true,
+        "**/dr_room_backend/storage": true
     }
 }

@@ -80,6 +80,7 @@ class AdminDriverController extends Controller
                     'willing_to_travel' => true,
                     'has_private_car' => false,
                     'profile_photo_url' => $u->avatar_url,
+                    'vehicle_photo_url' => null,
                     'id_document_url' => null,
                     'certificate_url' => null,
                     'license_url' => null,

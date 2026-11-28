@@ -362,6 +362,8 @@
           agreed: {{ old('agree_terms') ? 'true' : 'false' }},
           photoName: '',
           photoPreview: '',
+          vehiclePhotoName: '',
+          vehiclePhotoPreview: '',
           files: { id_document: '', certificate: '', license: '', cv: '' },
 
           initStep2Options() {
@@ -459,6 +461,20 @@
                   URL.revokeObjectURL(this.photoPreview);
               }
               this.photoPreview = URL.createObjectURL(file);
+          },
+
+          onVehiclePhotoChange(event) {
+              const file = event.target.files && event.target.files[0];
+              if (!file) {
+                  this.vehiclePhotoName = '';
+                  this.vehiclePhotoPreview = '';
+                  return;
+              }
+              this.vehiclePhotoName = file.name;
+              if (this.vehiclePhotoPreview) {
+                  URL.revokeObjectURL(this.vehiclePhotoPreview);
+              }
+              this.vehiclePhotoPreview = URL.createObjectURL(file);
           },
 
           nextStep() {
@@ -1044,11 +1060,11 @@
 
                             <div>
                                 <label class="label">{{ __('delivery.work_days_label') }}</label>
-                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <div class="grid grid-cols-2 gap-2.5">
                                     @foreach($workDaysOpts as $wdKey => $wdLabel)
                                         <button type="button" @click="workDays = '{{ $wdKey }}'"
                                                 :class="workDays === '{{ $wdKey }}' ? 'is-on' : ''"
-                                                class="opt-pill !text-[11.5px] !py-2.5">
+                                                class="opt-pill">
                                             {{ $wdLabel }}
                                         </button>
                                     @endforeach
@@ -1096,10 +1112,37 @@
                                 </div>
                             </div>
 
-                            <div x-show="applicantRole === 'courier'">
-                                <label class="label">{{ __('delivery.plate_number') }}</label>
-                                <input type="text" name="plate_number" value="{{ old('plate_number') }}"
-                                       placeholder="{{ __('delivery.plate_placeholder') }}" class="field-box">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
+                                <div>
+                                    <label class="label">{{ __('delivery.plate_number') }}</label>
+                                    <input type="text" name="plate_number" value="{{ old('plate_number') }}"
+                                           placeholder="{{ __('delivery.plate_placeholder') }}" class="field-box">
+                                </div>
+
+                                <div>
+                                    <label class="label">{{ __('delivery.vehicle_photo') }}</label>
+                                    <label class="flex items-center gap-3 px-3 py-2 rounded-[13px] border-[1.5px] border-dashed border-[#CBBFAD] bg-white hover:border-[var(--accent)] cursor-pointer transition min-h-[48px]">
+                                        <div class="w-9 h-9 rounded-lg bg-[#FFF1E7] border border-[#F3D7C3] overflow-hidden flex items-center justify-center flex-shrink-0">
+                                            <template x-if="vehiclePhotoPreview">
+                                                <img :src="vehiclePhotoPreview" alt="Vehicle" class="w-full h-full object-cover">
+                                            </template>
+                                            <template x-if="!vehiclePhotoPreview">
+                                                <svg class="w-4 h-4 text-[var(--accent-deep)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                                </svg>
+                                            </template>
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <span class="block text-xs font-extrabold text-[var(--accent-deep)] truncate"
+                                                  x-text="vehiclePhotoName ? vehiclePhotoName : @js(__('delivery.vehicle_photo_choose'))"></span>
+                                            <span class="block text-[10.5px] font-medium text-[var(--muted)] truncate"
+                                                  x-show="!vehiclePhotoName">{{ __('delivery.vehicle_photo_hint') }}</span>
+                                        </div>
+                                        <input type="file" name="vehicle_photo" accept="image/jpeg,image/png,image/webp"
+                                               @change="onVehiclePhotoChange($event)" class="sr-only">
+                                    </label>
+                                </div>
                             </div>
                         </div>
 
