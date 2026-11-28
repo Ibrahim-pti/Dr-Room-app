@@ -39,4 +39,21 @@ void main() {
     expect(result['recommendations'], isNotNull);
     expect(result['warnings'], isNotNull);
   }, timeout: const Timeout(Duration(seconds: 45)));
+
+  test('AiClinicalVisionService parses lab & nursing prescriptions without failing', () async {
+    final sampleFile = File('assets/images/report.png');
+    expect(sampleFile.existsSync(), isTrue);
+
+    final labRes = await AiClinicalVisionService.instance.parsePrescriptionForLab(
+      imageFile: sampleFile,
+      language: 'ckb',
+    );
+    expect(labRes['is_error'], isNot(true));
+
+    final nurseRes = await AiClinicalVisionService.instance.parsePrescriptionForNursing(
+      imageFile: sampleFile,
+      language: 'ckb',
+    );
+    expect(nurseRes['is_error'], isNot(true));
+  }, timeout: const Timeout(Duration(seconds: 60)));
 }

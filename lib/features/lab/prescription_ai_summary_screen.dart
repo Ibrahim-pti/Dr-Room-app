@@ -92,140 +92,249 @@ class PrescriptionAiSummaryScreen extends StatefulWidget {
 class _PrescriptionAiSummaryScreenState
     extends State<PrescriptionAiSummaryScreen> {
   bool _isAnalyzing = true;
-  bool _isLoadingNurses = false;
+  bool _isLoadingProviders = false;
   final double _transportFee = 3000.0;
 
   List<NurseServiceItem> _nurseServices = [];
   List<SelfMedicationItem> _selfMedications = [];
+  String? _patientSummary;
+  String? _analysisError;
 
-  List<Map<String, dynamic>> _nurses = [];
-  Map<String, dynamic>? _selectedNurse;
+  List<Map<String, dynamic>> _providers = [];
+  Map<String, dynamic>? _selectedProvider;
+  List<Map<String, dynamic>> _labCatalogTests = [];
+
+  bool get _isLab => widget.serviceType == 'lab';
 
   @override
   void initState() {
     super.initState();
-    _initNurses();
+    _initProviders();
     _analyzePrescriptionWithAi();
   }
 
-  void _initNurses() {
+  void _initProviders() {
     if (widget.availableProviders != null &&
         widget.availableProviders!.isNotEmpty) {
-      _nurses = List<Map<String, dynamic>>.from(widget.availableProviders!);
-      _selectedNurse = widget.initialSelectedProvider ?? _nurses.first;
+      _providers = List<Map<String, dynamic>>.from(widget.availableProviders!);
+      _selectedProvider = widget.initialSelectedProvider ?? _providers.first;
+      if (_isLab && _selectedProvider != null) {
+        _fetchLabCatalogTests(_selectedProvider!['id']);
+      }
     } else {
-      _fetchNurses();
+      _fetchProviders();
     }
   }
 
-  Future<void> _fetchNurses() async {
-    setState(() => _isLoadingNurses = true);
+  Future<void> _fetchLabCatalogTests(dynamic labId) async {
+    if (!_isLab || labId == null) return;
     try {
-      List<dynamic> rawStaff = [];
-      final nursesRes = await ApiClient.get('/nurses');
-      if (nursesRes.statusCode == 200) {
-        final decoded = jsonDecode(nursesRes.body);
-        if (decoded is Map &&
-            decoded['nurses'] is List &&
-            (decoded['nurses'] as List).isNotEmpty) {
-          rawStaff = decoded['nurses'] as List;
-        } else if (decoded is Map &&
-            decoded['data'] is List &&
-            (decoded['data'] as List).isNotEmpty) {
-          rawStaff = decoded['data'] as List;
+      final res = await ApiClient.get('/labs/$labId/tests');
+      if (res.statusCode == 200 && mounted) {
+        final decoded = jsonDecode(res.body);
+        final list = decoded is List
+            ? decoded
+            : (decoded is Map ? (decoded['data'] ?? decoded['tests'] ?? []) : []);
+        if (list is List) {
+          setState(() {
+            _labCatalogTests = list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+            _matchLabPrices();
+          });
         }
       }
+    } catch (_) {}
+  }
 
-      if (rawStaff.isEmpty) {
-        final staffRes = await ApiClient.get('/labs/staff');
-        if (staffRes.statusCode == 200) {
-          final decoded = jsonDecode(staffRes.body);
+  void _matchLabPrices() {
+    if (!_isLab || _labCatalogTests.isEmpty || _nurseServices.isEmpty) return;
+    final updated = <NurseServiceItem>[];
+    for (final item in _nurseServices) {
+      final candidates = [item.titleEn, item.title, item.id]
+          .map((s) => s.toLowerCase().trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+      Map<String, dynamic>? matched;
+      for (final t in _labCatalogTests) {
+        final tNames = [
+          (t['name'] ?? '').toString().toLowerCase(),
+          (t['name_en'] ?? '').toString().toLowerCase(),
+          (t['name_ar'] ?? '').toString().toLowerCase(),
+        ];
+        final hit = candidates.any((c) => tNames.any((tn) => tn.isNotEmpty && (tn.contains(c) || c.contains(tn))));
+        if (hit) {
+          matched = t;
+          break;
+        }
+      }
+      if (matched != null) {
+        final price = double.tryParse('${matched['price'] ?? 0}') ?? item.cost;
+        updated.add(NurseServiceItem(
+          id: matched['id']?.toString() ?? item.id,
+          title: item.title,
+          titleAr: item.titleAr,
+          titleEn: item.titleEn,
+          titleKmr: item.titleKmr,
+          subtitle: item.subtitle,
+          cost: price,
+          icon: item.icon,
+          isSelected: item.isSelected,
+        ));
+      } else {
+        updated.add(item);
+      }
+    }
+    _nurseServices = updated;
+  }
+
+  Future<void> _fetchProviders() async {
+    setState(() => _isLoadingProviders = true);
+    try {
+      List<dynamic> rawStaff = [];
+      if (_isLab) {
+        final labsRes = await ApiClient.get('/labs');
+        if (labsRes.statusCode == 200) {
+          final decoded = jsonDecode(labsRes.body);
+          final list = decoded is List
+              ? decoded
+              : (decoded is Map ? (decoded['labs'] ?? decoded['data'] ?? []) : []);
+          if (list is List) rawStaff = list;
+        }
+      } else {
+        final nursesRes = await ApiClient.get('/nurses');
+        if (nursesRes.statusCode == 200) {
+          final decoded = jsonDecode(nursesRes.body);
           if (decoded is Map &&
+              decoded['nurses'] is List &&
+              (decoded['nurses'] as List).isNotEmpty) {
+            rawStaff = decoded['nurses'] as List;
+          } else if (decoded is Map &&
               decoded['data'] is List &&
               (decoded['data'] as List).isNotEmpty) {
             rawStaff = decoded['data'] as List;
+          }
+        }
+
+        if (rawStaff.isEmpty) {
+          final staffRes = await ApiClient.get('/labs/staff');
+          if (staffRes.statusCode == 200) {
+            final decoded = jsonDecode(staffRes.body);
+            if (decoded is Map &&
+                decoded['data'] is List &&
+                (decoded['data'] as List).isNotEmpty) {
+              rawStaff = decoded['data'] as List;
+            }
           }
         }
       }
 
       if (rawStaff.isNotEmpty && mounted) {
         setState(() {
-          _nurses = rawStaff.map((e) {
+          _providers = rawStaff.map((e) {
             final s = Map<String, dynamic>.from(e);
             return {
               'id': s['id'].toString(),
+              'user_id': s['user_id']?.toString() ?? s['id'].toString(),
               'nurse_id': s['nurse_id']?.toString() ?? s['id'].toString(),
               'name': s['name'] ?? '',
               'name_en': s['name_en'] ?? s['name'] ?? '',
               'name_ar': s['name_ar'] ?? s['name'] ?? '',
-              'title':
-                  s['title'] ?? s['specialty'] ?? 'nursing_verified_nurse'.tr(),
-              'title_en':
-                  s['title_en'] ?? s['specialty_en'] ?? 'Specialist Nurse',
-              'title_ar': s['title_ar'] ?? s['specialty_ar'] ?? 'ممرض معتمد',
-              'specialty':
-                  s['specialty'] ?? s['title'] ?? 'nursing_verified_nurse'.tr(),
-              'specialty_en':
-                  s['specialty_en'] ?? s['title_en'] ?? 'Specialist Nurse',
-              'specialty_ar':
-                  s['specialty_ar'] ?? s['title_ar'] ?? 'ممرض معتمد',
-              'city': s['city'] ?? '',
+              'title': s['title'] ??
+                  s['specialty'] ??
+                  (_isLab ? 'تاقیگەی پزیشکی' : 'nursing_verified_nurse'.tr()),
+              'title_en': s['title_en'] ??
+                  s['specialty_en'] ??
+                  (_isLab ? 'Medical Lab' : 'Specialist Nurse'),
+              'title_ar': s['title_ar'] ??
+                  s['specialty_ar'] ??
+                  (_isLab ? 'مختبر طبي' : 'ممرض معتمد'),
+              'specialty': s['specialty'] ??
+                  s['title'] ??
+                  (_isLab ? 'تاقیگەی پزیشکی' : 'nursing_verified_nurse'.tr()),
+              'specialty_en': s['specialty_en'] ??
+                  s['title_en'] ??
+                  (_isLab ? 'Medical Lab' : 'Specialist Nurse'),
+              'specialty_ar': s['specialty_ar'] ??
+                  s['title_ar'] ??
+                  (_isLab ? 'مختبر طبي' : 'ممرض معتمد'),
+              'city': s['city'] ?? s['location'] ?? '',
               'rating': (s['rating'] as num?)?.toDouble() ?? 5.0,
               'image': s['image'] ?? s['profile_image'] ?? s['image_path'],
             };
           }).toList();
 
-          if (_nurses.isNotEmpty && _selectedNurse == null) {
-            _selectedNurse = _nurses.first;
+          if (_providers.isNotEmpty && _selectedProvider == null) {
+            _selectedProvider = _providers.first;
+            if (_isLab) {
+              _fetchLabCatalogTests(_selectedProvider!['id']);
+            }
           }
         });
       }
     } catch (e) {
-      debugPrint('Error fetching nurses in summary: $e');
+      debugPrint('Error fetching providers in summary: $e');
     } finally {
       if (mounted) {
-        setState(() => _isLoadingNurses = false);
+        setState(() => _isLoadingProviders = false);
       }
     }
   }
 
   Future<void> _analyzePrescriptionWithAi() async {
-    setState(() => _isAnalyzing = true);
+    setState(() {
+      _isAnalyzing = true;
+      _analysisError = null;
+    });
     try {
       final currentLang = context.locale.languageCode;
-      final aiResult = await AiClinicalVisionService.instance.parsePrescriptionForNursing(
-        imageFile: widget.prescriptionImage,
-        language: currentLang,
-      );
+      final aiResult = _isLab
+          ? await AiClinicalVisionService.instance.parsePrescriptionForLab(
+              imageFile: widget.prescriptionImage,
+              language: currentLang,
+            )
+          : await AiClinicalVisionService.instance.parsePrescriptionForNursing(
+              imageFile: widget.prescriptionImage,
+              language: currentLang,
+            );
 
       if (mounted) {
-        final List<NurseServiceItem> parsedNurseServices = [];
+        final List<NurseServiceItem> parsedServices = [];
         final List<SelfMedicationItem> parsedSelfMeds = [];
 
-        if (aiResult['nurse_services'] is List) {
-          for (var item in aiResult['nurse_services']) {
+        final rawServices = _isLab ? aiResult['lab_tests'] : aiResult['nurse_services'];
+        if (rawServices is List) {
+          for (var item in rawServices) {
             if (item is Map) {
               final iconType = item['icon_type']?.toString().toLowerCase() ?? '';
-              IconData icon = Icons.medical_services_rounded;
-              if (iconType.contains('inj') || iconType.contains('needle')) {
-                icon = Icons.vaccines_rounded;
-              } else if (iconType.contains('can') || iconType.contains('fluid') || iconType.contains('serum')) {
-                icon = Icons.water_drop_rounded;
-              } else if (iconType.contains('wound') || iconType.contains('dress')) {
-                icon = Icons.healing_rounded;
-              } else if (iconType.contains('vital')) {
-                icon = Icons.favorite_rounded;
+              IconData icon = _isLab ? Icons.biotech_rounded : Icons.medical_services_rounded;
+              if (_isLab) {
+                if (iconType.contains('blood')) {
+                  icon = Icons.bloodtype_rounded;
+                } else if (iconType.contains('urine')) {
+                  icon = Icons.science_rounded;
+                } else if (iconType.contains('hormone')) {
+                  icon = Icons.hub_rounded;
+                }
+              } else {
+                if (iconType.contains('inj') || iconType.contains('needle')) {
+                  icon = Icons.vaccines_rounded;
+                } else if (iconType.contains('can') || iconType.contains('fluid') || iconType.contains('serum')) {
+                  icon = Icons.water_drop_rounded;
+                } else if (iconType.contains('wound') || iconType.contains('dress')) {
+                  icon = Icons.healing_rounded;
+                } else if (iconType.contains('vital')) {
+                  icon = Icons.favorite_rounded;
+                }
               }
 
-              parsedNurseServices.add(
+              parsedServices.add(
                 NurseServiceItem(
-                  id: item['id']?.toString() ?? 'nurse_${parsedNurseServices.length}',
-                  title: item['title']?.toString() ?? 'لێدانی دەرزی',
-                  titleAr: item['title_ar']?.toString() ?? item['title']?.toString() ?? 'حقن إبرة',
-                  titleEn: item['title_en']?.toString() ?? item['title']?.toString() ?? 'Injection',
-                  titleKmr: item['title_kmr']?.toString() ?? item['title']?.toString() ?? 'لێدانا دەرزیێ',
-                  subtitle: item['subtitle']?.toString() ?? 'تێچووی خزمەتگوزاری: ٥,٠٠٠ د.ع',
-                  cost: (item['cost'] as num?)?.toDouble() ?? 5000.0,
+                  id: item['id']?.toString() ?? 'rx_${parsedServices.length}',
+                  title: item['title']?.toString() ?? (_isLab ? 'پشکنینی تاقیگە' : 'لێدانی دەرزی'),
+                  titleAr: item['title_ar']?.toString() ?? item['title']?.toString() ?? (_isLab ? 'فحص مختبري' : 'حقن إبرة'),
+                  titleEn: item['title_en']?.toString() ?? item['title']?.toString() ?? (_isLab ? 'Lab Test' : 'Injection'),
+                  titleKmr: item['title_kmr']?.toString() ?? item['title']?.toString() ?? (_isLab ? 'پشکنینا تاقیگەهێ' : 'لێدانا دەرزیێ'),
+                  subtitle: item['subtitle']?.toString() ?? (_isLab ? '' : 'تێچووی خزمەتگوزاری: ٥,٠٠٠ د.ع'),
+                  cost: (item['cost'] as num?)?.toDouble() ?? (_isLab ? 0.0 : 5000.0),
                   icon: icon,
                   isSelected: true,
                 ),
@@ -261,8 +370,13 @@ class _PrescriptionAiSummaryScreenState
           }
         }
 
-        if (aiResult['is_error'] == true || (parsedNurseServices.isEmpty && parsedSelfMeds.isEmpty)) {
-          final errMsg = aiResult['error']?.toString() ?? 'نەتوانرا ڕەچەتەکە بخوێنرێتەوە، تکایە خزمەتگوزارییەکان خۆت هەڵبژێرە';
+        final summaryText = aiResult['patient_summary']?.toString().trim();
+        final failed = aiResult['is_error'] == true ||
+            (parsedServices.isEmpty && parsedSelfMeds.isEmpty && (summaryText == null || summaryText.isEmpty));
+
+        if (failed) {
+          final errMsg = aiResult['error']?.toString() ?? 'نەتوانرا ڕەچەتەکە بخوێنرێتەوە، تکایە دووبارە هەوڵبدەرەوە';
+          _analysisError = errMsg;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               backgroundColor: const Color(0xFFEF4444),
@@ -273,19 +387,24 @@ class _PrescriptionAiSummaryScreenState
         }
 
         setState(() {
-          _nurseServices = parsedNurseServices;
+          _nurseServices = parsedServices;
           _selfMedications = parsedSelfMeds;
+          _patientSummary = (summaryText != null && summaryText.isNotEmpty) ? summaryText : null;
+          if (_isLab) _matchLabPrices();
         });
       }
     } catch (e) {
       debugPrint('Error analyzing prescription with AI: $e');
       if (mounted) {
+        setState(() {
+          _analysisError = 'کێشە لە شیکردنەوەی ڕەچەتە ڕوویدا، تکایە دووبارە هەوڵبدەرەوە';
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
             content: Text(
-              'کێشە لە شیکردنەوەی ڕەچەتە ڕوویدا',
+              _analysisError!,
               style: const TextStyle(fontFamily: 'Rabar', color: Colors.white),
             ),
           ),
@@ -311,6 +430,7 @@ class _PrescriptionAiSummaryScreenState
   }
 
   double get _currentTransportFee {
+    if (_isLab) return 0.0;
     return _selectedNurseServicesCount > 0 ? _transportFee : 0.0;
   }
 
@@ -329,7 +449,7 @@ class _PrescriptionAiSummaryScreenState
             borderRadius: BorderRadius.circular(12),
           ),
           content: Text(
-            'rx_no_services_selected'.tr(),
+            _isLab ? 'تکایە لایەنی کەم پشکنینێک هەڵبژێرە' : 'rx_no_services_selected'.tr(),
             style: const TextStyle(fontFamily: 'Rabar', fontSize: 13.5),
           ),
         ),
@@ -337,7 +457,7 @@ class _PrescriptionAiSummaryScreenState
       return;
     }
 
-    if (_selectedNurse == null && _nurses.isNotEmpty) {
+    if (_selectedProvider == null && _providers.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: const Color(0xFFEF4444),
@@ -346,7 +466,7 @@ class _PrescriptionAiSummaryScreenState
             borderRadius: BorderRadius.circular(12),
           ),
           content: Text(
-            'rx_please_select_nurse'.tr(),
+            _isLab ? 'please_select_lab_first'.tr() : 'rx_please_select_nurse'.tr(),
             style: const TextStyle(fontFamily: 'Rabar', fontSize: 13.5),
           ),
         ),
@@ -391,35 +511,67 @@ class _PrescriptionAiSummaryScreenState
 
     if (!mounted) return;
     final cart = context.read<CartProvider>();
-    cart.setServiceType('nursing', extraFee: 0.0);
 
-    final staffName = _selectedNurse?['name'] ?? '';
-    final staffId = _selectedNurse?['id'];
-    final nurseId = _selectedNurse?['nurse_id'] ?? staffId;
-    final staffTitle =
-        _selectedNurse?['specialty'] ?? _selectedNurse?['title'];
+    if (_isLab) {
+      cart.setServiceType('lab', extraFee: 0.0);
+      final labId = _selectedProvider?['id'];
+      final labName = _selectedProvider?['name'] ?? '';
+      final labUserId = _selectedProvider?['user_id'] ?? labId;
 
-    for (final s in selected) {
-      cart.addItem(
-        CartItem(
-          id: 'rx_${s.id}_${DateTime.now().millisecondsSinceEpoch}',
-          name: '${s.getLocalizedTitle(context.locale.languageCode)} ($staffName)',
-          price: s.cost,
-          quantity: 1,
-          extraData: {
-            'prescription_url': uploadedUrl,
-            'prescription_image': uploadedUrl,
-            'prescription_path': uploadedPath,
-            'is_prescription': true,
-            'service_type': 'nursing',
-            'transport_fee': _currentTransportFee,
-            'staff_id': staffId,
-            'nurse_id': nurseId,
-            'staff_name': staffName,
-            'staff_title': staffTitle,
-          },
-        ),
-      );
+      for (final s in selected) {
+        final tName = s.getLocalizedTitle(context.locale.languageCode);
+        cart.addItem(
+          CartItem(
+            id: 'rx_lab_${s.id}_${DateTime.now().millisecondsSinceEpoch}',
+            name: tName,
+            price: s.cost,
+            quantity: 1,
+            extraData: {
+              'prescription_url': uploadedUrl,
+              'prescription_image': uploadedUrl,
+              'prescription_path': uploadedPath,
+              'is_prescription': true,
+              'service_type': 'lab',
+              'lab_id': ?labId,
+              if (labName.toString().isNotEmpty) 'lab_name': labName,
+              'lab_user_id': ?labUserId,
+              'test_id': s.id,
+              'test_name': tName,
+            },
+          ),
+        );
+      }
+    } else {
+      cart.setServiceType('nursing', extraFee: 0.0);
+
+      final staffName = _selectedProvider?['name'] ?? '';
+      final staffId = _selectedProvider?['id'];
+      final nurseId = _selectedProvider?['nurse_id'] ?? staffId;
+      final staffTitle =
+          _selectedProvider?['specialty'] ?? _selectedProvider?['title'];
+
+      for (final s in selected) {
+        cart.addItem(
+          CartItem(
+            id: 'rx_${s.id}_${DateTime.now().millisecondsSinceEpoch}',
+            name: '${s.getLocalizedTitle(context.locale.languageCode)} ($staffName)',
+            price: s.cost,
+            quantity: 1,
+            extraData: {
+              'prescription_url': uploadedUrl,
+              'prescription_image': uploadedUrl,
+              'prescription_path': uploadedPath,
+              'is_prescription': true,
+              'service_type': 'nursing',
+              'transport_fee': _currentTransportFee,
+              'staff_id': staffId,
+              'nurse_id': nurseId,
+              'staff_name': staffName,
+              'staff_title': staffTitle,
+            },
+          ),
+        );
+      }
     }
 
     Navigator.push(
@@ -622,7 +774,40 @@ class _PrescriptionAiSummaryScreenState
                     ),
                   ),
 
-                  // ── 2. Requires Nurse Visit Section (Only if nurse medications exist) ──
+                  if (_patientSummary != null) ...[
+                    const SizedBox(height: 16),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF7C3AED).withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFF7C3AED).withValues(alpha: 0.22),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.auto_awesome_rounded, color: Color(0xFF7C3AED), size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _patientSummary!,
+                              style: TextStyle(
+                                fontFamily: 'Rabar',
+                                fontSize: 12.5,
+                                height: 1.45,
+                                color: isDark ? Colors.white : const Color(0xFF1E293B),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  // ── 2. Extracted Lab Tests or Nurse Services ──
                   if (_hasNurseServices) ...[
                     const SizedBox(height: 22),
                     Row(
@@ -630,26 +815,28 @@ class _PrescriptionAiSummaryScreenState
                         Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color:
-                                const Color(0xFFEF4444).withValues(alpha: 0.1),
+                            color: (_isLab ? const Color(0xFF2563EB) : const Color(0xFFEF4444))
+                                .withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(
-                            Icons.medical_services_rounded,
-                            color: Color(0xFFEF4444),
+                          child: Icon(
+                            _isLab ? Icons.biotech_rounded : Icons.medical_services_rounded,
+                            color: _isLab ? const Color(0xFF2563EB) : const Color(0xFFEF4444),
                             size: 17,
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          'rx_needs_nurse_section'.tr(),
-                          style: TextStyle(
-                            fontFamily: 'Rabar',
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A),
+                        Expanded(
+                          child: Text(
+                            _isLab
+                                ? 'پشکنینە دەرهێنراوەکان لە ڕەچەتە'
+                                : 'rx_needs_nurse_section'.tr(),
+                            style: TextStyle(
+                              fontFamily: 'Rabar',
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            ),
                           ),
                         ),
                       ],
@@ -862,26 +1049,41 @@ class _PrescriptionAiSummaryScreenState
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0D9488).withValues(alpha: 0.08),
+                        color: (_analysisError != null
+                                ? const Color(0xFFEF4444)
+                                : const Color(0xFF0D9488))
+                            .withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: const Color(0xFF0D9488).withValues(alpha: 0.25),
+                          color: (_analysisError != null
+                                  ? const Color(0xFFEF4444)
+                                  : const Color(0xFF0D9488))
+                              .withValues(alpha: 0.25),
                         ),
                       ),
                       child: Column(
                         children: [
                           Row(
                             children: [
-                              const Icon(Icons.info_outline_rounded,
-                                  color: Color(0xFF0D9488), size: 18),
+                              Icon(
+                                _analysisError != null
+                                    ? Icons.error_outline_rounded
+                                    : Icons.info_outline_rounded,
+                                color: _analysisError != null
+                                    ? const Color(0xFFEF4444)
+                                    : const Color(0xFF0D9488),
+                                size: 18,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  'rx_no_services_selected'.tr(),
-                                  style: const TextStyle(
+                                  _analysisError ?? 'rx_no_services_selected'.tr(),
+                                  style: TextStyle(
                                     fontFamily: 'Rabar',
                                     fontSize: 12.5,
-                                    color: Color(0xFF0D9488),
+                                    color: _analysisError != null
+                                        ? const Color(0xFFEF4444)
+                                        : const Color(0xFF0D9488),
                                     height: 1.4,
                                   ),
                                 ),
@@ -893,38 +1095,56 @@ class _PrescriptionAiSummaryScreenState
                             width: double.infinity,
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF0D9488),
-                                side: const BorderSide(color: Color(0xFF0D9488)),
+                                foregroundColor: const Color(0xFF7C3AED),
+                                side: const BorderSide(color: Color(0xFF7C3AED)),
                                 shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(10)),
                               ),
-                              icon: const Icon(Icons.add_rounded, size: 18),
-                              label: Text('خزمەتگوزاری پەرستار بۆ ماڵەوە زیاد بکە (پشکنینی گشتی)'.tr()),
-                              onPressed: () {
-                                setState(() {
-                                  _nurseServices.add(
-                                    NurseServiceItem(
-                                      id: 'general_nurse_visit',
-                                      title: 'پشکنینی نیشانەکان و چاودێری پەرستاری لە ماڵەوە',
-                                      titleAr: 'فحص العلامات الحيوية والرعاية المنزلية',
-                                      titleEn: 'Home Nursing & Vital Signs Check',
-                                      titleKmr: 'پێڤانا نیشانێن ژیانێ و چاڤدێرییا مالێ',
-                                      subtitle: 'تێچووی خزمەتگوزاری: ٥,٠٠٠ د.ع',
-                                      cost: 5000.0,
-                                      icon: Icons.favorite_rounded,
-                                      isSelected: true,
-                                    ),
-                                  );
-                                });
-                              },
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: const Text('دووبارە شیکردنەوە بە AI',
+                                  style: TextStyle(fontFamily: 'Rabar')),
+                              onPressed: _analyzePrescriptionWithAi,
                             ),
                           ),
+                          if (!_isLab) ...[
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF0D9488),
+                                  side: const BorderSide(color: Color(0xFF0D9488)),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                ),
+                                icon: const Icon(Icons.add_rounded, size: 18),
+                                label: Text('خزمەتگوزاری پەرستار بۆ ماڵەوە زیاد بکە (پشکنینی گشتی)'.tr()),
+                                onPressed: () {
+                                  setState(() {
+                                    _nurseServices.add(
+                                      NurseServiceItem(
+                                        id: 'general_nurse_visit',
+                                        title: 'پشکنینی نیشانەکان و چاودێری پەرستاری لە ماڵەوە',
+                                        titleAr: 'فحص العلامات الحيوية والرعاية المنزلية',
+                                        titleEn: 'Home Nursing & Vital Signs Check',
+                                        titleKmr: 'پێڤانا نیشانێن ژیانێ و چاڤدێرییا مالێ',
+                                        subtitle: 'تێچووی خزمەتگوزاری: ٥,٠٠٠ د.ع',
+                                        cost: 5000.0,
+                                        icon: Icons.favorite_rounded,
+                                        isSelected: true,
+                                      ),
+                                    );
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
                   ],
 
-                  // ── 5. Select Nurse Section (👩‍⚕️ دەستنیشانکردنی پەرستار - Only if nurse services exist) ──
+                  // ── 5. Select Provider Section (Lab or Nurse) ──
                   if (_hasNurseServices) ...[
                     const SizedBox(height: 24),
                     Row(
@@ -935,19 +1155,19 @@ class _PrescriptionAiSummaryScreenState
                             Container(
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF0D9488)
+                                color: (_isLab ? const Color(0xFF2563EB) : const Color(0xFF0D9488))
                                     .withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: const Icon(
-                                Iconsax.user,
-                                color: Color(0xFF0D9488),
+                              child: Icon(
+                                _isLab ? Iconsax.hospital : Iconsax.user,
+                                color: _isLab ? const Color(0xFF2563EB) : const Color(0xFF0D9488),
                                 size: 17,
                               ),
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              'rx_select_nurse_section'.tr(),
+                              _isLab ? 'select_lab_title'.tr() : 'rx_select_nurse_section'.tr(),
                               style: TextStyle(
                                 fontFamily: 'Rabar',
                                 fontSize: 15,
@@ -959,22 +1179,22 @@ class _PrescriptionAiSummaryScreenState
                             ),
                           ],
                         ),
-                        if (_selectedNurse != null)
+                        if (_selectedProvider != null)
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 3),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF0D9488)
+                              color: (_isLab ? const Color(0xFF2563EB) : const Color(0xFF0D9488))
                                   .withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
                               'selected'.tr(),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'Rabar',
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF0D9488),
+                                color: _isLab ? const Color(0xFF2563EB) : const Color(0xFF0D9488),
                               ),
                             ),
                           ),
@@ -982,7 +1202,9 @@ class _PrescriptionAiSummaryScreenState
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'rx_select_nurse_hint'.tr(),
+                      _isLab
+                          ? 'تاقیگەیەک هەڵبژێرە بۆ ناردنی پشکنینەکانی ڕەچەتەکەت'
+                          : 'rx_select_nurse_hint'.tr(),
                       style: const TextStyle(
                         fontFamily: 'Rabar',
                         fontSize: 12,
@@ -991,17 +1213,17 @@ class _PrescriptionAiSummaryScreenState
                     ),
                     const SizedBox(height: 12),
 
-                    if (_isLoadingNurses)
-                      const Center(
+                    if (_isLoadingProviders)
+                      Center(
                         child: Padding(
-                          padding: EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(16),
                           child: CircularProgressIndicator(
                             strokeWidth: 3,
-                            color: Color(0xFF0D9488),
+                            color: _isLab ? const Color(0xFF2563EB) : const Color(0xFF0D9488),
                           ),
                         ),
                       )
-                    else if (_nurses.isEmpty)
+                    else if (_providers.isEmpty)
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -1022,15 +1244,15 @@ class _PrescriptionAiSummaryScreenState
                       )
                     else
                       Column(
-                        children: _nurses.map((nurse) {
+                        children: _providers.map((provider) {
                           return _buildNurseCard(
-                              nurse, isDark, borderColor, cardBg);
+                              provider, isDark, borderColor, cardBg);
                         }).toList(),
                       ),
 
                     const SizedBox(height: 22),
 
-                    // ── 6. Nurse Transportation & Home Pricing Summary ──
+                    // ── 6. Transportation & Pricing Summary ──
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -1040,44 +1262,46 @@ class _PrescriptionAiSummaryScreenState
                       ),
                       child: Column(
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  const Text(
-                                    '🚕 ',
-                                    style: TextStyle(fontSize: 16),
-                                  ),
-                                  Text(
-                                    'rx_transport_fee'.tr(),
-                                    style: TextStyle(
-                                      fontFamily: 'Rabar',
-                                      fontSize: 13.5,
-                                      color: isDark
-                                          ? const Color(0xFF94A3B8)
-                                          : const Color(0xFF64748B),
+                          if (!_isLab) ...[
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Text(
+                                      '🚕 ',
+                                      style: TextStyle(fontSize: 16),
                                     ),
-                                  ),
-                                ],
-                              ),
-                              Text(
-                                Currency.format(_currentTransportFee),
-                                style: TextStyle(
-                                  fontFamily: 'Rabar',
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: isDark
-                                      ? Colors.white
-                                      : const Color(0xFF0F172A),
+                                    Text(
+                                      'rx_transport_fee'.tr(),
+                                      style: TextStyle(
+                                        fontFamily: 'Rabar',
+                                        fontSize: 13.5,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                            ],
-                          ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 10),
-                            child: Divider(height: 1),
-                          ),
+                                Text(
+                                  Currency.format(_currentTransportFee),
+                                  style: TextStyle(
+                                    fontFamily: 'Rabar',
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 10),
+                              child: Divider(height: 1),
+                            ),
+                          ],
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -1101,12 +1325,14 @@ class _PrescriptionAiSummaryScreenState
                                 ],
                               ),
                               Text(
-                                Currency.format(_totalCost),
-                                style: const TextStyle(
+                                _isLab && _totalCost <= 0
+                                    ? 'نرخ لە تاقیگە دیاری دەکرێت'
+                                    : Currency.format(_totalCost),
+                                style: TextStyle(
                                   fontFamily: 'Rabar',
-                                  fontSize: 17,
+                                  fontSize: _isLab && _totalCost <= 0 ? 13 : 17,
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0D9488),
+                                  color: _isLab ? const Color(0xFF2563EB) : const Color(0xFF0D9488),
                                 ),
                               ),
                             ],
@@ -1121,7 +1347,7 @@ class _PrescriptionAiSummaryScreenState
               ),
             ),
 
-      // ── Bottom Action Button (Confirm and Call Nurse) ──
+      // ── Bottom Action Button ──
       bottomNavigationBar: !_hasNurseServices
           ? null
           : Container(
@@ -1145,7 +1371,7 @@ class _PrescriptionAiSummaryScreenState
                     height: 54,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0D9488),
+                        backgroundColor: _isLab ? const Color(0xFF2563EB) : const Color(0xFF0D9488),
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -1153,12 +1379,12 @@ class _PrescriptionAiSummaryScreenState
                         elevation: 0,
                       ),
                       onPressed: _proceedToCheckout,
-                      icon: const Text(
-                        '🚑',
-                        style: TextStyle(fontSize: 18),
+                      icon: Icon(
+                        _isLab ? Icons.biotech_rounded : Icons.local_hospital_rounded,
+                        size: 20,
                       ),
                       label: Text(
-                        'rx_confirm_and_call_nurse'.tr(),
+                        _isLab ? 'ناردنی پشکنینەکان بۆ تاقیگە' : 'rx_confirm_and_call_nurse'.tr(),
                         style: const TextStyle(
                           fontFamily: 'Rabar',
                           fontSize: 15.5,
@@ -1175,8 +1401,8 @@ class _PrescriptionAiSummaryScreenState
 
   Widget _buildNurseCard(Map<String, dynamic> nurse, bool isDark,
       Color borderColor, Color cardBg) {
-    final isSelected = _selectedNurse?['id'] == nurse['id'];
-    final themeColor = const Color(0xFF0D9488);
+    final isSelected = _selectedProvider?['id'] == nurse['id'];
+    final themeColor = _isLab ? const Color(0xFF2563EB) : const Color(0xFF0D9488);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -1185,8 +1411,11 @@ class _PrescriptionAiSummaryScreenState
         child: InkWell(
           onTap: () {
             setState(() {
-              _selectedNurse = nurse;
+              _selectedProvider = nurse;
             });
+            if (_isLab) {
+              _fetchLabCatalogTests(nurse['id']);
+            }
           },
           borderRadius: BorderRadius.circular(16),
           child: AnimatedContainer(
@@ -1416,13 +1645,15 @@ class _PrescriptionAiSummaryScreenState
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${'rx_service_cost_label'.tr()} ${Currency.format(item.cost)}',
+                    item.cost > 0
+                        ? '${'rx_service_cost_label'.tr()} ${Currency.format(item.cost)}'
+                        : (item.subtitle.isNotEmpty ? item.subtitle : 'نرخ لە تاقیگە دیاری دەکرێت'),
                     style: TextStyle(
                       fontFamily: 'Rabar',
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: item.isSelected
-                          ? const Color(0xFF0D9488)
+                          ? (_isLab ? const Color(0xFF2563EB) : const Color(0xFF0D9488))
                           : const Color(0xFF94A3B8),
                     ),
                   ),

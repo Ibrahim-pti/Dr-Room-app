@@ -1020,6 +1020,8 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
     if (source != null) {
       final XFile? image = await _picker.pickImage(
         source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
         imageQuality: 85,
       );
       if (image != null) {

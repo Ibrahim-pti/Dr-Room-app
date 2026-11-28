@@ -17,12 +17,14 @@ class AiClinicalVisionService {
           'QVEuQWI4Uk42SllDQU5lSW9nbXZSVTZETnUxOE5yck5QazJxVTVEdUtHUzN0YVBtQmszNnc=',
         ));
 
-  // Vision models to try in order of priority & reliability
+  // Vision models to try in order of speed, availability & reliability
   static const List<String> _models = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'gemini-flash-lite-latest',
     'gemini-3.8-flash',
     'gemini-3.5-flash',
     'gemini-flash-latest',
-    'gemini-3.5-flash-lite',
   ];
 
   /// Analyzes a medical image (Medicine, Pill, Prescription) using Gemini Vision,
@@ -94,6 +96,40 @@ class AiClinicalVisionService {
   Future<Map<String, dynamic>> parsePrescriptionForNursing({
     required File imageFile,
     String language = 'ckb',
+  }) {
+    return _parsePrescriptionWithPrompt(
+      imageFile: imageFile,
+      prompt: _buildPrescriptionNursingPrompt(language: language),
+      extraEmptyFields: const {'nurse_services': <dynamic>[], 'self_medications': <dynamic>[]},
+      hasContent: (r) =>
+          (r['nurse_services'] is List && (r['nurse_services'] as List).isNotEmpty) ||
+          (r['self_medications'] is List && (r['self_medications'] as List).isNotEmpty) ||
+          (r['patient_summary']?.toString().trim().isNotEmpty ?? false),
+    );
+  }
+
+  /// Analyzes a lab prescription image and extracts requested diagnostic tests
+  /// (`lab_tests`) plus optional `self_medications` and `patient_summary`.
+  Future<Map<String, dynamic>> parsePrescriptionForLab({
+    required File imageFile,
+    String language = 'ckb',
+  }) {
+    return _parsePrescriptionWithPrompt(
+      imageFile: imageFile,
+      prompt: _buildPrescriptionLabPrompt(language: language),
+      extraEmptyFields: const {'lab_tests': <dynamic>[], 'self_medications': <dynamic>[]},
+      hasContent: (r) =>
+          (r['lab_tests'] is List && (r['lab_tests'] as List).isNotEmpty) ||
+          (r['self_medications'] is List && (r['self_medications'] as List).isNotEmpty) ||
+          (r['patient_summary']?.toString().trim().isNotEmpty ?? false),
+    );
+  }
+
+  Future<Map<String, dynamic>> _parsePrescriptionWithPrompt({
+    required File imageFile,
+    required String prompt,
+    required Map<String, dynamic> extraEmptyFields,
+    required bool Function(Map<String, dynamic>) hasContent,
   }) async {
     try {
       final bytes = await imageFile.readAsBytes();
@@ -108,7 +144,6 @@ class AiClinicalVisionService {
       }
 
       if (_geminiApiKey.trim().isNotEmpty) {
-        final prompt = _buildPrescriptionNursingPrompt(language: language);
         for (final model in _models) {
           try {
             final result = await _callGemini(
@@ -117,9 +152,7 @@ class AiClinicalVisionService {
               base64Image: base64Image,
               mimeType: mimeType,
             );
-            if (result != null &&
-                ((result['nurse_services'] is List && (result['nurse_services'] as List).isNotEmpty) ||
-                 (result['self_medications'] is List && (result['self_medications'] as List).isNotEmpty))) {
+            if (result != null && hasContent(result)) {
               return result;
             }
           } catch (e) {
@@ -131,18 +164,57 @@ class AiClinicalVisionService {
       return {
         'is_error': true,
         'error': 'نەتوانرا ڕەچەتەکە لەم کاتەدا بخوێنرێتەوە، تکایە دووبارە هەوڵبدەرەوە',
-        'nurse_services': [],
-        'self_medications': [],
+        ...extraEmptyFields,
       };
     } catch (e) {
-      debugPrint('parsePrescriptionForNursing exception: $e');
+      debugPrint('parsePrescription exception: $e');
       return {
         'is_error': true,
         'error': 'کێشەی پەیوەندی بە خزمەتگوزاری AI ڕوویدا، تکایە دووبارە هەوڵبدەرەوە',
-        'nurse_services': [],
-        'self_medications': [],
+        ...extraEmptyFields,
       };
     }
+  }
+
+  String _buildPrescriptionLabPrompt({String language = 'ckb'}) {
+    final langInstruction = language == 'ar'
+        ? 'All titles and instructions must be in Arabic with standard English lab abbreviations in brackets.'
+        : (language == 'kmr'
+            ? 'All titles and instructions must be in Badini Kurdish with standard English lab abbreviations in brackets.'
+            : (language == 'en'
+                ? 'All titles and instructions must be in clear English.'
+                : 'All titles and instructions must be in Sorani Kurdish (کوردیی سۆرانی) with standard English lab abbreviations in brackets.'));
+
+    return '''
+You are the Chief Laboratory & Clinical Diagnostics AI Specialist at Dr-Room (دکتۆر رووم).
+Analyze this laboratory requisition, prescription, or medical test order photo with high accuracy.
+Read ALL visible handwritten or printed blood tests, urine/stool exams, hormone panels, cultures, radiology/imaging, or clinical notes.
+
+$langInstruction
+
+Extract:
+1. "lab_tests": Every requested laboratory test or diagnostic panel found in the image.
+   Each item in "lab_tests" MUST have:
+   - "id": short lowercase snake_case key (e.g. "cbc", "tsh", "vit_d3", "lipid_profile", "hba1c")
+   - "title": Localized test name with English test abbreviation in brackets (e.g. "پشکنینی گشتی خوێن (CBC)")
+   - "title_en": Standard English lab test name (e.g. "Complete Blood Count (CBC)")
+   - "title_ar": Arabic lab test name
+   - "title_kmr": Badini Kurdish lab test name
+   - "subtitle": Short preparation note or what the test checks (e.g. "پێویستی بە بەڕۆژووبوون نییە" or "٨-١٢ کاتژمێر پێش پشکنین نان مەخۆ")
+   - "cost": 0.0
+   - "icon_type": "blood" | "urine" | "hormone" | "general"
+
+2. "self_medications": Optional list of any oral medications ALSO written on the prescription (leave empty array [] if only lab tests are written).
+
+3. "patient_summary": Short 1-2 sentence clinical summary of what tests are requested and why, in the requested language.
+
+Return ONLY strict valid JSON:
+{
+  "lab_tests": [ ... ],
+  "self_medications": [ ... ],
+  "patient_summary": "..."
+}
+''';
   }
 
   String _buildPrescriptionNursingPrompt({String language = 'ckb'}) {
@@ -486,7 +558,7 @@ Return ONLY strict valid JSON:
           },
           body: jsonEncode(payload),
         )
-        .timeout(const Duration(seconds: 10));
+        .timeout(const Duration(seconds: 25));
 
     if (response.statusCode == 200) {
       final jsonResponse = jsonDecode(response.body);
@@ -689,7 +761,7 @@ Return ONLY valid JSON matching this exact structure:
           },
           body: jsonEncode(payload),
         )
-        .timeout(const Duration(seconds: 10));
+        .timeout(const Duration(seconds: 25));
 
     if (response.statusCode == 200) {
       final jsonResponse = jsonDecode(response.body);
