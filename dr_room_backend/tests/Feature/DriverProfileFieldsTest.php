@@ -25,12 +25,13 @@ class DriverProfileFieldsTest extends TestCase
             'phone' => '07504445566',
             'password' => 'pass123456',
             'password_confirmation' => 'pass123456',
-            'applicant_role' => 'mobile_nurse',
+            'applicant_role' => 'both',
             'city' => 'هەولێر',
             'neighborhood' => 'عەنکاوە',
             'age' => 27,
             'gender' => 'female',
             'personal_photo' => $photo,
+            'clinical_skills' => ['pediatric_draw', 'deep_vein_draw'],
             'languages' => [
                 ['language' => 'کوردی (سۆرانی)', 'level' => 'native'],
                 ['language' => 'عەرەبی', 'level' => 'very_good'],
@@ -64,6 +65,8 @@ class DriverProfileFieldsTest extends TestCase
         $this->assertSame('native', $profile['languages'][0]['level']);
         $this->assertCount(1, $profile['work_history']);
         $this->assertSame('نەخۆشخانەی ڕزگاری', $profile['work_history'][0]['place_name']);
+        $this->assertContains('pediatric_draw', $profile['clinical_skills']);
+        $this->assertContains('deep_vein_draw', $profile['clinical_skills']);
 
         // Clear web session before calling Sanctum APIs as Admin/Driver
         Auth::guard('web')->logout();
@@ -112,6 +115,8 @@ class DriverProfileFieldsTest extends TestCase
             ->assertSee('وێنەی کەسی')
             ->assertSee('گەڕەک / ناوچە')
             ->assertSee('زمانەکان و ئاستی زانین')
-            ->assertSee('ئەزموونی کار و شوێنەکانی کارکردنی پێشوو');
+            ->assertSee('ئەزموونی کار و شوێنەکانی کارکردنی پێشوو')
+            ->assertSee('وەرگرتنی خوێن بۆ منداڵان')
+            ->assertSee('دۆزینەوەی خوێنهێنەر و دەماری دیپ (سەخت)');
     }
 }

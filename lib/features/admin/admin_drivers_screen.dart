@@ -447,7 +447,8 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
     }
     return switch (s) {
       'venipuncture' => 'کێشانی خوێن',
-      'pediatric_draw' => 'خوێنی منداڵان',
+      'pediatric_draw' => 'وەرگرتنی خوێن بۆ منداڵان',
+      'deep_vein_draw' => 'دۆزینەوەی دەماری دیپ (سەخت)',
       'cannula_iv' => 'کانۆلا و سروم',
       'injections' => 'دەرزیدان',
       'wound_care' => 'پانسمان',

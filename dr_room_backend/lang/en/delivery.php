@@ -102,7 +102,8 @@ return [
     'skills_label' => 'Practical Clinical Skills (select all that apply)',
     'skills_options' => [
         'venipuncture' => 'Venipuncture & sterile blood sample collection',
-        'pediatric_draw' => 'Pediatric & difficult-vein blood draw',
+        'pediatric_draw' => 'Pediatric Blood Sample Collection',
+        'deep_vein_draw' => 'Deep & Difficult Vein Detection',
         'cannula_iv' => 'IV cannulation & fluid administration',
         'injections' => 'Intramuscular (IM) & subcutaneous injections',
         'wound_care' => 'Wound dressing & post-procedure care',

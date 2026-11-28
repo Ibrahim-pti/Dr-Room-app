@@ -145,7 +145,7 @@ class DeliveryWebController extends Controller
                 ->all();
         } else {
             $allowedSkills = [
-                'venipuncture', 'pediatric_draw', 'cannula_iv', 'injections',
+                'venipuncture', 'pediatric_draw', 'deep_vein_draw', 'cannula_iv', 'injections',
                 'wound_care', 'vital_signs', 'cold_chain', 'pharma_handling',
             ];
         }
