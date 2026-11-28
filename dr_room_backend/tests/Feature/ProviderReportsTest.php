@@ -391,5 +391,37 @@ class ProviderReportsTest extends TestCase
         $this->assertEquals(50000, $nurseRow['total_amount']);
         $this->assertEquals(5000, $nurseRow['total_commission']);
         $this->assertEquals(45000, $nurseRow['provider_net']);
+
+        // Day / Date Range filter returns only orders inside that Baghdad day window
+        $otherDayOrder = Order::create([
+            'patient_id' => $patient->id,
+            'assigned_lab_id' => $lab->id,
+            'service_type' => 'lab',
+            'subtotal' => 20000,
+            'extra_fee' => 0,
+            'total_price' => 20000,
+            'commission_rate' => 15,
+            'commission_amount' => 3000,
+            'provider_net_amount' => 17000,
+            'status' => 'completed',
+            'payment_method' => 'cash',
+        ]);
+        $otherDayOrder->forceFill(['created_at' => $now->copy()->subDays(5), 'updated_at' => $now->copy()->subDays(5)])->save();
+
+        $todayStr = now('Asia/Baghdad')->format('Y-m-d');
+        $dayRes = $this->actingAs($admin)
+            ->getJson("/api/admin/commission/summary?from={$todayStr}&to={$todayStr}")
+            ->assertOk()
+            ->assertJsonPath('data.period_mode', 'day')
+            ->assertJsonPath('data.from', $todayStr)
+            ->assertJsonPath('data.to', $todayStr);
+        $this->assertEquals(130000, $dayRes->json('data.total_revenue'));
+
+        $fromPast = now('Asia/Baghdad')->subDays(6)->format('Y-m-d');
+        $rangeRes = $this->actingAs($admin)
+            ->getJson("/api/admin/commission/summary?from={$fromPast}&to={$todayStr}")
+            ->assertOk()
+            ->assertJsonPath('data.period_mode', 'range');
+        $this->assertEquals(150000, $rangeRes->json('data.total_revenue'));
     }
 }

@@ -28,7 +28,14 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
   Map<String, dynamic> _summary = {};
   String? _error;
 
+  String _periodMode = 'month'; // month | day | range
   late DateTime _period = DateTime(DateTime.now().year, DateTime.now().month);
+  late DateTime _selectedDay = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+  late DateTimeRange _dateRange = DateTimeRange(
+    start: DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day)
+        .subtract(const Duration(days: 6)),
+    end: DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day),
+  );
 
   int _totalOrders = 0;
   double _totalRevenue = 0;
@@ -45,11 +52,57 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
   final _providerSearchCtrl = TextEditingController();
 
   bool get _isDark => ThemeProvider().isDarkMode;
-  String get _periodQuery => 'year=${_period.year}&month=${_period.month}';
-  String get _periodLabel => '${_period.month.toString().padLeft(2, '0')} / ${_period.year}';
+  DateTime get _activeSettingsMonth => switch (_periodMode) {
+        'day' => DateTime(_selectedDay.year, _selectedDay.month),
+        'range' => DateTime(_dateRange.start.year, _dateRange.start.month),
+        _ => _period,
+      };
+  String _isoDay(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
+  String get _settingsQuery => 'year=${_activeSettingsMonth.year}&month=${_activeSettingsMonth.month}';
+  String get _summaryQuery {
+    if (_periodMode == 'day') {
+      final d = _isoDay(_selectedDay);
+      return '$_settingsQuery&from=$d&to=$d';
+    }
+    if (_periodMode == 'range') {
+      return '$_settingsQuery&from=${_isoDay(_dateRange.start)}&to=${_isoDay(_dateRange.end)}';
+    }
+    return _settingsQuery;
+  }
+
+  String get _rateMonthLabel =>
+      '${_activeSettingsMonth.month.toString().padLeft(2, '0')} / ${_activeSettingsMonth.year}';
+
+  String get _periodLabel => switch (_periodMode) {
+        'day' => DateFormat('yyyy/MM/dd').format(_selectedDay),
+        'range' =>
+          '${DateFormat('yyyy/MM/dd').format(_dateRange.start)} - ${DateFormat('yyyy/MM/dd').format(_dateRange.end)}',
+        _ => '${_period.month.toString().padLeft(2, '0')} / ${_period.year}',
+      };
+
+  String get _periodContextLabel => switch (_periodMode) {
+        'day' => 'بەرواری $_periodLabel',
+        'range' => 'ماوەی $_periodLabel',
+        _ => 'مانگی $_periodLabel',
+      };
+
   bool get _isCurrentMonth {
     final now = DateTime.now();
     return _period.year == now.year && _period.month == now.month;
+  }
+
+  bool get _isToday {
+    final now = DateTime.now();
+    return _selectedDay.year == now.year &&
+        _selectedDay.month == now.month &&
+        _selectedDay.day == now.day;
+  }
+
+  bool get _isYesterday {
+    final y = DateTime.now().subtract(const Duration(days: 1));
+    return _selectedDay.year == y.year &&
+        _selectedDay.month == y.month &&
+        _selectedDay.day == y.day;
   }
 
   @override
@@ -81,42 +134,77 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
 
     try {
       final results = await Future.wait([
-        ApiClient.get('/admin/commission/summary?$_periodQuery'),
-        ApiClient.get('/admin/commission/settings?$_periodQuery'),
+        ApiClient.get('/admin/commission/summary?$_summaryQuery'),
+        ApiClient.get('/admin/commission/settings?$_settingsQuery'),
       ]);
       if (!mounted) return;
 
       if (results[0].statusCode == 200 && results[1].statusCode == 200) {
-        final s = jsonDecode(results[0].body)['data'];
+        final s = Map<String, dynamic>.from(jsonDecode(results[0].body)['data'] as Map);
         final r = jsonDecode(results[1].body)['data'];
         final nursingRate = _num(r['nursing_rate'] ?? 10);
         final labRate = _num(r['lab_rate'] ?? 15);
+        final needsClientDayRangeAggregation =
+            _periodMode != 'month' && s['from'] == null;
         final rawProviders = s['providers'];
 
-        List<Map<String, dynamic>> providersList = [];
-        if (rawProviders is List) {
-          providersList = rawProviders.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-        } else {
-          providersList = await _loadProvidersFallback(nursingRate: nursingRate, labRate: labRate);
+        if (needsClientDayRangeAggregation || rawProviders is! List) {
+          final fallback = await _loadSummaryAndProvidersFallback(
+            nursingRate: nursingRate,
+            labRate: labRate,
+            includeTotals: needsClientDayRangeAggregation,
+          );
           if (!mounted) return;
+
+          final summaryMap = needsClientDayRangeAggregation
+              ? {
+                  ...s,
+                  ...fallback,
+                  'year': _activeSettingsMonth.year,
+                  'month': _activeSettingsMonth.month,
+                  'period_mode': _periodMode,
+                  'from': _periodMode == 'day' ? _isoDay(_selectedDay) : _isoDay(_dateRange.start),
+                  'to': _periodMode == 'day' ? _isoDay(_selectedDay) : _isoDay(_dateRange.end),
+                }
+              : {
+                  ...s,
+                  'providers': fallback['providers'],
+                };
+
+          setState(() {
+            _summary = summaryMap;
+            _totalOrders = (summaryMap['total_orders'] as num?)?.toInt() ?? 0;
+            _totalRevenue = _num(summaryMap['total_revenue']);
+            _totalCommission = _num(summaryMap['total_commission']);
+            _totalProviderPayout = _num(summaryMap['total_provider_payout']);
+            _breakdown = (summaryMap['breakdown'] as List?) ?? [];
+            _providers = List<Map<String, dynamic>>.from(summaryMap['providers'] as List);
+            _nursingRateCtrl.text = _fmtRate(nursingRate);
+            _labRateCtrl.text = _fmtRate(labRate);
+            _isCustomMonth = r['is_custom'] == true;
+            _isLoading = false;
+          });
+        } else {
+          final providersList = rawProviders.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          final summaryMap = {
+            ...s,
+            'providers': providersList,
+          };
+
+          setState(() {
+            _summary = summaryMap;
+            _totalOrders = (s['total_orders'] as num?)?.toInt() ?? 0;
+            _totalRevenue = _num(s['total_revenue']);
+            _totalCommission = _num(s['total_commission']);
+            _totalProviderPayout = _num(s['total_provider_payout']);
+            _breakdown = s['breakdown'] ?? [];
+            _providers = providersList;
+            _nursingRateCtrl.text = _fmtRate(nursingRate);
+            _labRateCtrl.text = _fmtRate(labRate);
+            _isCustomMonth = r['is_custom'] == true;
+            _isLoading = false;
+          });
         }
-
-        final summaryMap = Map<String, dynamic>.from(s as Map);
-        summaryMap['providers'] = providersList;
-
-        setState(() {
-          _summary = summaryMap;
-          _totalOrders = (s['total_orders'] as num?)?.toInt() ?? 0;
-          _totalRevenue = _num(s['total_revenue']);
-          _totalCommission = _num(s['total_commission']);
-          _totalProviderPayout = _num(s['total_provider_payout']);
-          _breakdown = s['breakdown'] ?? [];
-          _providers = providersList;
-          _nursingRateCtrl.text = _fmtRate(nursingRate);
-          _labRateCtrl.text = _fmtRate(labRate);
-          _isCustomMonth = r['is_custom'] == true;
-          _isLoading = false;
-        });
       } else {
         setState(() {
           _error = 'کێشە لە بارکردنی داتای کۆمیشن ڕوویدا';
@@ -128,11 +216,30 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
     }
   }
 
-  /// Builds the per-nurse & per-lab list client-side when the server hasn't
-  /// yet deployed the `providers` field on `/admin/commission/summary`.
-  Future<List<Map<String, dynamic>>> _loadProvidersFallback({
+  bool _matchesSelectedPeriod(dynamic rawCreatedAt) {
+    final parsed = DateTime.tryParse('${rawCreatedAt ?? ''}');
+    if (parsed == null) return false;
+    if (_periodMode == 'month') {
+      final utc = parsed.toUtc();
+      return utc.year == _period.year && utc.month == _period.month;
+    }
+    // Match backend's Asia/Baghdad calendar-day window for day / range filters.
+    final baghdad = parsed.toUtc().add(const Duration(hours: 3));
+    final day = DateTime(baghdad.year, baghdad.month, baghdad.day);
+    if (_periodMode == 'day') {
+      return day == _selectedDay;
+    }
+    final start = DateTime(_dateRange.start.year, _dateRange.start.month, _dateRange.start.day);
+    final end = DateTime(_dateRange.end.year, _dateRange.end.month, _dateRange.end.day);
+    return !day.isBefore(start) && !day.isAfter(end);
+  }
+
+  /// Builds the per-nurse & per-lab list (and, when running against an older
+  /// backend without `from`/`to`, the day/range summary & breakdown) client-side.
+  Future<Map<String, dynamic>> _loadSummaryAndProvidersFallback({
     required double nursingRate,
     required double labRate,
+    required bool includeTotals,
   }) async {
     try {
       final resList = await Future.wait([
@@ -144,6 +251,27 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
       final providers = <String, Map<String, dynamic>>{};
       final labRecordToUserId = <int, dynamic>{};
       final nurseRecordToUserId = <int, dynamic>{};
+
+      final buckets = <String, Map<String, dynamic>>{
+        'nursing': {
+          'service_type': 'nursing',
+          'label': 'پەرستاری ماڵەوە',
+          'rate': nursingRate,
+          'total_orders': 0,
+          'total_amount': 0.0,
+          'total_commission': 0.0,
+          'provider_net': 0.0,
+        },
+        'lab': {
+          'service_type': 'lab',
+          'label': 'تاقیگەکان',
+          'rate': labRate,
+          'total_orders': 0,
+          'total_amount': 0.0,
+          'total_commission': 0.0,
+          'provider_net': 0.0,
+        },
+      };
 
       void seedList(dynamic decoded, String type, double rate) {
         final list = decoded is List ? decoded : (decoded is Map ? (decoded['data'] as List? ?? []) : []);
@@ -192,9 +320,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
           final status = (raw['status'] ?? '').toString().toLowerCase().trim();
           if (status != 'completed') continue;
 
-          // Compare in UTC to match backend CommissionController's `config('app.timezone') = 'UTC'`
-          final createdDt = DateTime.tryParse('${raw['created_at'] ?? ''}')?.toUtc();
-          if (createdDt == null || createdDt.year != _period.year || createdDt.month != _period.month) {
+          if (!_matchesSelectedPeriod(raw['created_at'])) {
             continue;
           }
 
@@ -220,6 +346,12 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
             comm = double.parse((total * rate / 100.0).toStringAsFixed(2));
           }
           final net = double.parse((total - comm).toStringAsFixed(2));
+
+          final bucket = buckets[cat]!;
+          bucket['total_orders'] = (bucket['total_orders'] as int) + 1;
+          bucket['total_amount'] = (bucket['total_amount'] as double) + total;
+          bucket['total_commission'] = (bucket['total_commission'] as double) + comm;
+          bucket['provider_net'] = (bucket['provider_net'] as double) + net;
 
           final providerUser = cat == 'nursing' ? raw['assigned_nurse'] : raw['assigned_lab'];
           dynamic providerId = cat == 'nursing' ? raw['assigned_nurse_id'] : raw['assigned_lab_id'];
@@ -322,9 +454,22 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
           return (a['name'] as String).compareTo(b['name'] as String);
         });
 
-      return result;
+      final totalRev = (buckets['nursing']!['total_amount'] as double) + (buckets['lab']!['total_amount'] as double);
+      final totalComm = (buckets['nursing']!['total_commission'] as double) + (buckets['lab']!['total_commission'] as double);
+      final totalOrders = (buckets['nursing']!['total_orders'] as int) + (buckets['lab']!['total_orders'] as int);
+
+      return {
+        'providers': result,
+        if (includeTotals) ...{
+          'total_orders': totalOrders,
+          'total_revenue': totalRev,
+          'total_commission': totalComm,
+          'total_provider_payout': totalRev - totalComm,
+          'breakdown': [buckets['nursing'], buckets['lab']],
+        },
+      };
     } catch (_) {
-      return [];
+      return {'providers': <Map<String, dynamic>>[]};
     }
   }
 
@@ -340,15 +485,15 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
     setState(() => _isSaving = true);
     try {
       final res = await ApiClient.post('/admin/commission/settings', body: {
-        'year': _period.year,
-        'month': _period.month,
+        'year': _activeSettingsMonth.year,
+        'month': _activeSettingsMonth.month,
         'nursing_rate': nursing,
         'lab_rate': lab,
       });
       if (!mounted) return;
       if (res.statusCode == 200) {
         final count = jsonDecode(res.body)['data']?['recalculated_orders'] ?? 0;
-        AdminUi.toast(context, 'ڕێژەکانی $_periodLabel نوێکرانەوە ($count داواکاری دووبارە حیسابکرایەوە)');
+        AdminUi.toast(context, 'ڕێژەکانی $_rateMonthLabel نوێکرانەوە ($count داواکاری دووبارە حیسابکرایەوە)');
         await _load();
       } else {
         AdminUi.toast(context, AdminUi.readError(res), isError: true);
@@ -412,7 +557,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
             children: [
               const Icon(Iconsax.document_download, color: Color(0xFFEF4444), size: 20),
               const SizedBox(width: 8),
-              Expanded(child: Text('ڕاپۆرتی PDF ی مانگی $_periodLabel', style: AdminUi.title)),
+              Expanded(child: Text('ڕاپۆرتی PDF ی $_periodContextLabel', style: AdminUi.title)),
               if (_isExporting)
                 const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
             ],
@@ -439,6 +584,46 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
     _load();
   }
 
+  void _shiftDay(int delta) {
+    final next = _selectedDay.add(Duration(days: delta));
+    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    if (next.isAfter(today)) return;
+    setState(() => _selectedDay = next);
+    _load();
+  }
+
+  Future<void> _pickSingleDay() async {
+    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDay.isAfter(today) ? today : _selectedDay,
+      firstDate: DateTime(2024),
+      lastDate: today,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _periodMode = 'day';
+      _selectedDay = DateTime(picked.year, picked.month, picked.day);
+    });
+    _load();
+  }
+
+  Future<void> _pickDateRange() async {
+    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2024),
+      lastDate: today,
+      initialDateRange: _dateRange,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _periodMode = 'range';
+      _dateRange = picked;
+    });
+    _load();
+  }
+
   String _formatIqd(double val) => '${NumberFormat('#,##0').format(val.round())} د.ع';
 
   @override
@@ -462,7 +647,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
       ),
       body: Column(
         children: [
-          _buildMonthSelector(),
+          _buildPeriodSelector(),
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
@@ -491,32 +676,229 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
     );
   }
 
-  Widget _buildMonthSelector() {
+  Widget _buildPeriodSelector() {
+    Widget modeTab(String mode, String label, IconData icon) {
+      final selected = _periodMode == mode;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () {
+            if (mode == 'range' && _periodMode != 'range') {
+              _pickDateRange();
+              return;
+            }
+            if (_periodMode == mode) {
+              if (mode == 'day') _pickSingleDay();
+              return;
+            }
+            setState(() => _periodMode = mode);
+            _load();
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? _green : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 14, color: selected ? Colors.white : AdminUi.subtitle.color),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Rabar',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color: selected ? Colors.white : AdminUi.subtitle.color,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget quickDayChip(String label, bool active, VoidCallback onTap) {
+      return GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: active ? _green.withValues(alpha: 0.14) : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: active ? _green : AppColors.getBorder(context),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Rabar',
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: active ? _green : AdminUi.subtitle.color,
+            ),
+          ),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Container(
         decoration: AdminUi.cardDecoration,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: Row(
+        padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+        child: Column(
           children: [
-            IconButton(
-              onPressed: _isLoading ? null : () => _shiftMonth(-1),
-              icon: const Icon(Icons.chevron_right_rounded),
-              tooltip: 'مانگی پێشوو',
-            ),
-            Expanded(
-              child: Column(
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: _isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
                 children: [
-                  Text(_periodLabel, style: AdminUi.title),
-                  Text(_isCurrentMonth ? 'مانگی ئێستا' : 'مانگی ڕابردوو', style: AdminUi.subtitle.copyWith(fontSize: 11)),
+                  modeTab('month', 'مانگانە', Iconsax.calendar_1),
+                  modeTab('day', 'ڕۆژانە', Iconsax.sun_1),
+                  modeTab('range', 'بەروار', Iconsax.calendar_edit),
                 ],
               ),
             ),
-            IconButton(
-              onPressed: _isLoading || _isCurrentMonth ? null : () => _shiftMonth(1),
-              icon: const Icon(Icons.chevron_left_rounded),
-              tooltip: 'مانگی دواتر',
-            ),
+            const SizedBox(height: 6),
+            if (_periodMode == 'month')
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: _isLoading ? null : () => _shiftMonth(-1),
+                    icon: const Icon(Icons.chevron_right_rounded),
+                    tooltip: 'مانگی پێشوو',
+                  ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(_periodLabel, style: AdminUi.title),
+                        Text(
+                          _isCurrentMonth ? 'مانگی ئێستا' : 'مانگی ڕابردوو',
+                          style: AdminUi.subtitle.copyWith(fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _isLoading || _isCurrentMonth ? null : () => _shiftMonth(1),
+                    icon: const Icon(Icons.chevron_left_rounded),
+                    tooltip: 'مانگی دواتر',
+                  ),
+                ],
+              )
+            else if (_periodMode == 'day') ...[
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: _isLoading ? null : () => _shiftDay(-1),
+                    icon: const Icon(Icons.chevron_right_rounded),
+                    tooltip: 'ڕۆژی پێشوو',
+                  ),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: _isLoading ? null : _pickSingleDay,
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(_periodLabel, style: AdminUi.title),
+                              const SizedBox(width: 6),
+                              const Icon(Iconsax.calendar_search, size: 15, color: _green),
+                            ],
+                          ),
+                          Text(
+                            _isToday
+                                ? 'ئەمڕۆ • کلیک بکە بۆ گۆڕینی ڕۆژ'
+                                : (_isYesterday
+                                    ? 'دوێنێ • کلیک بکە بۆ گۆڕینی ڕۆژ'
+                                    : 'کلیک بکە بۆ گۆڕینی ڕۆژ'),
+                            style: AdminUi.subtitle.copyWith(fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _isLoading || _isToday ? null : () => _shiftDay(1),
+                    icon: const Icon(Icons.chevron_left_rounded),
+                    tooltip: 'ڕۆژی دواتر',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  quickDayChip('ئەمڕۆ', _isToday, () {
+                    final now = DateTime.now();
+                    setState(() => _selectedDay = DateTime(now.year, now.month, now.day));
+                    _load();
+                  }),
+                  const SizedBox(width: 8),
+                  quickDayChip('دوێنێ', _isYesterday, () {
+                    final y = DateTime.now().subtract(const Duration(days: 1));
+                    setState(() => _selectedDay = DateTime(y.year, y.month, y.day));
+                    _load();
+                  }),
+                  const SizedBox(width: 8),
+                  quickDayChip('هەڵبژاردنی ڕۆژ', !_isToday && !_isYesterday, _pickSingleDay),
+                ],
+              ),
+            ] else
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _isLoading ? null : _pickDateRange,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  child: Row(
+                    children: [
+                      const Icon(Iconsax.calendar_edit, size: 18, color: _green),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(_periodLabel, style: AdminUi.title),
+                            Text(
+                              'کلیک بکە بۆ دیاریکردنی نێوان دوو بەروار',
+                              style: AdminUi.subtitle.copyWith(fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: _green.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'گۆڕین',
+                          style: TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: _green,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -606,7 +988,9 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                     Text('ڕێژەی کۆمیشنی مانگانە', style: AdminUi.title),
                     const SizedBox(height: 2),
                     Text(
-                      _isCustomMonth ? 'ڕێژەی تایبەت بۆ $_periodLabel' : 'ڕێژەی بنەڕەتی (هێشتا بۆ ئەم مانگە نەگۆڕدراوە)',
+                      _isCustomMonth
+                          ? 'ڕێژەی تایبەت بۆ $_rateMonthLabel'
+                          : 'ڕێژەی بنەڕەتی (هێشتا بۆ $_rateMonthLabel نەگۆڕدراوە)',
                       style: AdminUi.subtitle.copyWith(fontSize: 11),
                     ),
                   ],
@@ -787,7 +1171,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
           children: [
             Text('پەرستارەکان و تاقیگەکان (${filtered.length})', style: AdminUi.title),
             Text(
-              'مانگی $_periodLabel',
+              _periodContextLabel,
               style: AdminUi.subtitle.copyWith(fontSize: 11),
             ),
           ],
@@ -1003,7 +1387,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                     children: [
                       Text(provider['name']?.toString() ?? '', style: AdminUi.title),
                       Text(
-                        '${isLab ? 'تاقیگە' : 'پەرستاری ماڵەوە'} • مانگی $_periodLabel • ${orders.length} داواکاری',
+                        '${isLab ? 'تاقیگە' : 'پەرستاری ماڵەوە'} • $_periodContextLabel • ${orders.length} داواکاری',
                         style: AdminUi.subtitle.copyWith(fontSize: 11.5),
                       ),
                     ],

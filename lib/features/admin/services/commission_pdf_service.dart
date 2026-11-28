@@ -24,13 +24,32 @@ class CommissionPdfService {
     return d == d.roundToDouble() ? '${d.toInt()}%' : '$d%';
   }
 
-  static String _period(Map data) {
+  static String _periodBadge(Map data) {
+    final from = (data['from'] ?? '').toString().trim();
+    final to = (data['to'] ?? '').toString().trim();
+    if (from.isNotEmpty || to.isNotEmpty) {
+      if (from == to || to.isEmpty) {
+        return 'بەروار: ${from.replaceAll('-', '/')}';
+      }
+      if (from.isEmpty) {
+        return 'بەروار: ${to.replaceAll('-', '/')}';
+      }
+      return 'ماوە: ${from.replaceAll('-', '/')} - ${to.replaceAll('-', '/')}';
+    }
     final m = (data['month'] ?? DateTime.now().month).toString().padLeft(2, '0');
     final y = (data['year'] ?? DateTime.now().year).toString();
-    return '$m / $y';
+    return 'مانگ: $m / $y';
   }
 
   static String _fileName(Map data) {
+    final from = (data['from'] ?? '').toString().trim();
+    final to = (data['to'] ?? '').toString().trim();
+    if (from.isNotEmpty || to.isNotEmpty) {
+      if (from == to || to.isEmpty) {
+        return 'DrRoom_Commission_$from.pdf';
+      }
+      return 'DrRoom_Commission_${from}_$to.pdf';
+    }
     final m = (data['month'] ?? DateTime.now().month).toString().padLeft(2, '0');
     final y = (data['year'] ?? DateTime.now().year).toString();
     return 'DrRoom_Commission_$y-$m.pdf';
@@ -129,7 +148,7 @@ class CommissionPdfService {
                         color: _primary,
                         borderRadius: pw.BorderRadius.all(pw.Radius.circular(6)),
                       ),
-                      child: pw.Text('مانگ: ${_period(data)}',
+                      child: pw.Text(_periodBadge(data),
                           style: pw.TextStyle(font: ttfBold, fontSize: 10, color: PdfColors.white)),
                     ),
                     pw.SizedBox(height: 4),

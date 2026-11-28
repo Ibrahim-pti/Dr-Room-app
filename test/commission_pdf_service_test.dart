@@ -55,4 +55,25 @@ void main() {
     expect(bytes.length, greaterThan(1000));
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
   });
+
+  test('CommissionPdfService handles single-day and date-range payloads', () async {
+    for (final range in [
+      {'from': '2026-11-28', 'to': '2026-11-28'},
+      {'from': '2026-11-01', 'to': '2026-11-28'},
+    ]) {
+      final doc = await CommissionPdfService.generate({
+        'year': 2026,
+        'month': 11,
+        ...range,
+        'total_orders': 0,
+        'total_revenue': 0,
+        'total_commission': 0,
+        'total_provider_payout': 0,
+        'breakdown': [],
+        'providers': [],
+      });
+      final bytes = await doc.save();
+      expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    }
+  });
 }

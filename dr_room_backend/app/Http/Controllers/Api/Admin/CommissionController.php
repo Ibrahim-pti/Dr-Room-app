@@ -12,6 +12,8 @@ use Illuminate\Http\Request;
 
 class CommissionController extends Controller
 {
+    private const TIMEZONE = 'Asia/Baghdad';
+
     /** @return array{0:int,1:int} */
     private function period(Request $request): array
     {
@@ -24,6 +26,19 @@ class CommissionController extends Controller
             $month = (int) now()->month;
         }
         return [$year, $month];
+    }
+
+    private function parseDay(mixed $value): ?Carbon
+    {
+        if (!is_string($value) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return null;
+        }
+
+        try {
+            return Carbon::createFromFormat('Y-m-d', $value, self::TIMEZONE);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     public function settings(Request $request)
@@ -69,9 +84,30 @@ class CommissionController extends Controller
 
     public function summary(Request $request)
     {
-        [$year, $month] = $this->period($request);
-        $start = Carbon::create($year, $month, 1)->startOfMonth();
-        $end = (clone $start)->endOfMonth();
+        $fromDay = $this->parseDay($request->input('from'));
+        $toDay = $this->parseDay($request->input('to'));
+
+        if ($fromDay || $toDay) {
+            $fromDay ??= $toDay;
+            $toDay ??= $fromDay;
+            if ($fromDay->greaterThan($toDay)) {
+                [$fromDay, $toDay] = [$toDay, $fromDay];
+            }
+            $year = (int) $fromDay->year;
+            $month = (int) $fromDay->month;
+            $start = $fromDay->copy()->startOfDay()->utc();
+            $end = $toDay->copy()->endOfDay()->utc();
+            $fromStr = $fromDay->format('Y-m-d');
+            $toStr = $toDay->format('Y-m-d');
+            $periodMode = $fromStr === $toStr ? 'day' : 'range';
+        } else {
+            [$year, $month] = $this->period($request);
+            $start = Carbon::create($year, $month, 1)->startOfMonth();
+            $end = (clone $start)->endOfMonth();
+            $fromStr = null;
+            $toStr = null;
+            $periodMode = 'month';
+        }
 
         $orders = Order::with(['patient:id,name,phone', 'assignedNurse:id,name,phone', 'assignedLab:id,name,phone', 'items'])
             ->where('status', 'completed')
@@ -250,6 +286,9 @@ class CommissionController extends Controller
             'data' => [
                 'year' => $year,
                 'month' => $month,
+                'period_mode' => $periodMode,
+                'from' => $fromStr,
+                'to' => $toStr,
                 'total_orders' => array_sum(array_column($buckets, 'total_orders')),
                 'total_revenue' => round($totalRevenue, 2),
                 'total_commission' => round($totalCommission, 2),
