@@ -1,0 +1,117 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class DriverProfileFieldsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_delivery_registration_stores_and_exposes_age_neighborhood_and_personal_photo(): void
+    {
+        Storage::fake('public');
+
+        $photo = UploadedFile::fake()->image('staff_avatar.jpg', 300, 300);
+
+        $this->post('/delivery/register', [
+            'name' => 'سارا کاروان ئەحمەد',
+            'phone' => '07504445566',
+            'password' => 'pass123456',
+            'password_confirmation' => 'pass123456',
+            'applicant_role' => 'mobile_nurse',
+            'city' => 'هەولێر',
+            'neighborhood' => 'عەنکاوە',
+            'age' => 27,
+            'gender' => 'female',
+            'personal_photo' => $photo,
+            'languages' => [
+                ['language' => 'کوردی (سۆرانی)', 'level' => 'native'],
+                ['language' => 'عەرەبی', 'level' => 'very_good'],
+                ['language' => 'ئینگلیزی', 'level' => 'good'],
+            ],
+            'work_history' => [
+                [
+                    'place_name' => 'نەخۆشخانەی ڕزگاری',
+                    'location' => 'هەولێر',
+                    'role_or_period' => 'پەرستاری فریاکەوتن · ٢ ساڵ',
+                ],
+            ],
+            'agree_terms' => '1',
+        ])->assertRedirect();
+
+        $driverUser = User::where('phone', '07504445566')->with('driver')->firstOrFail();
+        $this->assertNotNull($driverUser->profile_image);
+        Storage::disk('public')->assertExists($driverUser->profile_image);
+
+        $driver = $driverUser->driver;
+        $this->assertNotNull($driver);
+        $this->assertSame(27, $driver->age);
+        $this->assertSame('عەنکاوە', $driver->neighborhood);
+        $this->assertSame($driverUser->profile_image, $driver->profile_photo_path);
+
+        $profile = $driver->resolvedFieldProfile();
+        $this->assertSame(27, $profile['age']);
+        $this->assertSame('عەنکاوە', $profile['neighborhood']);
+        $this->assertNotEmpty($profile['profile_photo_url']);
+        $this->assertCount(3, $profile['languages']);
+        $this->assertSame('native', $profile['languages'][0]['level']);
+        $this->assertCount(1, $profile['work_history']);
+        $this->assertSame('نەخۆشخانەی ڕزگاری', $profile['work_history'][0]['place_name']);
+
+        // Clear web session before calling Sanctum APIs as Admin/Driver
+        Auth::guard('web')->logout();
+        $this->flushSession();
+        $this->app['auth']->forgetGuards();
+
+        $admin = User::create([
+            'name' => 'Admin',
+            'phone' => '07500000001',
+            'email' => 'admin@test.local',
+            'role' => 'admin',
+            'status' => 'approved',
+            'password' => Hash::make('admin123456'),
+        ]);
+        $token = $admin->createToken('test')->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/admin/drivers?search=' . urlencode('عەنکاوە'))
+            ->assertOk()
+            ->assertJsonPath('data.0.age', 27)
+            ->assertJsonPath('data.0.neighborhood', 'عەنکاوە')
+            ->assertJsonPath('data.0.city', 'هەولێر');
+
+        $this->withToken($token)
+            ->getJson("/api/admin/drivers/{$driverUser->id}/profile")
+            ->assertOk()
+            ->assertJsonPath('data.driver.age', 27)
+            ->assertJsonPath('data.driver.neighborhood', 'عەنکاوە')
+            ->assertJsonPath('data.driver.languages.0.language', 'کوردی (سۆرانی)')
+            ->assertJsonPath('data.driver.work_history.0.place_name', 'نەخۆشخانەی ڕزگاری');
+
+        $driverUser->update(['status' => 'approved']);
+        $this->app['auth']->forgetGuards();
+        $driverToken = $driverUser->createToken('driver-test')->plainTextToken;
+        $this->withToken($driverToken)
+            ->getJson('/api/driver/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.driver.age', 27)
+            ->assertJsonPath('data.driver.neighborhood', 'عەنکاوە')
+            ->assertJsonPath('data.driver.languages.1.level', 'very_good')
+            ->assertJsonPath('data.driver.work_history.0.location', 'هەولێر');
+
+        $this->get('/delivery/ckb')
+            ->assertOk()
+            ->assertSee('تەمەن')
+            ->assertSee('وێنەی کەسی')
+            ->assertSee('گەڕەک / ناوچە')
+            ->assertSee('زمانەکان و ئاستی زانین')
+            ->assertSee('ئەزموونی کار و شوێنەکانی کارکردنی پێشوو');
+    }
+}

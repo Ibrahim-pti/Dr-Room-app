@@ -29,6 +29,7 @@ class AdminDriverController extends Controller
                   ->orWhere('phone', 'like', $term)
                   ->orWhereHas('driver', function ($dq) use ($term) {
                       $dq->where('city', 'like', $term)
+                         ->orWhere('neighborhood', 'like', $term)
                          ->orWhere('plate_number', 'like', $term);
                   });
             });
@@ -65,14 +66,19 @@ class AdminDriverController extends Controller
                 $profile = $d?->resolvedFieldProfile() ?? [
                     'applicant_role' => 'phlebotomist',
                     'gender' => null,
+                    'age' => null,
+                    'neighborhood' => null,
                     'education_level' => null,
                     'experience_years' => null,
                     'clinical_skills' => [],
+                    'languages' => [],
+                    'work_history' => [],
                     'service_areas' => null,
                     'availability_shift' => null,
                     'work_days' => null,
                     'willing_to_travel' => true,
                     'has_private_car' => false,
+                    'profile_photo_url' => $u->avatar_url,
                     'id_document_url' => null,
                     'certificate_url' => null,
                     'license_url' => null,
@@ -107,6 +113,8 @@ class AdminDriverController extends Controller
                     'status' => $u->status,
                     'avatar_url' => $u->avatar_url,
                     'city' => $d?->city ?? 'هەولێر',
+                    'neighborhood' => $d?->neighborhood,
+                    'age' => $d?->age,
                     'vehicle_type' => $d?->vehicle_type ?? 'motorcycle',
                     'plate_number' => $d?->plate_number,
                     'service_scope' => $d?->service_scope ?? 'both',
@@ -171,6 +179,8 @@ class AdminDriverController extends Controller
                     'phone' => $u->phone,
                     'avatar_url' => $u->avatar_url,
                     'city' => $d?->city ?? 'هەولێر',
+                    'neighborhood' => $d?->neighborhood,
+                    'age' => $d?->age,
                     'vehicle_type' => $d?->vehicle_type ?? 'motorcycle',
                     'plate_number' => $d?->plate_number,
                     'service_scope' => $d?->service_scope ?? 'both',
@@ -205,6 +215,9 @@ class AdminDriverController extends Controller
             'phone' => 'required|string|max:25|unique:users,phone',
             'password' => 'required|string|min:6',
             'city' => 'nullable|string|max:100',
+            'neighborhood' => 'nullable|string|max:150',
+            'age' => 'nullable|integer|min:16|max:80',
+            'personal_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
             'vehicle_type' => 'nullable|in:motorcycle,car,refrigerated_van',
             'plate_number' => 'nullable|string|max:50',
             'service_scope' => 'nullable|in:pharmacy,lab_sample,both',
@@ -219,14 +232,31 @@ class AdminDriverController extends Controller
                 'status' => 'approved',
             ]);
 
-            Driver::create([
+            $photoPath = null;
+            if ($request->hasFile('personal_photo') && $request->file('personal_photo')->isValid()) {
+                $photoPath = $request->file('personal_photo')->store("driver_photos/{$u->id}", 'public');
+                $u->update(['profile_image' => $photoPath]);
+            }
+
+            $driverPayload = [
                 'user_id' => $u->id,
                 'city' => $request->city ?: 'هەولێر',
                 'vehicle_type' => $request->vehicle_type ?: 'motorcycle',
                 'plate_number' => $request->plate_number,
                 'service_scope' => $request->service_scope ?: 'both',
                 'duty_status' => 'offline',
-            ]);
+            ];
+            if (\Illuminate\Support\Facades\Schema::hasColumn('drivers', 'neighborhood') && $request->filled('neighborhood')) {
+                $driverPayload['neighborhood'] = trim((string) $request->neighborhood);
+            }
+            if (\Illuminate\Support\Facades\Schema::hasColumn('drivers', 'age') && $request->filled('age')) {
+                $driverPayload['age'] = (int) $request->age;
+            }
+            if (\Illuminate\Support\Facades\Schema::hasColumn('drivers', 'profile_photo_path') && $photoPath) {
+                $driverPayload['profile_photo_path'] = $photoPath;
+            }
+
+            Driver::create($driverPayload);
 
             ProviderSlotService::seedFromDriverProfile($u->id, 'full_flex', 'daily', true);
 
@@ -375,7 +405,10 @@ class AdminDriverController extends Controller
                     'name' => $user->name,
                     'phone' => $user->phone,
                     'status' => $user->status,
+                    'avatar_url' => $user->avatar_url,
                     'city' => $driver->city ?? 'هەولێر',
+                    'neighborhood' => $driver->neighborhood,
+                    'age' => $driver->age,
                     'vehicle_type' => $driver->vehicle_type ?? 'motorcycle',
                     'plate_number' => $driver->plate_number,
                     'service_scope' => $driver->service_scope ?? 'both',

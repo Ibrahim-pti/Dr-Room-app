@@ -20,8 +20,11 @@ class Driver extends Model
         'total_earnings' => 'float',
         'earnings_reset_at' => 'datetime',
         'rating' => 'float',
+        'age' => 'integer',
         'experience_years' => 'integer',
         'clinical_skills' => 'array',
+        'languages' => 'array',
+        'work_history' => 'array',
         'willing_to_travel' => 'boolean',
         'has_private_car' => 'boolean',
     ];
@@ -44,6 +47,16 @@ class Driver extends Model
             $skills = $decodedNotes['clinical_skills'];
         }
 
+        $languages = $this->languages;
+        if (empty($languages) && !empty($decodedNotes['languages']) && is_array($decodedNotes['languages'])) {
+            $languages = $decodedNotes['languages'];
+        }
+
+        $workHistory = $this->work_history;
+        if (empty($workHistory) && !empty($decodedNotes['work_history']) && is_array($decodedNotes['work_history'])) {
+            $workHistory = $decodedNotes['work_history'];
+        }
+
         $toStorageUrl = static function (?string $path): ?string {
             if (!$path) {
                 return null;
@@ -62,18 +75,26 @@ class Driver extends Model
         $certPath = $this->certificate_path ?? ($decodedNotes['certificate_path'] ?? null);
         $licPath = $this->license_path ?? ($decodedNotes['license_path'] ?? null);
         $cvPath = $this->cv_path ?? ($decodedNotes['cv_path'] ?? null);
+        $photoPath = $this->profile_photo_path ?? ($decodedNotes['profile_photo_path'] ?? null);
+        $resolvedAge = $this->age ?? (isset($decodedNotes['age']) ? (int) $decodedNotes['age'] : null);
+        $resolvedNeighborhood = $this->neighborhood ?? ($decodedNotes['neighborhood'] ?? null);
 
         return [
             'applicant_role' => $this->applicant_role ?? ($decodedNotes['applicant_role'] ?? 'phlebotomist'),
             'gender' => $this->gender ?? ($decodedNotes['gender'] ?? null),
+            'age' => $resolvedAge,
+            'neighborhood' => $resolvedNeighborhood,
             'education_level' => $this->education_level ?? ($decodedNotes['education_level'] ?? null),
             'experience_years' => $this->experience_years ?? ($decodedNotes['experience_years'] ?? null),
             'clinical_skills' => is_array($skills) ? array_values($skills) : [],
+            'languages' => is_array($languages) ? array_values($languages) : [],
+            'work_history' => is_array($workHistory) ? array_values($workHistory) : [],
             'service_areas' => $this->service_areas ?? ($decodedNotes['service_areas'] ?? null),
             'availability_shift' => $this->availability_shift ?? ($decodedNotes['availability_shift'] ?? null),
             'work_days' => $this->work_days ?? ($decodedNotes['work_days'] ?? null),
             'willing_to_travel' => $this->willing_to_travel ?? ($decodedNotes['willing_to_travel'] ?? true),
             'has_private_car' => $this->has_private_car ?? ($decodedNotes['has_private_car'] ?? false),
+            'profile_photo_url' => $toStorageUrl($photoPath) ?? $this->user?->avatar_url,
             'id_document_url' => $toStorageUrl($idPath),
             'certificate_url' => $toStorageUrl($certPath),
             'license_url' => $toStorageUrl($licPath),

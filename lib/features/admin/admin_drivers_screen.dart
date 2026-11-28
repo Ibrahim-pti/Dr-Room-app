@@ -857,6 +857,67 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
     );
   }
 
+  String _languageLevelLabel(String? lvl) {
+    switch ((lvl ?? '').trim().toLowerCase()) {
+      case 'native':
+        return 'زمانی دایک';
+      case 'very_good':
+        return 'زۆر باش';
+      case 'good':
+        return 'باش';
+      case 'basic':
+        return 'سەرەتایی';
+      default:
+        return (lvl ?? '').trim();
+    }
+  }
+
+  Widget _buildDriverAvatar(
+    dynamic d, {
+    double size = 46,
+    required Color fallbackBg,
+    required Widget fallbackChild,
+    double radius = 14,
+  }) {
+    final rawUrl = d['profile_photo_url'] ?? d['avatar_url'];
+    final photoUrl = _resolveMediaUrl(rawUrl);
+    if (photoUrl.isEmpty) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: fallbackBg,
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        child: fallbackChild,
+      );
+    }
+
+    return GestureDetector(
+      onTap: () => _previewOrOpenDoc(
+        'وێنەی کەسی: ${d['name'] ?? ''}',
+        photoUrl,
+      ),
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: fallbackBg,
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: Image.network(
+            photoUrl,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => Center(child: fallbackChild),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPendingTab() {
     final pending = _drivers.where((d) => d['status'] == 'pending').toList();
     if (_isLoading) return const Center(child: CircularProgressIndicator());
@@ -890,13 +951,12 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
               children: [
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
+                    _buildDriverAvatar(
+                      d,
+                      size: 46,
+                      radius: 13,
+                      fallbackBg: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+                      fallbackChild: const Icon(
                         Iconsax.user_add,
                         color: Color(0xFFF59E0B),
                       ),
@@ -952,7 +1012,17 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                         _genderLabel(d['gender']?.toString())!,
                         Iconsax.user,
                       ),
-                    _tagChip('${d['city'] ?? 'هەولێر'}', Iconsax.location),
+                    if ((int.tryParse('${d['age'] ?? ''}') ?? 0) > 0)
+                      _tagChip(
+                        '${d['age']} ساڵ',
+                        Iconsax.cake,
+                      ),
+                    _tagChip(
+                      (d['neighborhood'] ?? '').toString().trim().isNotEmpty
+                          ? '${d['city'] ?? 'هەولێر'} · ${d['neighborhood']}'
+                          : '${d['city'] ?? 'هەولێر'}',
+                      Iconsax.location,
+                    ),
                     _tagChip(
                       (d['applicant_role']?.toString() ?? 'phlebotomist') ==
                               'courier'
@@ -991,6 +1061,21 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                       ),
                     if ((d['service_areas'] ?? '').toString().trim().isNotEmpty)
                       _tagChip('${d['service_areas']}', Iconsax.map_1),
+                    if (d['languages'] is List && (d['languages'] as List).isNotEmpty)
+                      _tagChip(
+                        (d['languages'] as List)
+                            .whereType<Map>()
+                            .map((l) => '${l['language'] ?? ''} (${_languageLevelLabel(l['level']?.toString())})')
+                            .where((s) => s.trim().isNotEmpty)
+                            .take(3)
+                            .join(' · '),
+                        Iconsax.translate,
+                      ),
+                    if (d['work_history'] is List && (d['work_history'] as List).isNotEmpty)
+                      _tagChip(
+                        '${(d['work_history'] as List).length} شوێنی کار',
+                        Iconsax.building,
+                      ),
                     if ((d['plate_number'] ?? '').toString().isNotEmpty)
                       _tagChip('${d['plate_number']}', Iconsax.card),
                   ],
@@ -1254,14 +1339,12 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
           children: [
           Row(
             children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(Iconsax.truck_fast, color: color, size: 22),
+              _buildDriverAvatar(
+                d,
+                size: 46,
+                radius: 14,
+                fallbackBg: color.withValues(alpha: 0.14),
+                fallbackChild: Icon(Iconsax.truck_fast, color: color, size: 22),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1324,8 +1407,15 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                 _applicantRoleLabel(d['applicant_role']?.toString()),
                 Iconsax.health,
               ),
+              if ((int.tryParse('${d['age'] ?? ''}') ?? 0) > 0)
+                _tagChip(
+                  '${d['age']} ساڵ',
+                  Iconsax.cake,
+                ),
               _tagChip(
-                '${d['city'] ?? 'هەولێر'} · ${_vehicleLabel(d['vehicle_type']?.toString())}',
+                (d['neighborhood'] ?? '').toString().trim().isNotEmpty
+                    ? '${d['city'] ?? 'هەولێر'} (${d['neighborhood']}) · ${_vehicleLabel(d['vehicle_type']?.toString())}'
+                    : '${d['city'] ?? 'هەولێر'} · ${_vehicleLabel(d['vehicle_type']?.toString())}',
                 Iconsax.location,
               ),
               _tagChip(
@@ -1708,6 +1798,18 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                         child: Row(
                           children: [
+                            _buildDriverAvatar(
+                              driver,
+                              size: 46,
+                              radius: 14,
+                              fallbackBg: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                              fallbackChild: const Icon(
+                                Iconsax.user,
+                                color: Color(0xFF2563EB),
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1718,7 +1820,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${_applicantRoleLabel(driver['applicant_role']?.toString())} · ${driver['city'] ?? 'هەولێر'}',
+                                    '${_applicantRoleLabel(driver['applicant_role']?.toString())} · ${driver['city'] ?? 'هەولێر'}${(driver['neighborhood'] ?? '').toString().trim().isNotEmpty ? ' (${driver['neighborhood']})' : ''}${(int.tryParse('${driver['age'] ?? ''}') ?? 0) > 0 ? ' · ${driver['age']} ساڵ' : ''}',
                                     style: const TextStyle(
                                       fontFamily: 'Rabar',
                                       fontSize: 11.5,
@@ -2407,7 +2509,26 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
             (driver['clinical_skills'] as List).map((e) => e.toString()),
           )
         : <String>[];
+    final languages = driver['languages'] is List
+        ? (driver['languages'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .where((e) => '${e['language'] ?? ''}'.trim().isNotEmpty)
+            .toList()
+        : <Map<String, dynamic>>[];
+    final workHistory = driver['work_history'] is List
+        ? (driver['work_history'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .where((e) =>
+                '${e['place_name'] ?? ''}'.trim().isNotEmpty ||
+                '${e['location'] ?? ''}'.trim().isNotEmpty ||
+                '${e['role_or_period'] ?? ''}'.trim().isNotEmpty)
+            .toList()
+        : <Map<String, dynamic>>[];
     final genderStr = _genderLabel(driver['gender']?.toString());
+    final ageVal = int.tryParse('${driver['age'] ?? ''}') ?? 0;
+    final neighborhoodStr = (driver['neighborhood'] ?? '').toString().trim();
     final eduStr = _educationLabel(driver['education_level']?.toString());
     final expYears = int.tryParse('${driver['experience_years'] ?? 0}') ?? 0;
     final shiftStr = _shiftLabel(driver['availability_shift']?.toString());
@@ -2419,6 +2540,13 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
     final rating = double.tryParse('${driver['rating'] ?? 5.0}') ?? 5.0;
 
     final docs = [
+      (
+        label: 'وێنەی کەسی',
+        url: _resolveMediaUrl(
+          driver['profile_photo_url'] ?? driver['avatar_url'],
+        ),
+        icon: Iconsax.user,
+      ),
       (
         label: 'ناسنامە / کارتی نیشتمانی',
         url: _resolveMediaUrl(
@@ -2464,6 +2592,14 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
             _profileRow('ژمارەی مۆبایل', (driver['phone'] ?? '-').toString()),
             const SizedBox(height: 7),
             _profileRow('شار', (driver['city'] ?? 'هەولێر').toString()),
+            if (neighborhoodStr.isNotEmpty) ...[
+              const SizedBox(height: 7),
+              _profileRow('گەڕەک', neighborhoodStr),
+            ],
+            if (ageVal > 0) ...[
+              const SizedBox(height: 7),
+              _profileRow('تەمەن', '$ageVal ساڵ'),
+            ],
             if (genderStr != null) ...[
               const SizedBox(height: 7),
               _profileRow('ڕەگەز', genderStr),
@@ -2549,6 +2685,149 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                     );
                   }).toList(),
                 ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _profileSectionCard(
+          title: 'زمانەکان و ئاستی زانین',
+          icon: Iconsax.translate,
+          color: const Color(0xFF0EA5E9),
+          children: [
+            if (languages.isEmpty)
+              const Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  'هیچ زمانێک تۆمار نەکراوە',
+                  style: TextStyle(
+                    fontFamily: 'Rabar',
+                    fontSize: 11.5,
+                    color: Color(0xFF94A3B8),
+                  ),
+                ),
+              )
+            else
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: languages.map((lang) {
+                    final langName = '${lang['language'] ?? ''}'.trim();
+                    final lvlKey = '${lang['level'] ?? 'good'}'.toLowerCase();
+                    final lvlLabel = _languageLevelLabel(lvlKey);
+                    final Color badgeColor = lvlKey == 'native'
+                        ? const Color(0xFF059669)
+                        : (lvlKey == 'very_good'
+                            ? const Color(0xFF2563EB)
+                            : (lvlKey == 'good'
+                                ? const Color(0xFFD97706)
+                                : const Color(0xFF64748B)));
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeColor.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: badgeColor.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Text(
+                        '$langName · $lvlLabel',
+                        style: TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: badgeColor,
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _profileSectionCard(
+          title: 'ئەزموونی کار و شوێنەکانی پێشوو',
+          icon: Iconsax.building,
+          color: const Color(0xFFF59E0B),
+          children: [
+            if (workHistory.isEmpty)
+              const Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  'هیچ شوێنێکی کارکردنی پێشوو تۆمار نەکراوە',
+                  style: TextStyle(
+                    fontFamily: 'Rabar',
+                    fontSize: 11.5,
+                    color: Color(0xFF94A3B8),
+                  ),
+                ),
+              )
+            else
+              Column(
+                children: [
+                  for (var idx = 0; idx < workHistory.length; idx++) ...[
+                    if (idx > 0) const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.getBackground(context),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.getBorder(context)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if ('${workHistory[idx]['place_name'] ?? ''}'.trim().isNotEmpty)
+                            Text(
+                              '${workHistory[idx]['place_name']}',
+                              style: const TextStyle(
+                                fontFamily: 'Rabar',
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          if ('${workHistory[idx]['location'] ?? ''}'.trim().isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Row(
+                              children: [
+                                const Icon(Iconsax.location, size: 12, color: Color(0xFF64748B)),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    '${workHistory[idx]['location']}',
+                                    style: const TextStyle(
+                                      fontFamily: 'Rabar',
+                                      fontSize: 11.5,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                          if ('${workHistory[idx]['role_or_period'] ?? ''}'.trim().isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              '${workHistory[idx]['role_or_period']}',
+                              style: const TextStyle(
+                                fontFamily: 'Rabar',
+                                fontSize: 11,
+                                color: Color(0xFF475569),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
               ),
           ],
         ),

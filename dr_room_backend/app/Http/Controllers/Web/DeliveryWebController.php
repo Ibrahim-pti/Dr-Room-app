@@ -93,15 +93,24 @@ class DeliveryWebController extends Controller
         }
 
         $fileValidator = Validator::make($request->all(), [
+            'personal_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'id_document' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:20480'],
             'certificate' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:20480'],
             'license' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:20480'],
             'cv' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:20480'],
+            'age' => ['nullable', 'integer', 'min:16', 'max:80'],
+            'neighborhood' => ['nullable', 'string', 'max:150'],
         ]);
 
         if ($fileValidator->fails()) {
+            $errKey = $fileValidator->errors()->has('personal_photo')
+                ? 'personal_photo'
+                : ($fileValidator->errors()->has('age') ? 'age' : 'files');
+            $errMsg = $fileValidator->errors()->has('personal_photo')
+                ? __('delivery.err_personal_photo')
+                : ($fileValidator->errors()->has('age') ? __('delivery.err_age') : __('delivery.err_file'));
             return back()
-                ->withErrors(['files' => __('delivery.err_file')])
+                ->withErrors([$errKey => $errMsg])
                 ->withInput($request->except('password', 'password_confirmation'));
         }
 
@@ -112,6 +121,13 @@ class DeliveryWebController extends Controller
         $gender = in_array($request->gender, ['male', 'female'], true)
             ? $request->gender
             : null;
+
+        $age = is_numeric($request->age)
+            ? max(16, min(80, (int) $request->age))
+            : null;
+
+        $neighborhood = trim((string) $request->neighborhood);
+        $neighborhood = $neighborhood !== '' ? $neighborhood : null;
 
         $educationLevel = trim((string) $request->education_level);
         $educationLevel = $educationLevel !== '' ? $educationLevel : null;
@@ -137,6 +153,48 @@ class DeliveryWebController extends Controller
             ->map(fn ($s) => (string) $s)
             ->filter(fn ($s) => in_array($s, $allowedSkills, true))
             ->values()
+            ->all();
+
+        $allowedLevels = ['native', 'very_good', 'good', 'basic'];
+        $languages = collect((array) $request->input('languages', []))
+            ->filter(fn ($row) => is_array($row))
+            ->map(function (array $row) use ($allowedLevels) {
+                $langName = trim((string) ($row['language'] ?? ''));
+                $lvl = strtolower(trim((string) ($row['level'] ?? 'good')));
+                if (!in_array($lvl, $allowedLevels, true)) {
+                    $lvl = 'good';
+                }
+                if ($langName === '') {
+                    return null;
+                }
+                return [
+                    'language' => mb_substr($langName, 0, 80),
+                    'level' => $lvl,
+                ];
+            })
+            ->filter()
+            ->values()
+            ->take(10)
+            ->all();
+
+        $workHistory = collect((array) $request->input('work_history', []))
+            ->filter(fn ($row) => is_array($row))
+            ->map(function (array $row) {
+                $place = trim((string) ($row['place_name'] ?? ''));
+                $loc = trim((string) ($row['location'] ?? ''));
+                $rolePeriod = trim((string) ($row['role_or_period'] ?? ''));
+                if ($place === '' && $loc === '' && $rolePeriod === '') {
+                    return null;
+                }
+                return [
+                    'place_name' => mb_substr($place, 0, 150),
+                    'location' => mb_substr($loc, 0, 150),
+                    'role_or_period' => mb_substr($rolePeriod, 0, 150),
+                ];
+            })
+            ->filter()
+            ->values()
+            ->take(10)
             ->all();
 
         $serviceAreas = trim((string) $request->service_areas);
@@ -172,14 +230,18 @@ class DeliveryWebController extends Controller
             $request,
             $localPhone,
             $city,
+            $neighborhood,
             $vehicleType,
             $serviceScope,
             $plateNumber,
             $applicantRole,
             $gender,
+            $age,
             $educationLevel,
             $experienceYears,
             $clinicalSkills,
+            $languages,
+            $workHistory,
             $serviceAreas,
             $availabilityShift,
             $workDays,
@@ -194,6 +256,15 @@ class DeliveryWebController extends Controller
                 'status' => 'pending',
             ]);
 
+            $personalPhotoPath = null;
+            if ($request->hasFile('personal_photo') && $request->file('personal_photo')->isValid()) {
+                $personalPhotoPath = $request->file('personal_photo')->store(
+                    "driver_photos/{$created->id}",
+                    'public'
+                );
+                $created->update(['profile_image' => $personalPhotoPath]);
+            }
+
             $docPaths = [];
             foreach (['id_document', 'certificate', 'license', 'cv'] as $fileField) {
                 if ($request->hasFile($fileField) && $request->file($fileField)->isValid()) {
@@ -207,14 +278,19 @@ class DeliveryWebController extends Controller
             $fieldProfile = [
                 'applicant_role' => $applicantRole,
                 'gender' => $gender,
+                'age' => $age,
+                'neighborhood' => $neighborhood,
                 'education_level' => $educationLevel,
                 'experience_years' => $experienceYears,
                 'clinical_skills' => $clinicalSkills,
+                'languages' => $languages,
+                'work_history' => $workHistory,
                 'service_areas' => $serviceAreas,
                 'availability_shift' => $availabilityShift,
                 'work_days' => $workDays,
                 'willing_to_travel' => $willingToTravel,
                 'has_private_car' => $hasPrivateCar,
+                'profile_photo_path' => $personalPhotoPath,
                 'id_document_path' => $docPaths['id_document_path'] ?? null,
                 'certificate_path' => $docPaths['certificate_path'] ?? null,
                 'license_path' => $docPaths['license_path'] ?? null,
@@ -234,14 +310,19 @@ class DeliveryWebController extends Controller
             $optionalColumns = [
                 'applicant_role' => $applicantRole,
                 'gender' => $gender,
+                'age' => $age,
+                'neighborhood' => $neighborhood,
                 'education_level' => $educationLevel,
                 'experience_years' => $experienceYears,
                 'clinical_skills' => $clinicalSkills,
+                'languages' => $languages,
+                'work_history' => $workHistory,
                 'service_areas' => $serviceAreas,
                 'availability_shift' => $availabilityShift,
                 'work_days' => $workDays,
                 'willing_to_travel' => $willingToTravel,
                 'has_private_car' => $hasPrivateCar,
+                'profile_photo_path' => $personalPhotoPath,
                 'id_document_path' => $docPaths['id_document_path'] ?? null,
                 'certificate_path' => $docPaths['certificate_path'] ?? null,
                 'license_path' => $docPaths['license_path'] ?? null,

@@ -46,6 +46,8 @@ class User extends Authenticatable
             $raw = $this->lab->image_path;
         } elseif (!$raw && $this->relationLoaded('pharmacy') && $this->pharmacy) {
             $raw = $this->pharmacy->image_path;
+        } elseif (!$raw && $this->relationLoaded('driver') && $this->driver) {
+            $raw = $this->driver->profile_photo_path;
         }
 
         if (empty($raw)) return null;

@@ -37,6 +37,16 @@
     if (!is_array($oldSkills)) {
         $oldSkills = [];
     }
+    $oldLanguages = old('languages', []);
+    if (!is_array($oldLanguages) || count($oldLanguages) === 0) {
+        $oldLanguages = [['language' => '', 'level' => 'very_good']];
+    }
+    $oldWorkHistory = old('work_history', []);
+    if (!is_array($oldWorkHistory) || count($oldWorkHistory) === 0) {
+        $oldWorkHistory = [['place_name' => '', 'location' => '', 'role_or_period' => '']];
+    }
+    $languageLevels = __('delivery.language_levels');
+    $languageSuggestions = __('delivery.language_suggestions');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ $loc }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
@@ -342,6 +352,8 @@
           gender: '{{ old('gender', 'male') }}',
           experienceYears: {{ (int) old('experience_years', 1) }},
           skills: @js($oldSkills),
+          languages: @js(array_values($oldLanguages)),
+          workHistory: @js(array_values($oldWorkHistory)),
           shift: '{{ old('availability_shift', 'full_flex') }}',
           workDays: '{{ old('work_days', 'daily') }}',
           hasPrivateCar: '{{ old('has_private_car', '1') }}',
@@ -349,6 +361,8 @@
           vehicle: '{{ old('vehicle_type', 'car') }}',
           scope: '{{ old('service_scope', 'both') }}',
           agreed: {{ old('agree_terms') ? 'true' : 'false' }},
+          photoName: '',
+          photoPreview: '',
           files: { id_document: '', certificate: '', license: '', cv: '' },
 
           initStep2Options() {
@@ -401,9 +415,51 @@
               }
           },
 
+          addLanguage() {
+              if (this.languages.length < 10) {
+                  this.languages.push({ language: '', level: 'good' });
+              }
+          },
+
+          removeLanguage(index) {
+              if (this.languages.length > 1) {
+                  this.languages.splice(index, 1);
+              } else {
+                  this.languages = [{ language: '', level: 'good' }];
+              }
+          },
+
+          addWorkPlace() {
+              if (this.workHistory.length < 10) {
+                  this.workHistory.push({ place_name: '', location: '', role_or_period: '' });
+              }
+          },
+
+          removeWorkPlace(index) {
+              if (this.workHistory.length > 1) {
+                  this.workHistory.splice(index, 1);
+              } else {
+                  this.workHistory = [{ place_name: '', location: '', role_or_period: '' }];
+              }
+          },
+
           onFileChange(key, event) {
               const file = event.target.files && event.target.files[0];
               this.files[key] = file ? file.name : '';
+          },
+
+          onPhotoChange(event) {
+              const file = event.target.files && event.target.files[0];
+              if (!file) {
+                  this.photoName = '';
+                  this.photoPreview = '';
+                  return;
+              }
+              this.photoName = file.name;
+              if (this.photoPreview) {
+                  URL.revokeObjectURL(this.photoPreview);
+              }
+              this.photoPreview = URL.createObjectURL(file);
           },
 
           nextStep() {
@@ -411,6 +467,9 @@
               if (this.step === 1) {
                   const name = (this.$refs.fullName?.value || '').trim();
                   const phone = (this.$refs.phoneInput?.value || '').trim();
+                  const ageRaw = (this.$refs.ageInput?.value || '').trim();
+                  const ageVal = Number(ageRaw);
+                  const neighborhood = (this.$refs.neighborhoodInput?.value || '').trim();
                   const pass = this.$refs.passInput?.value || '';
                   const passConf = this.$refs.passConfirmInput?.value || '';
 
@@ -420,6 +479,14 @@
                   }
                   if (!phone) {
                       this.clientError = @js(__('delivery.err_phone'));
+                      return;
+                  }
+                  if (!ageRaw || Number.isNaN(ageVal) || ageVal < 18 || ageVal > 75) {
+                      this.clientError = @js(__('delivery.err_age'));
+                      return;
+                  }
+                  if (!neighborhood) {
+                      this.clientError = @js(__('delivery.err_neighborhood'));
                       return;
                   }
                   if (pass.length < 6) {
@@ -680,6 +747,34 @@
                                 </div>
                             </div>
 
+                            <!-- Personal Photo Upload with Live Preview -->
+                            <div>
+                                <label class="label">{{ __('delivery.personal_photo') }}</label>
+                                <label class="flex items-center gap-4 p-3.5 rounded-2xl border-[1.5px] border-dashed border-[#CBBFAD] bg-[#FFFDF9] hover:border-[var(--accent)] cursor-pointer transition">
+                                    <div class="w-16 h-16 rounded-2xl bg-[#FFF1E7] border border-[#F3D7C3] overflow-hidden flex items-center justify-center flex-shrink-0">
+                                        <template x-if="photoPreview">
+                                            <img :src="photoPreview" alt="Preview" class="w-full h-full object-cover">
+                                        </template>
+                                        <template x-if="!photoPreview">
+                                            <svg class="w-7 h-7 text-[var(--accent-deep)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                            </svg>
+                                        </template>
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFF2E8] text-[var(--accent-deep)] text-xs font-extrabold">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                                            <span x-text="photoName ? @js(__('delivery.personal_photo_change')) : @js(__('delivery.personal_photo_choose'))"></span>
+                                        </span>
+                                        <p class="mt-1.5 text-[11px] font-semibold text-[var(--muted)] truncate"
+                                           x-text="photoName ? photoName : @js(__('delivery.personal_photo_hint'))"></p>
+                                    </div>
+                                    <input type="file" name="personal_photo" accept="image/jpeg,image/png,image/webp"
+                                           @change="onPhotoChange($event)" class="sr-only">
+                                </label>
+                            </div>
+
                             <div>
                                 <label class="label">{{ __('delivery.full_name') }} <span class="req">*</span></label>
                                 <input type="text" x-ref="fullName" name="name" value="{{ old('name') }}" required
@@ -701,12 +796,31 @@
                                 </div>
 
                                 <div>
+                                    <label class="label">{{ __('delivery.age') }} <span class="req">*</span></label>
+                                    <div class="phone-group">
+                                        <input type="number" x-ref="ageInput" name="age" value="{{ old('age') }}" min="18" max="75" required inputmode="numeric"
+                                               placeholder="{{ __('delivery.age_placeholder') }}">
+                                        <span class="inline-flex items-center px-3.5 bg-[#F6F1EA] border-s border-[#D9CFC2] text-xs font-extrabold text-[var(--muted)]">
+                                            {{ __('delivery.age_suffix') }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                <div>
                                     <label class="label">{{ __('delivery.city') }} <span class="req">*</span></label>
                                     <select name="city" class="field-box cursor-pointer">
                                         @foreach($cities as $c)
                                             <option value="{{ $c }}" {{ old('city', $cities[0]) == $c ? 'selected' : '' }}>{{ $c }}</option>
                                         @endforeach
                                     </select>
+                                </div>
+
+                                <div>
+                                    <label class="label">{{ __('delivery.neighborhood') }} <span class="req">*</span></label>
+                                    <input type="text" x-ref="neighborhoodInput" name="neighborhood" value="{{ old('neighborhood') }}" required
+                                           placeholder="{{ __('delivery.neighborhood_placeholder') }}" class="field-box">
                                 </div>
                             </div>
 
@@ -799,6 +913,100 @@
                                 <template x-for="sk in skills" :key="sk">
                                     <input type="hidden" name="clinical_skills[]" :value="sk">
                                 </template>
+                            </div>
+
+                            <!-- Language Proficiency Section -->
+                            <div class="pt-3 border-t border-dashed border-[var(--line)] space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label class="label !mb-0">{{ __('delivery.languages_label') }}</label>
+                                    <button type="button" @click="addLanguage()"
+                                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FFF2E8] text-[var(--accent-deep)] text-[11.5px] font-extrabold hover:bg-[#FFE4D1] transition cursor-pointer">
+                                        <span>+</span>
+                                        <span>{{ __('delivery.add_language') }}</span>
+                                    </button>
+                                </div>
+
+                                <datalist id="delivery-language-suggestions">
+                                    @foreach((array) $languageSuggestions as $langSug)
+                                        <option value="{{ $langSug }}"></option>
+                                    @endforeach
+                                </datalist>
+
+                                <div class="space-y-2">
+                                    <template x-for="(langRow, lIdx) in languages" :key="'lang-' + lIdx">
+                                        <div class="grid grid-cols-12 gap-2 items-center">
+                                            <div class="col-span-7 sm:col-span-7">
+                                                <input type="text"
+                                                       :name="'languages[' + lIdx + '][language]'"
+                                                       x-model="langRow.language"
+                                                       list="delivery-language-suggestions"
+                                                       placeholder="{{ __('delivery.language_name_placeholder') }}"
+                                                       class="field-box !min-h-[44px] !py-2 !text-[13px]">
+                                            </div>
+                                            <div class="col-span-4 sm:col-span-4">
+                                                <select :name="'languages[' + lIdx + '][level]'"
+                                                        x-model="langRow.level"
+                                                        class="field-box !min-h-[44px] !py-2 !text-[12.5px] cursor-pointer">
+                                                    @foreach((array) $languageLevels as $lvlKey => $lvlLabel)
+                                                        <option value="{{ $lvlKey }}">{{ $lvlLabel }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div class="col-span-1 flex justify-end">
+                                                <button type="button"
+                                                        @click="removeLanguage(lIdx)"
+                                                        aria-label="Remove"
+                                                        class="w-9 h-10 rounded-xl border border-[#E2D8CA] bg-white text-[var(--muted)] hover:text-red-600 hover:border-red-300 flex items-center justify-center text-sm font-black transition cursor-pointer">
+                                                    ×
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <!-- Work Experience / Previous Workplaces Section -->
+                            <div class="pt-3 border-t border-dashed border-[var(--line)] space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label class="label !mb-0">{{ __('delivery.work_history_label') }}</label>
+                                    <button type="button" @click="addWorkPlace()"
+                                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FFF2E8] text-[var(--accent-deep)] text-[11.5px] font-extrabold hover:bg-[#FFE4D1] transition cursor-pointer">
+                                        <span>+</span>
+                                        <span>{{ __('delivery.add_work_place') }}</span>
+                                    </button>
+                                </div>
+
+                                <div class="space-y-2.5">
+                                    <template x-for="(whRow, wIdx) in workHistory" :key="'work-' + wIdx">
+                                        <div class="p-3 rounded-2xl border border-[#E6DDD0] bg-[#FFFDF9] space-y-2">
+                                            <div class="flex items-center gap-2">
+                                                <input type="text"
+                                                       :name="'work_history[' + wIdx + '][place_name]'"
+                                                       x-model="whRow.place_name"
+                                                       placeholder="{{ __('delivery.work_place_placeholder') }}"
+                                                       class="field-box !min-h-[42px] !py-2 !text-[13px] flex-1">
+                                                <button type="button"
+                                                        @click="removeWorkPlace(wIdx)"
+                                                        aria-label="Remove"
+                                                        class="w-9 h-10 rounded-xl border border-[#E2D8CA] bg-white text-[var(--muted)] hover:text-red-600 hover:border-red-300 flex items-center justify-center text-sm font-black flex-shrink-0 transition cursor-pointer">
+                                                    ×
+                                                </button>
+                                            </div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                <input type="text"
+                                                       :name="'work_history[' + wIdx + '][location]'"
+                                                       x-model="whRow.location"
+                                                       placeholder="{{ __('delivery.work_location_placeholder') }}"
+                                                       class="field-box !min-h-[42px] !py-2 !text-[12.5px]">
+                                                <input type="text"
+                                                       :name="'work_history[' + wIdx + '][role_or_period]'"
+                                                       x-model="whRow.role_or_period"
+                                                       placeholder="{{ __('delivery.work_role_placeholder') }}"
+                                                       class="field-box !min-h-[42px] !py-2 !text-[12.5px]">
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
                             </div>
                         </div>
 

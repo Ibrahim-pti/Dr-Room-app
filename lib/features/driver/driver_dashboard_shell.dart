@@ -3918,6 +3918,11 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
 
   Widget _buildProfileTab(bool isDark) {
     final phone = (_driver['phone'] ?? '').toString();
+    final rawPhoto = (_driver['profile_photo_url'] ?? _driver['avatar_url'] ?? '').toString().trim();
+    final photoUrl = rawPhoto.isNotEmpty ? ApiClient.getImageUrl(rawPhoto) : '';
+    final ageVal = int.tryParse('${_driver['age'] ?? ''}') ?? 0;
+    final neighborhoodStr = (_driver['neighborhood'] ?? '').toString().trim();
+
     return RefreshIndicator(
       onRefresh: _loadDashboard,
       child: ListView(
@@ -3934,18 +3939,52 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  _driver['applicant_role'] == 'courier'
-                      ? 'زانیاری تیمی گەیاندنی تەندروستی'
-                      : 'زانیاری ئەندامی تیمی پزیشکی گەڕۆک',
-                  style: const TextStyle(
-                    fontFamily: 'Rabar',
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
+                Row(
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.getBorder(context)),
+                      ),
+                      child: photoUrl.isNotEmpty
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(15),
+                              child: Image.network(
+                                photoUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Icon(
+                                  Iconsax.user,
+                                  color: AppColors.primary,
+                                  size: 24,
+                                ),
+                              ),
+                            )
+                          : Icon(Iconsax.user, color: AppColors.primary, size: 24),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _driver['applicant_role'] == 'courier'
+                            ? 'زانیاری تیمی گەیاندنی تەندروستی'
+                            : 'زانیاری ئەندامی تیمی پزیشکی گەڕۆک',
+                        style: const TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const Divider(height: 22),
                 _buildInfoRow('ناو', (_driver['name'] ?? '').toString()),
+                if (ageVal > 0) ...[
+                  const SizedBox(height: 10),
+                  _buildInfoRow('تەمەن', '$ageVal ساڵ'),
+                ],
                 const SizedBox(height: 10),
                 _buildInfoRow(
                   'پسپۆڕی',
@@ -3977,6 +4016,10 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                 ),
                 const SizedBox(height: 10),
                 _buildInfoRow('شار', (_driver['city'] ?? 'هەولێر').toString()),
+                if (neighborhoodStr.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _buildInfoRow('گەڕەک', neighborhoodStr),
+                ],
                 const SizedBox(height: 10),
                 _buildInfoRow(
                   _driver['applicant_role'] == 'courier' ? 'ئامێری گواستنەوە' : 'هاتوچۆ',
@@ -4003,6 +4046,38 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                   'بوار',
                   _scopeLabel(_driver['service_scope']?.toString()),
                 ),
+                if (_driver['languages'] is List && (_driver['languages'] as List).isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _buildInfoRow(
+                    'زمانەکان',
+                    (_driver['languages'] as List)
+                        .whereType<Map>()
+                        .map((l) {
+                          final lvl = switch ('${l['level'] ?? ''}'.toLowerCase()) {
+                            'native' => 'زمانی دایک',
+                            'very_good' => 'زۆر باش',
+                            'good' => 'باش',
+                            'basic' => 'سەرەتایی',
+                            _ => '${l['level'] ?? ''}',
+                          };
+                          return '${l['language'] ?? ''} ($lvl)';
+                        })
+                        .join('، '),
+                  ),
+                ],
+                if (_driver['work_history'] is List && (_driver['work_history'] as List).isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _buildInfoRow(
+                    'ئەزموونی کار',
+                    (_driver['work_history'] as List)
+                        .whereType<Map>()
+                        .map((w) => [w['place_name'], w['location'], w['role_or_period']]
+                            .where((x) => x != null && '$x'.trim().isNotEmpty)
+                            .join(' - '))
+                        .where((s) => s.isNotEmpty)
+                        .join(' | '),
+                  ),
+                ],
               ],
             ),
           ),
