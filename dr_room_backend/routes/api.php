@@ -238,8 +238,10 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::delete('/staff/{id}', [\App\Http\Controllers\Api\Admin\StaffController::class, 'destroy']);
         });
 
-        Route::middleware('permission:view_logs')
-            ->get('/activity-logs', [\App\Http\Controllers\Api\Admin\ActivityLogController::class, 'index']);
+        Route::middleware('permission:view_logs')->group(function () {
+            Route::get('/activity-logs', [\App\Http\Controllers\Api\Admin\ActivityLogController::class, 'index']);
+            Route::get('/activity-logs/export', [\App\Http\Controllers\Api\Admin\ActivityLogController::class, 'export']);
+        });
 
         // ── Review moderation ──────────────────────────────────────────────
         Route::middleware('permission:manage_reviews')->group(function () {

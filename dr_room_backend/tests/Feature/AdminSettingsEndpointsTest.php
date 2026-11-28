@@ -121,5 +121,58 @@ class AdminSettingsEndpointsTest extends TestCase
         $this->actingAs($logOnlyStaff)->getJson('/api/admin/activity-logs')->assertOk();
         $this->actingAs($noLogStaff)->getJson('/api/admin/activity-logs')->assertForbidden();
         $this->actingAs($noLogStaff)->getJson('/api/admin/staff')->assertOk();
+        $this->actingAs($noLogStaff)->getJson('/api/admin/activity-logs/export')->assertForbidden();
+    }
+
+    public function test_activity_logs_support_date_filters_summary_and_export(): void
+    {
+        $admin = $this->createUser('admin');
+
+        $old = \App\Models\ActivityLog::create([
+            'user_id' => $admin->id,
+            'user_name' => 'Admin User',
+            'user_role' => 'admin',
+            'action' => 'created',
+            'subject_label' => 'Order #1',
+        ]);
+        $old->forceFill(['created_at' => '2026-10-01 10:00:00', 'updated_at' => '2026-10-01 10:00:00'])->save();
+
+        $recent = \App\Models\ActivityLog::create([
+            'user_id' => $admin->id,
+            'user_name' => 'Admin User',
+            'user_role' => 'admin',
+            'action' => 'updated',
+            'subject_label' => 'Order #2',
+        ]);
+        $recent->forceFill(['created_at' => '2026-11-20 10:00:00', 'updated_at' => '2026-11-20 10:00:00'])->save();
+
+        // Unfiltered: both rows, summary covers both.
+        $all = $this->actingAs($admin)->getJson('/api/admin/activity-logs')->assertOk();
+        $this->assertSame(2, $all->json('summary.total'));
+        $this->assertSame(1, $all->json('summary.staff'));
+        $this->assertCount(2, $all->json('data'));
+
+        // Date window: only November. The summary follows the filter, not the whole table.
+        $nov = $this->actingAs($admin)
+            ->getJson('/api/admin/activity-logs?from=2026-11-01&to=2026-11-30')
+            ->assertOk();
+        $this->assertCount(1, $nov->json('data'));
+        $this->assertSame('Order #2', $nov->json('data.0.subject_label'));
+        $this->assertSame(1, $nov->json('summary.total'));
+        $this->assertSame(1, $nov->json('summary.by_action.updated'));
+        $this->assertArrayNotHasKey('created', $nov->json('summary.by_action'));
+
+        // A malformed date is ignored instead of breaking the page.
+        $this->actingAs($admin)->getJson('/api/admin/activity-logs?from=garbage')->assertOk();
+
+        // Export returns rows + summary + branding for the PDF.
+        $export = $this->actingAs($admin)
+            ->getJson('/api/admin/activity-logs/export?action=created')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.summary.total', 1)
+            ->assertJsonPath('data.truncated', false);
+        $this->assertCount(1, $export->json('data.logs'));
+        $this->assertArrayHasKey('branding', $export->json('data'));
     }
 }

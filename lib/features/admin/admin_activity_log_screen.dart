@@ -3,13 +3,22 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:intl/intl.dart' as intl;
 
+import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
+import 'services/activity_log_pdf_service.dart';
 
 /// Who changed what, and when. Written automatically by the LogsActivity
 /// trait on the backend — nothing here needs the staff to remember to log.
+///
+/// Supports period filters (today / 7 days / this month / last month / custom
+/// range), action + text filters, a live summary and PDF export of exactly what
+/// is being filtered. Talks to the v2 endpoints (`summary`, `from`/`to`,
+/// `/export`) and degrades gracefully to client-side filtering when running
+/// against an older backend.
 class AdminActivityLogScreen extends StatefulWidget {
   const AdminActivityLogScreen({super.key});
 
@@ -18,12 +27,25 @@ class AdminActivityLogScreen extends StatefulWidget {
 }
 
 class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
+  static const _slate = Color(0xFF475569);
+  static const _green = Color(0xFF10B981);
+  static const _blue = Color(0xFF2563EB);
+  static const _red = Color(0xFFEF4444);
+  static const _amber = Color(0xFFD97706);
+
   final _searchController = TextEditingController();
 
   List<dynamic> _logs = [];
+  Map<String, dynamic>? _serverSummary;
+  bool _serverFiltering = false; // true once the backend answered with `summary`
+
   String _action = '';
+  String _period = 'all'; // all | today | 7d | month | last_month | custom
+  DateTimeRange? _customRange;
+
   bool _isLoading = true;
   bool _isLoadingMore = false;
+  bool _isExporting = false;
   int _currentPage = 1;
   int _lastPage = 1;
   String? _error;
@@ -35,6 +57,36 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
     (value: 'deleted', label: 'سڕینەوە'),
     (value: 'hid_review', label: 'شاردنەوەی کۆمێنت'),
   ];
+
+  static const _periodFilters = [
+    (value: 'all', label: 'هەموو کات'),
+    (value: 'today', label: 'ئەمڕۆ'),
+    (value: '7d', label: '٧ ڕۆژ'),
+    (value: 'month', label: 'ئەم مانگە'),
+    (value: 'last_month', label: 'مانگی ڕابردوو'),
+    (value: 'custom', label: 'بەرواری دیاریکراو'),
+  ];
+
+  /// Model class → Kurdish noun, so a row says *what kind* of thing changed.
+  static const _subjectNames = {
+    'Order': 'داواکاری',
+    'Driver': 'شۆفێر',
+    'User': 'بەکارهێنەر',
+    'AppNotification': 'ئاگادارکردنەوە',
+    'RecruitmentOption': 'بژاردەی دامەزراندن',
+    'Coupon': 'کۆپۆن',
+    'Article': 'وتار',
+    'Banner': 'بانەر',
+    'Lab': 'تاقیگە',
+    'Nurse': 'پەرستار',
+    'Pharmacy': 'دەرمانخانە',
+    'Doctor': 'پزیشک',
+    'Expense': 'خەرجی',
+    'Appointment': 'نۆرە',
+    'Transaction': 'مامەڵە',
+    'SupportTicket': 'تیکێت',
+    'LabResult': 'ئەنجامی تاقیگە',
+  };
 
   @override
   void initState() {
@@ -48,6 +100,76 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
     super.dispose();
   }
 
+  // ── Period handling ────────────────────────────────────────────────────
+
+  static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  /// Inclusive local-day range for the selected period; null bounds = open.
+  (DateTime?, DateTime?) _range() {
+    final today = _day(DateTime.now());
+    switch (_period) {
+      case 'today':
+        return (today, today);
+      case '7d':
+        return (today.subtract(const Duration(days: 6)), today);
+      case 'month':
+        return (DateTime(today.year, today.month, 1), today);
+      case 'last_month':
+        final firstThis = DateTime(today.year, today.month, 1);
+        final lastPrev = firstThis.subtract(const Duration(days: 1));
+        return (DateTime(lastPrev.year, lastPrev.month, 1), lastPrev);
+      case 'custom':
+        if (_customRange == null) return (null, null);
+        return (_day(_customRange!.start), _day(_customRange!.end));
+      default:
+        return (null, null);
+    }
+  }
+
+  static String _iso(DateTime d) => intl.DateFormat('yyyy-MM-dd').format(d);
+
+  /// Query fragments shared by the list and the PDF export.
+  List<String> _filterParams() {
+    final (from, to) = _range();
+    return [
+      if (_action.isNotEmpty) 'action=$_action',
+      if (_searchController.text.trim().isNotEmpty)
+        'search=${Uri.encodeQueryComponent(_searchController.text.trim())}',
+      if (from != null) 'from=${_iso(from)}',
+      if (to != null) 'to=${_iso(to)}',
+    ];
+  }
+
+  bool _inRange(dynamic raw) {
+    final (from, to) = _range();
+    if (from == null && to == null) return true;
+    final d = DateTime.tryParse('$raw')?.toLocal();
+    if (d == null) return false;
+    final day = _day(d);
+    if (from != null && day.isBefore(from)) return false;
+    if (to != null && day.isAfter(to)) return false;
+    return true;
+  }
+
+  Future<void> _pickCustomRange() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2024),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      initialDateRange: _customRange ??
+          DateTimeRange(start: now.subtract(const Duration(days: 7)), end: now),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _customRange = picked;
+      _period = 'custom';
+    });
+    _load();
+  }
+
+  // ── Data ───────────────────────────────────────────────────────────────
+
   Future<void> _load({bool loadMore = false}) async {
     if (loadMore) {
       if (_isLoadingMore || _currentPage >= _lastPage) return;
@@ -60,13 +182,7 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
     }
 
     final targetPage = loadMore ? _currentPage + 1 : 1;
-    final params = <String>[
-      'page=$targetPage',
-      if (_action.isNotEmpty) 'action=$_action',
-      if (_searchController.text.trim().isNotEmpty)
-        'search=${Uri.encodeQueryComponent(_searchController.text.trim())}',
-    ];
-    final query = '?${params.join('&')}';
+    final query = '?${['page=$targetPage', ..._filterParams()].join('&')}';
 
     try {
       final res = await ApiClient.get('/admin/activity-logs$query');
@@ -74,11 +190,17 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
 
       if (res.statusCode == 200) {
         final page = jsonDecode(res.body);
-        final items = page is Map ? (page['data'] ?? []) : page;
+        final items = page is Map ? ((page['data'] as List?) ?? []) : (page as List);
         setState(() {
           _logs = loadMore ? [..._logs, ...items] : items;
           _currentPage = page is Map ? ((page['current_page'] as num?)?.toInt() ?? targetPage) : 1;
           _lastPage = page is Map ? ((page['last_page'] as num?)?.toInt() ?? 1) : 1;
+          if (!loadMore) {
+            _serverFiltering = page is Map && page['summary'] is Map;
+            _serverSummary = _serverFiltering
+                ? Map<String, dynamic>.from(page['summary'] as Map)
+                : null;
+          }
           _isLoading = false;
           _isLoadingMore = false;
         });
@@ -100,18 +222,148 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
     }
   }
 
+  /// Rows actually shown. A v2 backend already filtered by date; an older one
+  /// ignores `from`/`to`, so the same filter is applied here.
+  List<Map<String, dynamic>> get _visible {
+    final rows = _logs.whereType<Map>().map((e) => Map<String, dynamic>.from(e));
+    return (_serverFiltering ? rows : rows.where((l) => _inRange(l['created_at']))).toList();
+  }
+
+  Map<String, dynamic> _summaryOf(List<Map<String, dynamic>> rows) {
+    final byAction = <String, int>{};
+    final staff = <String>{};
+    for (final l in rows) {
+      final a = (l['action'] ?? '').toString();
+      byAction[a] = (byAction[a] ?? 0) + 1;
+      final n = (l['user_name'] ?? '').toString();
+      if (n.isNotEmpty) staff.add(n);
+    }
+    return {'total': rows.length, 'staff': staff.length, 'by_action': byAction};
+  }
+
+  /// Data for the PDF: the v2 export endpoint, or — on an older backend — the
+  /// same filters replayed through the paged list endpoint.
+  Future<Map<String, dynamic>> _exportData() async {
+    final params = _filterParams();
+    final filters = {
+      'action': _action,
+      'search': _searchController.text.trim(),
+      'from': _range().$1 == null ? '' : _iso(_range().$1!),
+      'to': _range().$2 == null ? '' : _iso(_range().$2!),
+    };
+
+    final res = await ApiClient.get(
+      '/admin/activity-logs/export${params.isEmpty ? '' : '?${params.join('&')}'}',
+    );
+    if (res.statusCode == 200) {
+      final data = jsonDecode(res.body)['data'];
+      if (data is Map) return Map<String, dynamic>.from(data);
+    } else if (res.statusCode != 404 && res.statusCode != 405) {
+      throw Exception(AdminUi.readError(res));
+    }
+
+    // Fallback (older backend): collect pages, filter by date locally.
+    final collected = <Map<String, dynamic>>[];
+    var truncated = false;
+    for (var page = 1; page <= 15; page++) {
+      final r = await ApiClient.get(
+        '/admin/activity-logs?${['page=$page', 'per_page=100', ...params].join('&')}',
+      );
+      if (r.statusCode != 200) throw Exception(AdminUi.readError(r));
+      final body = jsonDecode(r.body);
+      final rows = (body is Map ? (body['data'] as List?) : body as List?) ?? [];
+      collected.addAll(rows.whereType<Map>().map((e) => Map<String, dynamic>.from(e)));
+      final last = body is Map ? ((body['last_page'] as num?)?.toInt() ?? 1) : 1;
+      if (page >= last) break;
+      if (page == 15) truncated = true;
+    }
+    final filtered = collected.where((l) => _inRange(l['created_at'])).toList();
+
+    Map<String, dynamic> branding = {};
+    try {
+      final b = await ApiClient.get('/admin/report-settings');
+      if (b.statusCode == 200) {
+        final d = jsonDecode(b.body)['data'];
+        if (d is Map) branding = Map<String, dynamic>.from(d);
+      }
+    } catch (_) {}
+
+    return {
+      'logs': filtered,
+      'summary': _summaryOf(filtered),
+      'truncated': truncated,
+      'filters': filters,
+      'branding': branding,
+      'generated_at': intl.DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
+    };
+  }
+
+  Future<void> _exportPdf({required bool share}) async {
+    if (_isExporting) return;
+    setState(() => _isExporting = true);
+    try {
+      final data = await _exportData();
+      if (share) {
+        await ActivityLogPdfService.share(data);
+      } else {
+        await ActivityLogPdfService.preview(data);
+      }
+    } catch (e) {
+      if (mounted) AdminUi.toast(context, 'هەڵە لە دروستکردنی PDF: $e', isError: true);
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
+    }
+  }
+
+  // ── UI ─────────────────────────────────────────────────────────────────
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final rows = _visible;
+
+    // Day-grouped flat list: String = day header, Map = log row.
+    final entries = <Object>[];
+    String? lastDay;
+    for (final l in rows) {
+      final day = _dayLabel(l['created_at']);
+      if (day != lastDay) {
+        entries.add(day);
+        lastDay = day;
+      }
+      entries.add(l);
+    }
+
+    final summary = _serverSummary ?? _summaryOf(rows);
+
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
       appBar: AdminAppBar(
         title: 'تۆماری چالاکی',
         subtitle: 'کێ چی گۆڕی و کەی',
         icon: Iconsax.document_text,
-        iconColor: const Color(0xFF64748B),
+        iconColor: _slate,
         iconBackgroundColor: const Color(0xFFF1F5F9),
         showBackButton: true,
+        actions: [
+          if (_isExporting)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 10),
+              child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else ...[
+            IconButton(
+              tooltip: 'ناردنی PDF',
+              onPressed: _isLoading ? null : () => _exportPdf(share: true),
+              icon: _barIcon(Iconsax.export_1, _blue, AppColors.getSurface(context)),
+            ),
+            IconButton(
+              tooltip: 'پاشەکەوت / چاپکردنی PDF',
+              onPressed: _isLoading ? null : () => _exportPdf(share: false),
+              icon: _barIcon(Iconsax.document_download, _red, _red.withValues(alpha: 0.1)),
+            ),
+          ],
+        ],
       ),
       body: Column(
         children: [
@@ -119,91 +371,59 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
             child: Column(
               children: [
-                TextField(
-                  controller: _searchController,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => _load(),
-                  onChanged: (_) => setState(() {}),
-                  style: AdminUi.title.copyWith(fontSize: 13.5, fontWeight: FontWeight.normal),
-                  decoration: InputDecoration(
-                    hintText: 'گەڕان بە ناوی ستاف یان بابەت...',
-                    hintStyle: AdminUi.subtitle,
-                    filled: true,
-                    fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                    suffixIcon: _searchController.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.close, size: 17),
-                            onPressed: () {
-                              _searchController.clear();
-                              _load();
-                            },
-                          )
-                        : null,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                    ),
-                  ),
+                _buildSearch(isDark),
+                const SizedBox(height: 8),
+                _chipRow(
+                  _periodFilters.map((f) {
+                    final label = f.value == 'custom' && _customRange != null && _period == 'custom'
+                        ? '${intl.DateFormat('MM/dd').format(_customRange!.start)} - ${intl.DateFormat('MM/dd').format(_customRange!.end)}'
+                        : f.label;
+                    return (
+                      label: label,
+                      selected: _period == f.value,
+                      onTap: () {
+                        if (f.value == 'custom') {
+                          _pickCustomRange();
+                        } else {
+                          setState(() => _period = f.value);
+                          _load();
+                        }
+                      },
+                    );
+                  }).toList(),
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: _actionFilters
-                              .map((f) => Padding(
-                                    padding: const EdgeInsetsDirectional.only(end: 8),
-                                    child: GestureDetector(
-                                      onTap: () {
-                                        setState(() => _action = f.value);
-                                        _load();
-                                      },
-                                      child: AdminUi.selectChip(f.label, _action == f.value),
-                                    ),
-                                  ))
-                              .toList(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: _load,
-                      child: Container(
-                        padding: const EdgeInsets.all(9),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB),
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: const Icon(Iconsax.search_normal, size: 16, color: Colors.white),
-                      ),
-                    ),
-                  ],
+                _chipRow(
+                  _actionFilters
+                      .map((f) => (
+                            label: f.label,
+                            selected: _action == f.value,
+                            onTap: () {
+                              setState(() => _action = f.value);
+                              _load();
+                            },
+                          ))
+                      .toList(),
                 ),
               ],
             ),
           ),
+          if (!_isLoading && _error == null) _buildSummary(summary),
           Expanded(
             child: AdminUi.body(
               isLoading: _isLoading,
               error: _error,
-              isEmpty: _logs.isEmpty,
+              isEmpty: rows.isEmpty,
               emptyIcon: Iconsax.document_text,
-              emptyText: 'هیچ چالاکییەک تۆمار نەکراوە',
+              emptyText: 'هیچ چالاکییەک لەم ماوەیە تۆمار نەکراوە',
               onRetry: _load,
               child: RefreshIndicator(
                 onRefresh: () => _load(),
                 child: ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _logs.length + (_currentPage < _lastPage ? 1 : 0),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                  itemCount: entries.length + (_currentPage < _lastPage ? 1 : 0),
                   itemBuilder: (context, i) {
-                    if (i == _logs.length) {
+                    if (i == entries.length) {
                       return Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: OutlinedButton(
@@ -214,7 +434,9 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
                         ),
                       );
                     }
-                    return _buildRow(_logs[i], i);
+                    final e = entries[i];
+                    if (e is String) return _buildDayHeader(e);
+                    return _buildRow(e as Map<String, dynamic>, i);
                   },
                 ),
               ),
@@ -225,76 +447,348 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
     );
   }
 
-  Widget _buildRow(dynamic log, int index) {
-    final action = log['action'] ?? '';
-    final (color, icon, label) = switch (action) {
-      'created' => (const Color(0xFF10B981), Iconsax.add_circle, 'زیادکرا'),
-      'updated' => (const Color(0xFF2563EB), Iconsax.edit_2, 'دەستکاریکرا'),
-      'deleted' => (const Color(0xFFEF4444), Iconsax.trash, 'سڕایەوە'),
-      'hid_review' => (const Color(0xFFD97706), Iconsax.eye_slash, 'کۆمێنت شاردرایەوە'),
-      'restored_review' => (const Color(0xFF10B981), Iconsax.eye, 'کۆمێنت گەڕایەوە'),
-      'deleted_review' => (const Color(0xFFEF4444), Iconsax.trash, 'کۆمێنت سڕایەوە'),
-      _ => (const Color(0xFF64748B), Iconsax.info_circle, action.toString()),
-    };
-
+  Widget _barIcon(IconData icon, Color color, Color bg) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(13),
-      decoration: AdminUi.cardDecoration,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 36,
-            height: 36,
+      padding: const EdgeInsets.all(7),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.getBorder(context)),
+      ),
+      child: Icon(icon, color: color, size: 18),
+    );
+  }
+
+  Widget _buildSearch(bool isDark) {
+    final border = BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0));
+    return TextField(
+      controller: _searchController,
+      textInputAction: TextInputAction.search,
+      onSubmitted: (_) => _load(),
+      onChanged: (_) => setState(() {}),
+      style: AdminUi.title.copyWith(fontSize: 13.5, fontWeight: FontWeight.normal),
+      decoration: InputDecoration(
+        hintText: 'گەڕان بە ناوی ستاف یان بابەت...',
+        hintStyle: AdminUi.subtitle,
+        filled: true,
+        fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        prefixIcon: IconButton(
+          icon: const Icon(Iconsax.search_normal, size: 18, color: _blue),
+          onPressed: _load,
+        ),
+        suffixIcon: _searchController.text.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.close, size: 17),
+                onPressed: () {
+                  _searchController.clear();
+                  _load();
+                },
+              )
+            : null,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: border),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: border),
+      ),
+    );
+  }
+
+  Widget _chipRow(List<({String label, bool selected, VoidCallback onTap})> chips) {
+    return SizedBox(
+      width: double.infinity,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: chips
+              .map((c) => Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: GestureDetector(onTap: c.onTap, child: AdminUi.selectChip(c.label, c.selected)),
+                  ))
+              .toList(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSummary(Map<String, dynamic> summary) {
+    final by = ((summary['by_action'] as Map?) ?? {});
+    int n(String k) => (by[k] as num?)?.toInt() ?? 0;
+    final total = (summary['total'] as num?)?.toInt() ?? 0;
+    final staff = (summary['staff'] as num?)?.toInt() ?? 0;
+
+    Widget stat(String label, int value, Color color) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 8),
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(11),
+              color: color.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: color, size: 17),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        log['subject_label'] ?? '—',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AdminUi.title,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    AdminUi.chip(label, color, small: true),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${log['user_name'] ?? 'سیستەم'} · ${_when(log['created_at'])}',
-                  style: AdminUi.subtitle,
-                ),
+                Text('$value',
+                    style: TextStyle(fontFamily: 'Rabar', fontSize: 16, fontWeight: FontWeight.w900, color: color)),
+                const SizedBox(height: 1),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AdminUi.subtitle.copyWith(fontSize: 10.5)),
               ],
             ),
           ),
-        ],
+        );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: AdminUi.cardDecoration,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Iconsax.calendar_1, size: 14, color: _slate),
+                const SizedBox(width: 6),
+                Expanded(child: Text(_rangeCaption(), style: AdminUi.subtitle.copyWith(fontSize: 11.5))),
+                if (_currentPage < _lastPage && !_serverFiltering)
+                  Text('بەشێک بارکراوە', style: AdminUi.subtitle.copyWith(fontSize: 10.5, color: _amber)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                stat('کۆی چالاکی', total, _slate),
+                const SizedBox(width: 6),
+                stat('ستاف', staff, _blue),
+                const SizedBox(width: 6),
+                stat('زیادکرا', n('created'), _green),
+                const SizedBox(width: 6),
+                stat('دەستکاری', n('updated'), _blue),
+                const SizedBox(width: 6),
+                stat('سڕایەوە', n('deleted'), _red),
+              ],
+            ),
+          ],
+        ),
       ),
-    ).animate().fadeIn(delay: (index * 25).ms);
+    );
   }
 
-  String _when(dynamic raw) {
-    final parsed = DateTime.tryParse('$raw')?.toLocal();
-    if (parsed == null) return '';
+  String _rangeCaption() {
+    final (from, to) = _range();
+    if (from == null && to == null) return 'هەموو ماوەکان';
+    String f(DateTime d) => intl.DateFormat('yyyy/MM/dd').format(d);
+    if (from != null && to != null && from == to) return f(from);
+    return '${from == null ? '...' : f(from)}  ←  ${to == null ? '...' : f(to)}';
+  }
 
-    final diff = DateTime.now().difference(parsed);
-    if (diff.inMinutes < 1) return 'ئێستا';
-    if (diff.inMinutes < 60) return 'پێش ${diff.inMinutes} خولەک';
-    if (diff.inHours < 24) return 'پێش ${diff.inHours} کاتژمێر';
-    if (diff.inDays < 7) return 'پێش ${diff.inDays} ڕۆژ';
+  Widget _buildDayHeader(String label) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 10, 2, 8),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: _slate.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(label,
+                style: const TextStyle(fontFamily: 'Rabar', fontSize: 11.5, fontWeight: FontWeight.bold, color: _slate)),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: Divider(height: 1, color: AppColors.getBorder(context))),
+        ],
+      ),
+    );
+  }
 
-    return '${parsed.year}/${parsed.month.toString().padLeft(2, '0')}/${parsed.day.toString().padLeft(2, '0')}';
+  (Color, IconData, String) _actionStyle(String action) => switch (action) {
+        'created' => (_green, Iconsax.add_circle, 'زیادکرا'),
+        'updated' => (_blue, Iconsax.edit_2, 'دەستکاریکرا'),
+        'deleted' => (_red, Iconsax.trash, 'سڕایەوە'),
+        'hid_review' => (_amber, Iconsax.eye_slash, 'کۆمێنت شاردرایەوە'),
+        'restored_review' => (_green, Iconsax.eye, 'کۆمێنت گەڕایەوە'),
+        'deleted_review' => (_red, Iconsax.trash, 'کۆمێنت سڕایەوە'),
+        _ => (_slate, Iconsax.info_circle, action),
+      };
+
+  String _subjectName(dynamic type) {
+    final base = (type ?? '').toString().split('\\').last;
+    if (base.isEmpty) return '';
+    return _subjectNames[base] ?? base;
+  }
+
+  Widget _buildRow(Map<String, dynamic> log, int index) {
+    final (color, icon, label) = _actionStyle((log['action'] ?? '').toString());
+    final subject = _subjectName(log['subject_type']);
+
+    return GestureDetector(
+      onTap: () => _showDetails(log),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(13),
+        decoration: AdminUi.cardDecoration,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(icon, color: color, size: 17),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          (log['subject_label'] ?? '—').toString(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AdminUi.title,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      AdminUi.chip(label, color, small: true),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      const Icon(Iconsax.user, size: 12, color: Color(0xFF94A3B8)),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          (log['user_name'] ?? 'سیستەم').toString(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AdminUi.subtitle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(Iconsax.clock, size: 12, color: Color(0xFF94A3B8)),
+                      const SizedBox(width: 4),
+                      Text(_clock(log['created_at']), style: AdminUi.subtitle),
+                      if (subject.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        AdminUi.chip(subject, _slate, small: true),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ).animate().fadeIn(delay: (index.clamp(0, 12) * 25).ms),
+    );
+  }
+
+  void _showDetails(Map<String, dynamic> log) {
+    final (color, icon, label) = _actionStyle((log['action'] ?? '').toString());
+    final created = DateTime.tryParse('${log['created_at']}')?.toLocal();
+    final changes = log['changes'];
+    final changed = changes is Map && changes['changed'] is List
+        ? (changes['changed'] as List).map((e) => '$e').toList()
+        : <String>[];
+    final reason = changes is Map ? (changes['reason'] ?? '').toString() : '';
+
+    Widget line(String k, String v) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 96, child: Text(k, style: AdminUi.subtitle)),
+              Expanded(child: Text(v.isEmpty ? '—' : v, style: AdminUi.title.copyWith(fontSize: 13))),
+            ],
+          ),
+        );
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
+        decoration: BoxDecoration(
+          color: AppColors.getSurface(ctx),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 26),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(color: AppColors.getBorder(ctx), borderRadius: BorderRadius.circular(4)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                    child: Icon(icon, color: color, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text((log['subject_label'] ?? '—').toString(), style: AdminUi.title.copyWith(fontSize: 15)),
+                  ),
+                  AdminUi.chip(label, color),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Divider(height: 1),
+              line('ستاف', (log['user_name'] ?? 'سیستەم').toString()),
+              line('ڕۆڵ', _roleName(log['user_role'])),
+              line('بەروار', created == null ? '' : intl.DateFormat('yyyy/MM/dd').format(created)),
+              line('کاتژمێر', created == null ? '' : intl.DateFormat('HH:mm:ss').format(created)),
+              line('جۆری بابەت', _subjectName(log['subject_type'])),
+              line('ناسنامەی تۆمار', (log['subject_id'] ?? '').toString()),
+              line('IP', (log['ip_address'] ?? '').toString()),
+              if (changed.isNotEmpty) line('گۆڕدراوەکان', changed.join('، ')),
+              if (reason.isNotEmpty) line('هۆکار', reason),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _roleName(dynamic role) => switch ((role ?? '').toString()) {
+        'admin' => 'بەڕێوەبەر',
+        'staff' => 'ستاف',
+        'moderator' => 'مۆدێراتۆر',
+        final r => r,
+      };
+
+  // ── Formatting ─────────────────────────────────────────────────────────
+
+  String _clock(dynamic raw) {
+    final d = DateTime.tryParse('$raw')?.toLocal();
+    return d == null ? '' : intl.DateFormat('HH:mm').format(d);
+  }
+
+  String _dayLabel(dynamic raw) {
+    final d = DateTime.tryParse('$raw')?.toLocal();
+    if (d == null) return '—';
+    final today = _day(DateTime.now());
+    final diff = today.difference(_day(d)).inDays;
+    final date = intl.DateFormat('yyyy/MM/dd').format(d);
+    if (diff == 0) return 'ئەمڕۆ • $date';
+    if (diff == 1) return 'دوێنێ • $date';
+    return date;
   }
 }
