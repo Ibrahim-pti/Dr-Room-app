@@ -130,8 +130,29 @@ class DriverProfileFieldsTest extends TestCase
             ->assertSee('دۆزینەوەی خوێنهێنەر و دەماری دیپ (سەخت)')
             ->assertSee('وێنەی ئۆتۆمبێلەکە')
             ->assertSee('ئایا دەتەوێت لە کاتی پشوودا لە کاردا بیت؟')
+            ->assertSee('شوێنی کارکردن (گەڕەک / ناوچە)')
+            ->assertSee('شەفتی شەو')
             ->assertDontSee('بەشێک لە ڕۆژەکان / پشووەکان')
             ->assertDontSee('ژمارەی تابلۆی ئۆتۆمبێل (ئارەزوومەندانە)')
             ->assertDontSee('ئایا ئۆتۆمبێلی تایبەتی خۆت هەیە بۆ هاتوچۆی ماڵان؟');
+
+        $this->get('/delivery/kmr')
+            ->assertOk()
+            ->assertSee('جهێ کارکرنێ (تاخ / دەڤەر)')
+            ->assertSee('شەفتێ شەڤێ');
+
+        $this->get('/delivery/ar')
+            ->assertOk()
+            ->assertSee('أربيل')
+            ->assertSee('مكان العمل (الأحياء / المناطق)')
+            ->assertSee('شفت الليل');
+
+        $this->get('/delivery/en')
+            ->assertOk()
+            ->assertSee('Erbil')
+            ->assertSee('Sulaymaniyah')
+            ->assertSee('Work Area (Zones / Districts)')
+            ->assertSee('Night Shift')
+            ->assertSee('12:00 AM – 8:00 AM');
     }
 }
