@@ -56,4 +56,17 @@ void main() {
     );
     expect(nurseRes['is_error'], isNot(true));
   }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('AiClinicalVisionService searchMedicineByName returns live structured medical info', () async {
+    final res = await AiClinicalVisionService.instance.searchMedicineByName(
+      query: 'Paracetamol 500mg',
+      mode: 'medicine',
+      language: 'ckb',
+    );
+
+    expect(res['is_error'], isNot(true));
+    expect(res['title']?.toString().trim().isNotEmpty, isTrue);
+    expect(res['summary']?.toString().trim().isNotEmpty, isTrue);
+    expect(res['markers'], isA<List>());
+  }, timeout: const Timeout(Duration(seconds: 45)));
 }

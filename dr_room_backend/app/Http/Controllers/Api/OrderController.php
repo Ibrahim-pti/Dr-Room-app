@@ -230,6 +230,16 @@ class OrderController extends Controller
                 return response()->json(['message' => 'دەسەڵاتت نییە بۆ بەکارهێنانی ئەم کۆدی پارەدانە'], 403);
             }
 
+            if ($existingTx && $existingTx->payable_id !== null) {
+                DB::rollBack();
+                return response()->json(['message' => 'ئەم کۆدی پارەدانە پێشتر بۆ داواکارییەکی تر بەکارهاتووە'], 422);
+            }
+
+            if ($existingTx && $existingTx->status === 'completed' && (int) round((float) $existingTx->amount) < (int) round($effectiveTotal)) {
+                DB::rollBack();
+                return response()->json(['message' => 'بڕی پارەی دراو کەمترە لە کۆی گشتی داواکارییەکە'], 422);
+            }
+
             $isOnline = $request->filled('transaction_reference') || ($normMethod !== 'cash');
             $isPaidOnline = $existingTx && $existingTx->status === 'completed';
             if (\Illuminate\Support\Facades\Schema::hasColumn('orders', 'payment_status')) {

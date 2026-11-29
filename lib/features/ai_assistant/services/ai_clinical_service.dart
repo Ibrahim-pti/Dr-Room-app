@@ -22,7 +22,7 @@ class AiClinicalVisionService {
     'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
     'gemini-flash-lite-latest',
-    'gemini-2.5-flash',
+    'gemini-flash-latest',
   ];
 
   /// Analyzes a medical image (Medicine, Pill, Prescription) using Gemini Vision,

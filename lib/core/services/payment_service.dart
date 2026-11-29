@@ -106,7 +106,7 @@ class PaymentService {
   }) async {
     try {
       final response = await ApiClient.post(
-        '/payments/methods/save',
+        '/payments/methods',
         body: {
           'token': token,
           'type': type,

@@ -52,9 +52,9 @@ class PaymentController extends Controller
     }
 
     /**
-     * Confirm payment
+     * Confirm payment (never bypasses Wayl verification for online gateways).
      */
-    public function confirm(Request $request)
+    public function confirm(Request $request, WaylPaymentService $wayl)
     {
         $request->validate([
             'paymentIntentId' => 'required|string',
@@ -65,29 +65,53 @@ class PaymentController extends Controller
             ->orWhere('reference', $request->paymentIntentId)
             ->first();
 
-        if ($record && $record->user_id !== null && (int) $record->user_id !== (int) Auth::id() && (Auth::user()?->role ?? '') !== 'admin') {
+        if (!$record) {
+            return response()->json(['message' => 'Payment transaction not found.'], 404);
+        }
+
+        if ($record->user_id !== null && (int) $record->user_id !== (int) Auth::id() && (Auth::user()?->role ?? '') !== 'admin') {
             return response()->json(['message' => 'Forbidden.'], 403);
         }
 
-        if (!$record) {
-            $record = Transaction::create([
-                'reference'   => 'txn_' . Str::random(16),
-                'intent_id'   => $request->paymentIntentId,
-                'user_id'     => Auth::id(),
-                'amount'      => (float)($request->amount ?? 0),
-                'currency'    => 'IQD',
-                'description' => 'Medical Service Payment',
+        $isWaylOrOnline = ($record->meta['provider'] ?? null) === 'wayl'
+            || (bool) ($record->meta['is_online'] ?? false)
+            || $record->method !== 'cash';
+
+        if ($isWaylOrOnline) {
+            if ($record->status !== 'completed') {
+                if (!$wayl->isConfigured()) {
+                    return response()->json(['message' => 'Wayl gateway verification required.'], 422);
+                }
+
+                $res = $wayl->getLink($record->reference);
+                if ($res['ok']) {
+                    $record = $this->syncWaylTransaction(
+                        $record,
+                        (string) $res['wayl_status'],
+                        $res['payment_method'] ?? null,
+                        (array) ($res['raw'] ?? []),
+                        $res['completed_at'] ?? null,
+                        $wayl
+                    );
+                }
+
+                if ($record->status !== 'completed') {
+                    return response()->json([
+                        'message' => 'پارەدان هێشتا لە لایەن دەروازەی Wayl پشتڕاست نەکراوەتەوە.',
+                        'status' => $record->status,
+                    ], 422);
+                }
+            }
+        } else {
+            $record->update([
+                'status'  => 'completed',
+                'method'  => $request->input('method', $record->method),
+                'paid_at' => $record->paid_at ?? now(),
+                'meta'    => array_merge($record->meta ?? [], [
+                    'payment_method_id' => $request->paymentMethodId,
+                ]),
             ]);
         }
-
-        $record->update([
-            'status'  => 'completed',
-            'method'  => $request->input('method', $record->method),
-            'paid_at' => now(),
-            'meta'    => array_merge($record->meta ?? [], [
-                'payment_method_id' => $request->paymentMethodId,
-            ]),
-        ]);
 
         return response()->json([
             'id' => $record->reference,
@@ -97,9 +121,9 @@ class PaymentController extends Controller
             'description' => $record->description ?? 'Medical Service Payment',
             'date' => $record->paid_at?->toIso8601String() ?? now()->toIso8601String(),
             'paymentMethod' => [
-                'id' => $request->paymentMethodId ?? 'pm_cash',
+                'id' => $request->paymentMethodId ?? ('pm_' . $record->method),
                 'type' => $record->method,
-                'last4' => 'COD',
+                'last4' => $record->method === 'cash' ? 'COD' : 'ONL',
                 'brand' => $record->method,
             ],
             'receiptUrl' => url('/api/payments/receipt/' . $record->reference),
@@ -107,47 +131,61 @@ class PaymentController extends Controller
     }
 
     /**
-     * Get transaction history (Orders + Appointments)
+     * Get transaction history (deduplicated across Transactions and Orders).
      */
     public function history(Request $request)
     {
         $user = Auth::user();
-        $orders = Order::where('patient_id', $user ? $user->id : 1)
+        $recordedModels = Transaction::where('user_id', $user?->id)
+            ->latest()
+            ->get();
+
+        $linkedOrderIds = $recordedModels
+            ->where('payable_type', Order::class)
+            ->pluck('payable_id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $orders = Order::where('patient_id', $user?->id)
+            ->when(!empty($linkedOrderIds), fn ($q) => $q->whereNotIn('id', $linkedOrderIds))
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $recorded = Transaction::where('user_id', $user?->id)
-            ->latest()
-            ->get()
-            ->map(fn (Transaction $t) => [
-                'id' => $t->reference,
-                'amount' => (float)$t->amount,
-                'currency' => $t->currency,
-                'status' => $t->status,
-                'description' => $t->description ?? 'Medical Service',
-                'date' => ($t->paid_at ?? $t->created_at)->toIso8601String(),
-                'paymentMethod' => [
-                    'id' => 'pm_' . $t->method,
-                    'type' => $t->method,
-                    'last4' => 'COD',
-                    'brand' => $t->method,
-                ],
-                'receiptUrl' => url('/api/payments/receipt/' . $t->reference),
-            ]);
+        $recorded = $recordedModels->map(fn (Transaction $t) => [
+            'id' => $t->reference,
+            'amount' => (float)$t->amount,
+            'currency' => $t->currency,
+            'status' => $t->status,
+            'description' => $t->description ?? 'Medical Service',
+            'date' => ($t->paid_at ?? $t->created_at)->toIso8601String(),
+            'paymentMethod' => [
+                'id' => 'pm_' . $t->method,
+                'type' => $t->method,
+                'last4' => $t->method === 'cash' ? 'COD' : 'ONL',
+                'brand' => $t->method,
+            ],
+            'receiptUrl' => url('/api/payments/receipt/' . $t->reference),
+        ]);
 
-        $transactions = $orders->map(function($order) {
+        $transactions = $orders->map(function ($order) {
+            $orderStatus = ($order->payment_status === 'paid' || $order->status === 'completed')
+                ? 'completed'
+                : ($order->status === 'cancelled' || $order->status === 'rejected' ? 'failed' : 'pending');
+            $method = $order->payment_method ?: 'cash';
+
             return [
                 'id' => 'txn_ord_' . $order->id,
                 'amount' => (float)$order->total_price,
                 'currency' => 'IQD',
-                'status' => $order->status === 'cancelled' ? 'failed' : 'completed',
+                'status' => $orderStatus,
                 'description' => ucfirst($order->service_type) . ' Order #' . $order->id,
                 'date' => $order->created_at ? $order->created_at->toIso8601String() : now()->toIso8601String(),
                 'paymentMethod' => [
-                    'id' => 'pm_' . $order->payment_method,
-                    'type' => $order->payment_method,
-                    'last4' => 'COD',
-                    'brand' => $order->payment_method,
+                    'id' => 'pm_' . $method,
+                    'type' => $method,
+                    'last4' => $method === 'cash' ? 'COD' : 'ONL',
+                    'brand' => $method,
                 ],
                 'receiptUrl' => url('/api/payments/receipt/txn_ord_' . $order->id),
             ];
@@ -392,8 +430,8 @@ class PaymentController extends Controller
             'currency'         => $tx->currency,
             'items'            => $validated['items'] ?? [],
             'custom_parameter' => 'user:' . ($user?->id ?? 0) . '|method:' . $method,
-            'redirection_url'  => url('/payment/wayl/callback'),
-            'webhook_url'      => url('/api/payments/wayl/webhook'),
+            'redirection_url'  => $this->waylPublicUrl('/payment/wayl/callback'),
+            'webhook_url'      => $this->waylPublicUrl('/api/payments/wayl/webhook'),
             'webhook_secret'   => $webhookSecret,
         ]);
 
@@ -589,6 +627,18 @@ class PaymentController extends Controller
             'reference' => $reference,
             'status'    => $status,
         ]);
+    }
+
+    private function waylPublicUrl(string $path): string
+    {
+        $generated = url($path);
+        $host = (string) parse_url($generated, PHP_URL_HOST);
+
+        if ($host !== '' && !in_array($host, ['localhost', '127.0.0.1'], true) && str_starts_with($generated, 'http://')) {
+            return 'https://' . substr($generated, 7);
+        }
+
+        return $generated;
     }
 
     private function findWaylTransaction(string $referenceId): ?Transaction

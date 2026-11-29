@@ -406,4 +406,90 @@ class WaylPaymentTest extends TestCase
         $this->assertSame(1, AppNotification::where('user_id', $patient->id)->where('type', 'payment_confirmed')->count());
         $this->assertSame('paid', $order->fresh()->payment_status);
     }
+
+    public function test_wayl_security_prevents_confirm_bypass_replay_underpay_and_history_duplicates(): void
+    {
+        $patient = $this->createPatient('07501112301');
+        $ref = 'drroom_pending_wayl_sec_01';
+
+        Transaction::create([
+            'reference' => $ref,
+            'intent_id' => $ref,
+            'user_id'   => $patient->id,
+            'amount'    => 5000,
+            'currency'  => 'IQD',
+            'status'    => 'pending',
+            'method'    => 'fib',
+            'meta'      => ['provider' => 'wayl', 'is_online' => true],
+        ]);
+
+        Http::fake([
+            'https://api.thewayl.com/api/v1/links/*' => Http::response([
+                'data' => ['referenceId' => $ref, 'status' => 'Created', 'total' => 5000],
+            ], 200),
+        ]);
+
+        // 1. /payments/confirm must NOT force-complete an unpaid Wayl transaction
+        $this->actingAs($patient, 'sanctum')
+            ->postJson('/api/payments/confirm', ['paymentIntentId' => $ref])
+            ->assertStatus(422);
+
+        // 2. /payments/confirm must reject nonexistent intents (404)
+        $this->actingAs($patient, 'sanctum')
+            ->postJson('/api/payments/confirm', ['paymentIntentId' => 'pi_nonexistent_999'])
+            ->assertStatus(404);
+
+        // Mark Wayl tx completed for 5,000 IQD
+        Transaction::where('reference', $ref)->update(['status' => 'completed', 'paid_at' => now()]);
+
+        // 3. Underpayment: 5,000 IQD transaction cannot pay a 50,000 IQD order (422)
+        $this->actingAs($patient, 'sanctum')
+            ->postJson('/api/orders', [
+                'service_type'          => 'lab',
+                'subtotal'              => 50000,
+                'extra_fee'             => 0,
+                'total_price'           => 50000,
+                'payment_method'        => 'FIB',
+                'payment_status'        => 'paid',
+                'transaction_reference' => $ref,
+                'items'                 => [['name' => 'Panel', 'price' => 50000, 'quantity' => 1]],
+            ])
+            ->assertStatus(422);
+
+        // 4. Valid 5,000 IQD order succeeds once
+        $this->actingAs($patient, 'sanctum')
+            ->postJson('/api/orders', [
+                'service_type'          => 'lab',
+                'subtotal'              => 5000,
+                'extra_fee'             => 0,
+                'total_price'           => 5000,
+                'payment_method'        => 'FIB',
+                'payment_status'        => 'paid',
+                'transaction_reference' => $ref,
+                'items'                 => [['name' => 'Glucose', 'price' => 5000, 'quantity' => 1]],
+            ])
+            ->assertCreated();
+
+        // 5. Replaying same Wayl reference on a second order is rejected (422)
+        $this->actingAs($patient, 'sanctum')
+            ->postJson('/api/orders', [
+                'service_type'          => 'lab',
+                'subtotal'              => 5000,
+                'extra_fee'             => 0,
+                'total_price'           => 5000,
+                'payment_method'        => 'FIB',
+                'payment_status'        => 'paid',
+                'transaction_reference' => $ref,
+                'items'                 => [['name' => 'Replay', 'price' => 5000, 'quantity' => 1]],
+            ])
+            ->assertStatus(422);
+
+        // 6. /payments/history does not duplicate linked Transaction + Order
+        $hist = $this->actingAs($patient, 'sanctum')
+            ->getJson('/api/payments/history')
+            ->assertOk()
+            ->json('data');
+        $this->assertCount(1, $hist);
+        $this->assertSame($ref, $hist[0]['id']);
+    }
 }

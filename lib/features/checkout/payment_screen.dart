@@ -53,7 +53,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
     final intentCreated = await _paymentProvider.createPaymentIntent(
       amount: widget.amount,
-      currency: 'USD',
+      currency: 'IQD',
       description: widget.description,
       metadata: {
         ...widget.metadata,
