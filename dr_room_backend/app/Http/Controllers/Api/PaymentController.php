@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Appointment;
+use App\Models\Order;
+use App\Models\Transaction;
+use App\Services\WaylPaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use App\Models\Order;
-use App\Models\Appointment;
-use App\Models\Transaction;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class PaymentController extends Controller
@@ -253,5 +255,325 @@ class PaymentController extends Controller
             'status' => 'Paid',
             'issuedTo' => Auth::user() ? Auth::user()->name : 'Patient',
         ]);
+    }
+
+    /**
+     * Health check for Wayl gateway integration.
+     */
+    public function waylHealth(WaylPaymentService $wayl)
+    {
+        $res = $wayl->verifyAuthKey();
+
+        return response()->json([
+            'success'     => $res['ok'],
+            'configured'  => $wayl->isConfigured(),
+            'environment' => $wayl->environment(),
+            'message'     => $res['message'],
+        ], $res['ok'] ? 200 : ($res['status'] >= 400 ? $res['status'] : 502));
+    }
+
+    /**
+     * Create a hosted Wayl checkout session and persist a pending Transaction.
+     */
+    public function waylCreateLink(Request $request, WaylPaymentService $wayl)
+    {
+        $validated = $request->validate([
+            'amount'         => 'required|numeric|min:1',
+            'currency'       => 'nullable|string|max:8',
+            'title'          => 'nullable|string|max:120',
+            'description'    => 'nullable|string|max:255',
+            'payment_method' => 'nullable|string|max:64',
+            'order_id'       => 'nullable|integer|exists:orders,id',
+            'items'          => 'nullable|array',
+            'customer_phone' => 'nullable|string|max:32',
+        ]);
+
+        if (! $wayl->isConfigured()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'خزمەتگوزاری پارەدانی ئۆنلاینی Wayl لەسەر سێرڤەر ڕێکنەخراوە',
+            ], 503);
+        }
+
+        $user = Auth::user();
+        $referenceId = 'drroom_' . ($user?->id ?? 0) . '_' . now()->format('YmdHis') . '_' . Str::lower(Str::random(6));
+        $method = Transaction::normalizeMethod($validated['payment_method'] ?? 'wayl', 'wayl');
+        if ($method === 'cash') {
+            $method = 'wayl';
+        }
+        $totalIqd = max(1, (int) round((float) $validated['amount']));
+        $title = trim((string) ($validated['title'] ?? $validated['description'] ?? 'DrRoom Medical Service'));
+        $webhookSecret = $wayl->webhookSecret();
+
+        $tx = Transaction::create([
+            'reference'    => $referenceId,
+            'intent_id'    => $referenceId,
+            'user_id'      => $user?->id,
+            'amount'       => $totalIqd,
+            'currency'     => strtoupper((string) ($validated['currency'] ?? 'IQD')),
+            'status'       => 'pending',
+            'method'       => $method,
+            'description'  => mb_substr($title, 0, 255),
+            'payable_type' => ! empty($validated['order_id']) ? Order::class : null,
+            'payable_id'   => $validated['order_id'] ?? null,
+            'meta'         => [
+                'provider'       => 'wayl',
+                'gateway_choice' => $validated['payment_method'] ?? $method,
+                'customer_phone' => $validated['customer_phone'] ?? $user?->phone,
+                'webhook_secret' => $webhookSecret,
+                'is_online'      => true,
+            ],
+        ]);
+
+        $res = $wayl->createLink([
+            'reference_id'     => $referenceId,
+            'amount'           => $totalIqd,
+            'title'            => $title,
+            'currency'         => $tx->currency,
+            'items'            => $validated['items'] ?? [],
+            'custom_parameter' => 'user:' . ($user?->id ?? 0) . '|method:' . $method,
+            'redirection_url'  => url('/payment/wayl/callback?reference=' . urlencode($referenceId)),
+            'webhook_url'      => url('/api/payments/wayl/webhook'),
+            'webhook_secret'   => $webhookSecret,
+        ]);
+
+        if (! $res['ok']) {
+            $tx->update([
+                'status' => 'failed',
+                'meta'   => array_merge($tx->meta ?? [], [
+                    'wayl_error' => $res['message'],
+                    'wayl_raw'   => $res['raw'] ?? null,
+                ]),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => $res['message'],
+            ], $res['status'] >= 400 && $res['status'] < 600 ? $res['status'] : 502);
+        }
+
+        $tx->update([
+            'meta' => array_merge($tx->meta ?? [], [
+                'wayl_id'     => $res['wayl_id'],
+                'wayl_code'   => $res['code'],
+                'wayl_url'    => $res['url'],
+                'wayl_status' => $res['wayl_status'],
+            ]),
+        ]);
+
+        return response()->json([
+            'success'      => true,
+            'reference_id' => $referenceId,
+            'payment_url'  => $res['url'],
+            'wayl_id'      => $res['wayl_id'],
+            'status'       => $tx->status,
+            'wayl_status'  => $res['wayl_status'],
+            'amount'       => (int) $tx->amount,
+            'currency'     => $tx->currency,
+        ], 201);
+    }
+
+    /**
+     * Poll Wayl for link status and synchronize local Transaction + Order.
+     */
+    public function waylStatus(Request $request, string $referenceId, WaylPaymentService $wayl)
+    {
+        $tx = $this->findWaylTransaction($referenceId);
+        if (! $tx) {
+            return response()->json(['success' => false, 'message' => 'Transaction not found.'], 404);
+        }
+
+        $user = Auth::user();
+        if ((int) $tx->user_id !== (int) $user?->id && ($user?->role ?? '') !== 'admin') {
+            return response()->json(['success' => false, 'message' => 'Forbidden.'], 403);
+        }
+
+        if ($tx->status !== 'completed') {
+            $res = $wayl->getLink($referenceId);
+            if (! $res['ok']) {
+                return response()->json([
+                    'success'      => false,
+                    'reference_id' => $referenceId,
+                    'status'       => $tx->status,
+                    'paid'         => false,
+                    'failed'       => $tx->status === 'failed',
+                    'message'      => $res['message'],
+                ], $res['status'] >= 400 ? $res['status'] : 502);
+            }
+
+            $tx = $this->syncWaylTransaction(
+                $tx,
+                (string) $res['wayl_status'],
+                $res['payment_method'] ?? null,
+                (array) ($res['raw'] ?? []),
+                $res['completed_at'] ?? null,
+                $wayl
+            );
+        }
+
+        return response()->json([
+            'success'        => true,
+            'reference_id'   => $tx->reference,
+            'status'         => $tx->status,
+            'wayl_status'    => $tx->meta['wayl_status'] ?? $tx->status,
+            'paid'           => $tx->status === 'completed',
+            'failed'         => $tx->status === 'failed',
+            'payment_method' => $tx->meta['wayl_payment_method'] ?? $tx->method,
+            'amount'         => (float) $tx->amount,
+            'currency'       => $tx->currency,
+            'completed_at'   => $tx->paid_at?->toIso8601String(),
+        ]);
+    }
+
+    /**
+     * Mark a pending Wayl checkout attempt as cancelled when closed by the user.
+     */
+    public function waylCancel(Request $request, string $referenceId)
+    {
+        $tx = $this->findWaylTransaction($referenceId);
+        if (! $tx) {
+            return response()->json(['success' => false, 'message' => 'Transaction not found.'], 404);
+        }
+
+        $user = Auth::user();
+        if ((int) $tx->user_id !== (int) $user?->id && ($user?->role ?? '') !== 'admin') {
+            return response()->json(['success' => false, 'message' => 'Forbidden.'], 403);
+        }
+
+        if ($tx->status !== 'completed') {
+            $tx->update([
+                'status' => 'failed',
+                'meta'   => array_merge($tx->meta ?? [], [
+                    'wayl_status'       => 'Cancelled',
+                    'cancelled_by_user' => true,
+                ]),
+            ]);
+        }
+
+        return response()->json([
+            'success'      => true,
+            'reference_id' => $tx->reference,
+            'status'       => $tx->status,
+        ]);
+    }
+
+    /**
+     * Receive signed Wayl webhook callbacks (x-wayl-signature-256).
+     */
+    public function waylWebhook(Request $request, WaylPaymentService $wayl)
+    {
+        $rawBody = $request->getContent();
+        $signature = $request->header('x-wayl-signature-256') ?? $request->header('X-WAYL-SIGNATURE-256');
+        $payload = json_decode($rawBody, true);
+        if (! is_array($payload)) {
+            $payload = $request->all();
+        }
+
+        $data = is_array($payload['data'] ?? null) ? $payload['data'] : $payload;
+        $referenceId = (string) ($data['referenceId'] ?? $payload['referenceId'] ?? '');
+        $tx = $referenceId !== '' ? $this->findWaylTransaction($referenceId) : null;
+        $secretOverride = $tx?->meta['webhook_secret'] ?? null;
+
+        if (! $wayl->verifyWebhookSignature($rawBody, $signature, is_string($secretOverride) ? $secretOverride : null)) {
+            return response()->json(['success' => false, 'message' => 'Invalid webhook signature.'], 401);
+        }
+
+        if (! $tx) {
+            return response()->json(['received' => true, 'matched' => false]);
+        }
+
+        $waylStatus = (string) ($data['status'] ?? $payload['status'] ?? '');
+        $waylMethod = $data['paymentMethod'] ?? $payload['paymentMethod'] ?? null;
+        $completedAt = $data['completedAt'] ?? $payload['completedAt'] ?? null;
+
+        $tx = $this->syncWaylTransaction($tx, $waylStatus, $waylMethod, $payload, $completedAt, $wayl);
+
+        return response()->json([
+            'received'     => true,
+            'matched'      => true,
+            'reference_id' => $tx->reference,
+            'status'       => $tx->status,
+        ]);
+    }
+
+    /**
+     * Render Wayl browser/WebView redirection landing page.
+     */
+    public function waylCallback(Request $request, WaylPaymentService $wayl)
+    {
+        $reference = trim((string) ($request->query('reference') ?? $request->query('referenceId') ?? ''));
+        $status = 'pending';
+
+        if ($reference !== '') {
+            $tx = $this->findWaylTransaction($reference);
+            if ($tx) {
+                if ($tx->status !== 'completed' && $wayl->isConfigured()) {
+                    $res = $wayl->getLink($reference);
+                    if ($res['ok']) {
+                        $tx = $this->syncWaylTransaction(
+                            $tx,
+                            (string) $res['wayl_status'],
+                            $res['payment_method'] ?? null,
+                            (array) ($res['raw'] ?? []),
+                            $res['completed_at'] ?? null,
+                            $wayl
+                        );
+                    }
+                }
+                $status = $tx->status;
+            }
+        }
+
+        return response()->view('payments.wayl-callback', [
+            'reference' => $reference,
+            'status'    => $status,
+        ]);
+    }
+
+    private function findWaylTransaction(string $referenceId): ?Transaction
+    {
+        return Transaction::where('reference', $referenceId)
+            ->orWhere('intent_id', $referenceId)
+            ->first();
+    }
+
+    private function syncWaylTransaction(
+        Transaction $tx,
+        string $waylStatus,
+        ?string $waylPaymentMethod,
+        array $rawPayload,
+        ?string $completedAt,
+        WaylPaymentService $wayl
+    ): Transaction {
+        return DB::transaction(function () use ($tx, $waylStatus, $waylPaymentMethod, $rawPayload, $completedAt, $wayl) {
+            $locked = Transaction::whereKey($tx->id)->lockForUpdate()->firstOrFail();
+            $mapped = $wayl->mapStatus($waylStatus);
+
+            $nextStatus = $locked->status === 'completed' ? 'completed' : $mapped;
+            $paidAt = $locked->paid_at;
+            if ($nextStatus === 'completed' && ! $paidAt) {
+                $paidAt = $completedAt ? \Illuminate\Support\Carbon::parse($completedAt) : now();
+            }
+
+            $locked->update([
+                'status'  => $nextStatus,
+                'paid_at' => $paidAt,
+                'meta'    => array_merge($locked->meta ?? [], [
+                    'wayl_status'         => $waylStatus,
+                    'wayl_payment_method' => $waylPaymentMethod ?? ($locked->meta['wayl_payment_method'] ?? null),
+                    'wayl_completed_at'   => $completedAt ?? ($locked->meta['wayl_completed_at'] ?? null),
+                    'wayl_last_payload'   => $rawPayload,
+                ]),
+            ]);
+
+            if ($nextStatus === 'completed' && $locked->payable_type === Order::class && $locked->payable_id) {
+                $order = Order::find($locked->payable_id);
+                if ($order && \Illuminate\Support\Facades\Schema::hasColumn('orders', 'payment_status')) {
+                    $order->update(['payment_status' => 'paid']);
+                }
+            }
+
+            return $locked->fresh();
+        });
     }
 }

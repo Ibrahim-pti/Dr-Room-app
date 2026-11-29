@@ -10,8 +10,8 @@ import '../../core/providers/order_provider.dart';
 import '../../core/providers/checkout_provider.dart';
 import '../../core/providers/cart_provider.dart';
 import '../../core/services/service_fee_service.dart';
-import '../../core/services/rasedi_payment_service.dart';
-import 'rasedi_checkout_screen.dart';
+import '../../core/services/wayl_payment_service.dart';
+import 'wayl_checkout_screen.dart';
 
 class CheckoutSummaryScreen extends StatefulWidget {
   const CheckoutSummaryScreen({super.key});
@@ -510,11 +510,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
                   Consumer<CheckoutProvider>(
                     builder: (context, checkoutProvider, child) {
                       final method = checkoutProvider.selectedPaymentMethod;
-                      final bool isCash = method == 'Cash on Delivery' ||
-                          method == 'کاش لەکاتی وەرگرتن' ||
-                          method == 'کاش لەکاتی وەرگرتندا' ||
-                          method == 'کاش' ||
-                          method.toLowerCase().contains('cash');
+                      final bool isCash = !WaylPaymentService.isOnlineMethod(method);
 
                       return Container(
                         padding: const EdgeInsets.all(16),
@@ -618,18 +614,26 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
                                 // Calculate discounted total if coupon is applied
                                 final effectiveTotal = ((cartProvider.total - _couponDiscount) < 0 ? 0.0 : (cartProvider.total - _couponDiscount));
 
-                                // Check if selected payment method uses Rasedi Gateway
+                                // Route any online payment method through DrRoom's Wayl gateway
                                 final selectedMethod = checkoutProvider.selectedPaymentMethod;
-                                final gateway = RasediPaymentService.mapMethodToGateway(selectedMethod);
                                 String? transactionRef;
 
-                                if (gateway != null) {
-                                  final result = await RasediCheckoutScreen.startPayment(
+                                if (WaylPaymentService.isOnlineMethod(selectedMethod)) {
+                                  final waylItems = cartProvider.items
+                                      .map((e) => <String, dynamic>{
+                                            'name': e.name,
+                                            'price': e.price,
+                                            'quantity': e.quantity,
+                                          })
+                                      .toList();
+
+                                  final result = await WaylCheckoutScreen.startPayment(
                                     context,
                                     amount: effectiveTotal,
                                     title: 'DrRoom - ${cartProvider.serviceType ?? 'Medical'}',
                                     description: cartProvider.items.map((e) => e.name).join('، '),
-                                    gateway: gateway,
+                                    paymentMethod: selectedMethod,
+                                    items: waylItems,
                                     customerPhone: cartProvider.patientDetails?['phone']?.toString(),
                                   );
 

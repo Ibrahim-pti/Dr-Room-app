@@ -5,9 +5,9 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import '../providers/cart_provider.dart';
 import '../../../core/utils/api_client.dart';
-import '../../../core/services/rasedi_payment_service.dart';
+import '../../../core/services/wayl_payment_service.dart';
 import '../../../core/services/service_fee_service.dart';
-import '../../checkout/rasedi_checkout_screen.dart';
+import '../../checkout/wayl_checkout_screen.dart';
 import '../widgets/checkout_step_indicator.dart';
 
 class PharmacyPaymentScreen extends ConsumerStatefulWidget {
@@ -46,16 +46,24 @@ class _PharmacyPaymentScreenState extends ConsumerState<PharmacyPaymentScreen> {
     final serviceFee = ServiceFeeService.instance.currentFee;
     final finalTotal = cartState.total + serviceFee;
 
-    final gateway = RasediPaymentService.mapMethodToGateway(_selectedPaymentMethod);
     String? transactionRef;
 
-    if (gateway != null) {
-      final result = await RasediCheckoutScreen.startPayment(
+    if (WaylPaymentService.isOnlineMethod(_selectedPaymentMethod)) {
+      final waylItems = cartState.items
+          .map((item) => <String, dynamic>{
+                'name': item.medication.name,
+                'price': item.unitPrice,
+                'quantity': item.quantity,
+              })
+          .toList();
+
+      final result = await WaylCheckoutScreen.startPayment(
         context,
         amount: finalTotal,
         title: 'DrRoom - داواکاری دەرمانخانە',
         description: cartState.items.map((item) => item.medication.name).join('، '),
-        gateway: gateway,
+        paymentMethod: _selectedPaymentMethod,
+        items: waylItems,
         customerPhone: widget.phone,
       );
 
@@ -306,6 +314,7 @@ class _PharmacyPaymentScreenState extends ConsumerState<PharmacyPaymentScreen> {
                   _buildPaymentOption('fastpay', 'فاستپەی (FastPay)', Iconsax.wallet_2_copy, 'پارەدانی پارێزراو لە ڕێگەی جزدانی FastPay'),
                   _buildPaymentOption('zaincash', 'زەین کاش (ZainCash)', Iconsax.mobile, 'پارەدان لە ڕێگەی ئەپ و جزدانی ZainCash'),
                   _buildPaymentOption('qi_card', 'کی کارد و ماستەرکارت / ڤیزا (Qi Card)', Iconsax.card_copy, 'پارەدانی ڕاستەوخۆ بە کی کارد یان کارتی بانکی'),
+                  _buildPaymentOption('wayl', 'پارەدانی ئۆنلاین (Wayl)', Iconsax.global, 'هەموو کارت و جزدانە ئەلیکترۆنییەکان لە ڕێگەی Wayl'),
                   
                   const SizedBox(height: 24),
                   Text('Payment Summary', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF111827))),

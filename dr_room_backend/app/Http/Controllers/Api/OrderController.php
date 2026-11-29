@@ -217,6 +217,21 @@ class OrderController extends Controller
             if (\Illuminate\Support\Facades\Schema::hasColumn('orders', 'service_fee')) {
                 $orderData['service_fee'] = $serviceFee;
             }
+            $normMethod = \App\Models\Transaction::normalizeMethod($request->payment_method, 'cash');
+            $existingTx = $request->filled('transaction_reference')
+                ? \App\Models\Transaction::where(function ($q) use ($request) {
+                    $q->where('reference', $request->transaction_reference)
+                      ->orWhere('intent_id', $request->transaction_reference);
+                })->lockForUpdate()->first()
+                : null;
+
+            $isOnline = $request->filled('transaction_reference') || ($normMethod !== 'cash');
+            $isPaidOnline = ($existingTx && $existingTx->status === 'completed')
+                || strtolower((string) $request->payment_status) === 'paid';
+            if (\Illuminate\Support\Facades\Schema::hasColumn('orders', 'payment_status')) {
+                $orderData['payment_status'] = $isPaidOnline ? 'paid' : 'pending';
+            }
+
             $order = Order::create($orderData);
 
             foreach ($request->items as $item) {
@@ -230,45 +245,47 @@ class OrderController extends Controller
                 ]);
             }
 
-            // Normalize payment method
-            $rawMethod = strtolower($request->payment_method ?? 'cash');
-            $normMethod = 'cash';
-            if (str_contains($rawMethod, 'fib')) {
-                $normMethod = 'fib';
-            } elseif (str_contains($rawMethod, 'fastpay')) {
-                $normMethod = 'fastpay';
-            } elseif (str_contains($rawMethod, 'zain')) {
-                $normMethod = 'zaincash';
-            } elseif (str_contains($rawMethod, 'qi')) {
-                $normMethod = 'qi_card';
-            } elseif (str_contains($rawMethod, 'card')) {
-                $normMethod = 'card';
-            } elseif (str_contains($rawMethod, 'wallet')) {
-                $normMethod = 'wallet';
+            $txStatus = $isPaidOnline ? 'completed' : ($isOnline ? 'completed' : ($order->status === 'completed' ? 'completed' : 'pending'));
+            $txDesc = ucfirst($order->service_type ?? 'Medical') . ' Order #' . $order->id . ' (' . ($normMethod === 'cash' ? 'کاش' : (\App\Models\Transaction::METHOD_LABELS[$normMethod] ?? $normMethod)) . ')';
+
+            if ($existingTx && ((int) $existingTx->user_id === (int) Auth::id() || $existingTx->user_id === null)) {
+                $existingTx->update([
+                    'user_id'      => $existingTx->user_id ?? Auth::id(),
+                    'status'       => $existingTx->status === 'completed' ? 'completed' : $txStatus,
+                    'method'       => $normMethod !== 'cash' ? $normMethod : $existingTx->method,
+                    'description'  => $txDesc,
+                    'payable_type' => \App\Models\Order::class,
+                    'payable_id'   => $order->id,
+                    'paid_at'      => $existingTx->paid_at ?? ($txStatus === 'completed' ? now() : null),
+                    'meta'         => array_merge($existingTx->meta ?? [], [
+                        'gateway'        => $request->payment_method ?? $normMethod,
+                        'wayl_reference' => $request->transaction_reference,
+                        'is_online'      => $isOnline,
+                    ]),
+                ]);
+            } else {
+                $txRef = $request->transaction_reference
+                    ?? (($normMethod === 'cash' ? 'CSH-' : 'ONL-') . date('Ymd') . '-' . strtoupper(\Illuminate\Support\Str::random(5)) . '-' . $order->id);
+
+                \App\Models\Transaction::create([
+                    'reference'    => $txRef,
+                    'user_id'      => Auth::id(),
+                    'amount'       => (float)$order->total_price,
+                    'currency'     => 'IQD',
+                    'status'       => $txStatus,
+                    'method'       => $normMethod,
+                    'description'  => $txDesc,
+                    'payable_type' => \App\Models\Order::class,
+                    'payable_id'   => $order->id,
+                    'paid_at'      => $txStatus === 'completed' ? now() : null,
+                    'meta'         => [
+                        'gateway'          => $request->payment_method ?? $normMethod,
+                        'wayl_reference'   => $request->transaction_reference,
+                        'rasedi_reference' => $request->transaction_reference,
+                        'is_online'        => $isOnline,
+                    ],
+                ]);
             }
-
-            $isOnline = $request->filled('transaction_reference') || ($normMethod !== 'cash');
-            $txStatus = $isOnline ? 'completed' : ($order->status === 'completed' ? 'completed' : 'pending');
-            $txRef = $request->transaction_reference 
-                ?? (($normMethod === 'cash' ? 'CSH-' : 'ONL-') . date('Ymd') . '-' . strtoupper(\Illuminate\Support\Str::random(5)) . '-' . $order->id);
-
-            \App\Models\Transaction::create([
-                'reference'    => $txRef,
-                'user_id'      => Auth::id(),
-                'amount'       => (float)$order->total_price,
-                'currency'     => 'IQD',
-                'status'       => $txStatus,
-                'method'       => $normMethod,
-                'description'  => ucfirst($order->service_type ?? 'Medical') . ' Order #' . $order->id . ' (' . ($normMethod === 'cash' ? 'کاش' : \App\Models\Transaction::METHOD_LABELS[$normMethod] ?? $normMethod) . ')',
-                'payable_type' => \App\Models\Order::class,
-                'payable_id'   => $order->id,
-                'paid_at'      => $txStatus === 'completed' ? now() : null,
-                'meta'         => [
-                    'gateway'          => $request->payment_method ?? $normMethod,
-                    'rasedi_reference' => $request->transaction_reference,
-                    'is_online'        => $isOnline,
-                ],
-            ]);
 
             DB::commit();
 

@@ -260,6 +260,10 @@ Route::get('/privacy-policy', function () {
     return view('privacy');
 })->name('privacy.policy');
 
+// Wayl Payment Checkout Redirect Page
+Route::get('/payment/wayl/callback', [\App\Http\Controllers\Api\PaymentController::class, 'waylCallback'])
+    ->name('payment.wayl.callback');
+
 // Signed Official Branded Lab Report (viewable/printable with logo, stamp, watermark & signature)
 Route::get('/reports/lab/{result}/official', [\App\Http\Controllers\Web\LabResultController::class, 'officialReport'])
     ->name('reports.lab.official')

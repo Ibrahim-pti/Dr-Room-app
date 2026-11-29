@@ -229,6 +229,22 @@ class PaymentMethodScreen extends StatelessWidget {
                           'Qi Card',
                         ),
                       ),
+                      const SizedBox(height: 12),
+
+                      // ── Option 6: Wayl Online Gateway ──
+                      _buildPaymentOption(
+                        context: context,
+                        cardBg: cardBg,
+                        borderColor: borderColor,
+                        isDark: isDark,
+                        title: 'Wayl Online (کارت و جزدانی ئەلیکترۆنی)',
+                        imageAsset: 'assets/images/wayl_logo.png',
+                        fallbackIcon: Iconsax.global,
+                        isSelected: selectedMethod == 'Wayl Online',
+                        onTap: () => checkoutProvider.selectPaymentMethod(
+                          'Wayl Online',
+                        ),
+                      ),
                     ],
                   ),
                 ),

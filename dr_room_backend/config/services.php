@@ -86,4 +86,13 @@ return [
         'credentials' => env('FCM_CREDENTIALS', 'storage/app/firebase-service-account.json'),
     ],
 
+    // Wayl online payment gateway (https://api.thewayl.com) — Iraqi cards &
+    // wallets (Qi Card, Visa/MasterCard, FIB, FastPay, ZainCash).
+    'wayl' => [
+        'api_key'        => env('WAYL_API_KEY'),
+        'base_url'       => env('WAYL_BASE_URL', 'https://api.thewayl.com'),
+        'env'            => env('WAYL_ENV', 'live'),
+        'webhook_secret' => env('WAYL_WEBHOOK_SECRET'),
+    ],
+
 ];

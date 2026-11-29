@@ -56,6 +56,9 @@ Route::get('/doctors/{id}/availability', [AppointmentBookingController::class, '
 Route::get('/global-search', [GlobalSearchController::class, 'search']);
 Route::get('/coupons/availability', [\App\Http\Controllers\Api\CouponController::class, 'availability']);
 
+// ─── Wayl Payment Webhook (signed via x-wayl-signature-256) ──────────────
+Route::post('/payments/wayl/webhook', [\App\Http\Controllers\Api\PaymentController::class, 'waylWebhook']);
+
 // ─── Medicine reference info (openFDA — free, no API key) ─────────────
 Route::get('/medicines/lookup', [\App\Http\Controllers\Api\MedicineInfoController::class, 'lookup']);
 
@@ -146,6 +149,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/pills/identify', [\App\Http\Controllers\Api\PillIdentifierController::class, 'identify']);
 
     // ─── Patient: Payments ─────────────────────────────────────────────────
+    Route::post('/payments/wayl/create-link', [\App\Http\Controllers\Api\PaymentController::class, 'waylCreateLink']);
+    Route::get('/payments/wayl/status/{referenceId}', [\App\Http\Controllers\Api\PaymentController::class, 'waylStatus']);
+    Route::post('/payments/wayl/cancel/{referenceId}', [\App\Http\Controllers\Api\PaymentController::class, 'waylCancel']);
+    Route::get('/payments/wayl/health', [\App\Http\Controllers\Api\PaymentController::class, 'waylHealth']);
     Route::post('/payments/create-intent', [\App\Http\Controllers\Api\PaymentController::class, 'createIntent']);
     Route::post('/payments/confirm', [\App\Http\Controllers\Api\PaymentController::class, 'confirm']);
     Route::get('/payments/history', [\App\Http\Controllers\Api\PaymentController::class, 'history']);
