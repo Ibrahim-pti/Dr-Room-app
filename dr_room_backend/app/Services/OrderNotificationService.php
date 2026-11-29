@@ -431,6 +431,41 @@ class OrderNotificationService
     }
 
     /**
+     * Send AppNotification & Firebase FCM push when a Wayl online payment completes.
+     */
+    public static function notifyPaymentCompleted(\App\Models\Transaction $tx, ?Order $order = null): void
+    {
+        if (! $tx->user_id) {
+            return;
+        }
+
+        $amountFormatted = number_format((float) $tx->amount, 0);
+        $method = (string) ($tx->meta['wayl_payment_method'] ?? $tx->method ?? 'Wayl');
+        $orderRef = $order ? " #{$order->id}" : '';
+
+        self::sendBatch([$tx->user_id], [
+            'title'      => 'پارەدانی ئۆنلاین سەرکەوتوو بوو 💳',
+            'title_ar'   => 'تم تأكيد الدفع الإلكتروني بنجاح 💳',
+            'title_en'   => 'Online Payment Confirmed 💳',
+            'message'    => "بڕی {$amountFormatted} IQD بۆ داواکاری{$orderRef} لە ڕێگەی {$method} بە سەرکەوتوویی وەرگیرا.",
+            'message_ar' => "تم استلام مبلغ {$amountFormatted} IQD للطلب{$orderRef} عبر {$method} بنجاح.",
+            'message_en' => "Payment of {$amountFormatted} IQD for order{$orderRef} via {$method} succeeded.",
+            'type'       => 'payment_confirmed',
+            'data'       => [
+                'target'       => $order ? 'order_details' : 'home',
+                'order_id'     => $order?->id,
+                'reference'    => $tx->reference,
+                'payment_method' => $method,
+            ],
+        ], [
+            'target'    => $order ? 'order_details' : 'home',
+            'order_id'  => $order ? (string) $order->id : '',
+            'reference' => (string) $tx->reference,
+            'type'      => 'payment_confirmed',
+        ]);
+    }
+
+    /**
      * Notify patient, admins/staff, and any directly assigned provider when a new order is placed.
      */
     public static function notifyOrderCreated(Order $order): void

@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\AppNotification;
+use App\Models\DeviceToken;
 use App\Models\Order;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\FcmService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Hash;
@@ -111,6 +114,7 @@ class WaylPaymentTest extends TestCase
         $this->assertSame(25000, $lineSum);
         $this->assertStringContainsString('/api/payments/wayl/webhook', $capturedPayload['webhookUrl']);
         $this->assertStringContainsString('/payment/wayl/callback', $capturedPayload['redirectionUrl']);
+        $this->assertStringNotContainsString('?reference=', $capturedPayload['redirectionUrl']);
 
         $tx = Transaction::where('reference', $referenceId)->firstOrFail();
         $this->assertSame('pending', $tx->status);
@@ -316,7 +320,7 @@ class WaylPaymentTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status', 'failed');
 
-        $this->get('/payment/wayl/callback?reference=' . $ref)
+        $this->get('/payment/wayl/callback?referenceId=' . $ref . '&orderid=cmx_test_1')
             ->assertOk()
             ->assertSee($ref);
 
@@ -327,5 +331,79 @@ class WaylPaymentTest extends TestCase
                 'title'  => 'Test',
             ])
             ->assertStatus(503);
+    }
+
+    public function test_wayl_completion_for_fib_and_qicard_fires_firebase_notification_once(): void
+    {
+        $secret = 'drroom_webhook_secret_123';
+        Config::set('services.wayl.webhook_secret', $secret);
+
+        $patient = $this->createPatient('07501112300');
+        DeviceToken::create([
+            'user_id'  => $patient->id,
+            'token'    => 'fcm_device_token_patient_1',
+            'platform' => 'android',
+        ]);
+
+        $fcmMock = $this->mock(FcmService::class);
+        $fcmMock->shouldReceive('sendToUsers')
+            ->once()
+            ->withArgs(function ($userIds, $title, $body, $data) use ($patient) {
+                return $userIds === [$patient->id]
+                    && str_contains($title, 'پارەدانی ئۆنلاین')
+                    && ($data['type'] ?? '') === 'payment_confirmed';
+            })
+            ->andReturn(['sent' => 1, 'failed' => 0, 'invalid' => []]);
+
+        $order = Order::create([
+            'patient_id'     => $patient->id,
+            'service_type'   => 'lab',
+            'subtotal'       => 35000,
+            'extra_fee'      => 0,
+            'total_price'    => 35000,
+            'status'         => 'pending',
+            'payment_status' => 'pending',
+            'payment_method' => 'FIB',
+        ]);
+
+        $ref = 'drroom_fcm_fib_01';
+        Transaction::create([
+            'reference'    => $ref,
+            'intent_id'    => $ref,
+            'user_id'      => $patient->id,
+            'amount'       => 35000,
+            'currency'     => 'IQD',
+            'status'       => 'pending',
+            'method'       => 'fib',
+            'payable_type' => Order::class,
+            'payable_id'   => $order->id,
+            'meta'         => ['webhook_secret' => $secret],
+        ]);
+
+        $rawBody = json_encode([
+            'event' => 'link.status_changed',
+            'data'  => [
+                'referenceId'   => $ref,
+                'status'        => 'Complete',
+                'paymentMethod' => 'FIB',
+                'total'         => 35000,
+            ],
+        ]);
+        $sig = hash_hmac('sha256', $rawBody, $secret);
+
+        // First completion webhook fires AppNotification + FCM once
+        $this->call('POST', '/api/payments/wayl/webhook', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_WAYL_SIGNATURE_256' => $sig,
+        ], $rawBody)->assertOk();
+
+        // Duplicate webhook is idempotent and must NOT send a second FCM push
+        $this->call('POST', '/api/payments/wayl/webhook', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_WAYL_SIGNATURE_256' => $sig,
+        ], $rawBody)->assertOk();
+
+        $this->assertSame(1, AppNotification::where('user_id', $patient->id)->where('type', 'payment_confirmed')->count());
+        $this->assertSame('paid', $order->fresh()->payment_status);
     }
 }

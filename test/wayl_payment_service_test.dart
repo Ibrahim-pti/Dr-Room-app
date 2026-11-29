@@ -40,6 +40,18 @@ void main() {
         'ref_999',
       );
       expect(
+        WaylPaymentService.extractReferenceFromUrl(
+          'https://sys.shaqamonline.org/payment/wayl/callback/?referenceId=drroom_1_xyz&orderid=cmx2a',
+        ),
+        'drroom_1_xyz',
+      );
+      expect(
+        WaylPaymentService.extractReferenceFromUrl(
+          'https://sys.shaqamonline.org/payment/wayl/callback?reference=ref_slash/?referenceId=ref_slash',
+        ),
+        'ref_slash',
+      );
+      expect(
         WaylPaymentService.extractReferenceFromUrl('https://checkout.thewayl.com/pay/XYZ'),
         isNull,
       );

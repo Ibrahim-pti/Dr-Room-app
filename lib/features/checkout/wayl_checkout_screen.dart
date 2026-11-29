@@ -152,6 +152,27 @@ class _WaylCheckoutScreenState extends State<WaylCheckoutScreen> {
 
   Future<void> _launchExternalUrl(String url) async {
     try {
+      if (url.startsWith('intent://')) {
+        final schemeMatch = RegExp(r'scheme=([^;]+)').firstMatch(url);
+        final fallbackMatch = RegExp(r'S\.browser_fallback_url=([^;]+)').firstMatch(url);
+        if (schemeMatch != null) {
+          final scheme = schemeMatch.group(1)!;
+          final body = url.substring('intent://'.length).split('#Intent').first;
+          final converted = Uri.tryParse('$scheme://$body');
+          if (converted != null && await canLaunchUrl(converted)) {
+            await launchUrl(converted, mode: LaunchMode.externalApplication);
+            return;
+          }
+        }
+        if (fallbackMatch != null) {
+          final fallback = Uri.tryParse(Uri.decodeComponent(fallbackMatch.group(1)!));
+          if (fallback != null) {
+            await launchUrl(fallback, mode: LaunchMode.externalApplication);
+            return;
+          }
+        }
+      }
+
       await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     } catch (e) {
       debugPrint('Failed to launch external wallet URL: $e');

@@ -332,7 +332,7 @@ class PaymentController extends Controller
             'currency'         => $tx->currency,
             'items'            => $validated['items'] ?? [],
             'custom_parameter' => 'user:' . ($user?->id ?? 0) . '|method:' . $method,
-            'redirection_url'  => url('/payment/wayl/callback?reference=' . urlencode($referenceId)),
+            'redirection_url'  => url('/payment/wayl/callback'),
             'webhook_url'      => url('/api/payments/wayl/webhook'),
             'webhook_secret'   => $webhookSecret,
         ]);
@@ -501,7 +501,8 @@ class PaymentController extends Controller
      */
     public function waylCallback(Request $request, WaylPaymentService $wayl)
     {
-        $reference = trim((string) ($request->query('reference') ?? $request->query('referenceId') ?? ''));
+        $rawRef = trim((string) ($request->query('referenceId') ?? $request->query('reference') ?? ''));
+        $reference = $rawRef !== '' ? (strtok($rawRef, '/?') ?: $rawRef) : '';
         $status = 'pending';
 
         if ($reference !== '') {
@@ -545,11 +546,12 @@ class PaymentController extends Controller
         ?string $completedAt,
         WaylPaymentService $wayl
     ): Transaction {
-        return DB::transaction(function () use ($tx, $waylStatus, $waylPaymentMethod, $rawPayload, $completedAt, $wayl) {
+        [$updatedTx, $justCompleted, $linkedOrder] = DB::transaction(function () use ($tx, $waylStatus, $waylPaymentMethod, $rawPayload, $completedAt, $wayl) {
             $locked = Transaction::whereKey($tx->id)->lockForUpdate()->firstOrFail();
+            $wasCompleted = $locked->status === 'completed';
             $mapped = $wayl->mapStatus($waylStatus);
 
-            $nextStatus = $locked->status === 'completed' ? 'completed' : $mapped;
+            $nextStatus = $wasCompleted ? 'completed' : $mapped;
             $paidAt = $locked->paid_at;
             if ($nextStatus === 'completed' && ! $paidAt) {
                 $paidAt = $completedAt ? \Illuminate\Support\Carbon::parse($completedAt) : now();
@@ -566,6 +568,7 @@ class PaymentController extends Controller
                 ]),
             ]);
 
+            $order = null;
             if ($nextStatus === 'completed' && $locked->payable_type === Order::class && $locked->payable_id) {
                 $order = Order::find($locked->payable_id);
                 if ($order && \Illuminate\Support\Facades\Schema::hasColumn('orders', 'payment_status')) {
@@ -573,7 +576,13 @@ class PaymentController extends Controller
                 }
             }
 
-            return $locked->fresh();
+            return [$locked->fresh(), ! $wasCompleted && $nextStatus === 'completed', $order];
         });
+
+        if ($justCompleted) {
+            \App\Services\OrderNotificationService::notifyPaymentCompleted($updatedTx, $linkedOrder);
+        }
+
+        return $updatedTx;
     }
 }

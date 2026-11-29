@@ -41,7 +41,7 @@ class TestWaylPayment extends Command
             'amount'          => 1000,
             'title'           => 'DrRoom API Verification',
             'currency'        => 'IQD',
-            'redirection_url' => url('/payment/wayl/callback?reference=' . $referenceId),
+            'redirection_url' => url('/payment/wayl/callback'),
             'webhook_url'     => url('/api/payments/wayl/webhook'),
         ]);
 

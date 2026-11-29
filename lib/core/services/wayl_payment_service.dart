@@ -143,9 +143,10 @@ class WaylPaymentService {
   static String? extractReferenceFromUrl(String url) {
     final uri = Uri.tryParse(url);
     if (uri == null) return null;
-    final ref = uri.queryParameters['reference'] ?? uri.queryParameters['referenceId'];
-    if (ref == null || ref.trim().isEmpty) return null;
-    return ref.trim();
+    final raw = uri.queryParameters['referenceId'] ?? uri.queryParameters['reference'];
+    if (raw == null || raw.trim().isEmpty) return null;
+    final cleaned = raw.trim().split('/').first.split('?').first.trim();
+    return cleaned.isEmpty ? null : cleaned;
   }
 
   /// Ask our backend to create a Wayl payment link and return its checkout URL.
