@@ -5,6 +5,12 @@
     if (!is_array($cities)) {
         $cities = ['هەولێر', 'سلێمانی', 'دهۆک', 'کەرکوک', 'هەڵەبجە'];
     }
+    $cityOptions = __('delivery.city_options');
+    if (!is_array($cityOptions) || empty($cityOptions)) {
+        $cityOptions = array_combine($cities, $cities);
+    }
+    $defaultCityKey = array_key_first($cityOptions) ?? 'هەولێر';
+    $shiftCards = __('delivery.shift_cards');
     $rolesMeta = __('delivery.roles');
     $educationOpts = (isset($educationOptions) && is_array($educationOptions)) ? $educationOptions : __('delivery.education_options');
     $skillsOpts = (isset($skillsOptions) && is_array($skillsOptions)) ? $skillsOptions : __('delivery.skills_options');
@@ -132,6 +138,7 @@
         /* Crisp flat bordered input boxes */
         .field-box {
             width: 100%;
+            height: 48px;
             min-height: 48px;
             padding: 10px 14px;
             background: #FFFFFF;
@@ -139,31 +146,50 @@
             border-radius: 13px;
             font-size: 14px;
             font-weight: 600;
+            line-height: 1.4;
             color: var(--ink);
             outline: none;
-            transition: border-color .16s ease;
+            transition: border-color .16s ease, box-shadow .16s ease;
         }
         .field-box::placeholder { color: #9A9082; font-weight: 500; font-size: 13px; }
         .field-box:focus {
             border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(255, 107, 44, .12);
+        }
+        select.field-box {
+            appearance: none;
+            -webkit-appearance: none;
+            padding-inline-end: 2.5rem;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%236B6257' stroke-width='2.2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-size: 16px 16px;
+        }
+        [dir="rtl"] select.field-box {
+            background-position: left 13px center;
+        }
+        [dir="ltr"] select.field-box {
+            background-position: right 13px center;
         }
 
         .phone-group {
+            height: 48px;
             display: flex;
             align-items: stretch;
             background: #FFFFFF;
             border: 1.5px solid #DED5C8;
             border-radius: 13px;
             overflow: hidden;
-            transition: border-color .16s ease;
+            transition: border-color .16s ease, box-shadow .16s ease;
         }
         .phone-group:focus-within {
             border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(255, 107, 44, .12);
         }
         .phone-group input {
             flex: 1;
             min-width: 0;
-            min-height: 46px;
+            height: 100%;
+            min-height: 45px;
             padding: 10px 14px;
             border: 0;
             background: transparent;
@@ -174,10 +200,37 @@
         }
         .phone-group input::placeholder { color: #9A9082; font-weight: 500; font-size: 13px; }
 
+        .shift-pill {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            min-height: 60px;
+            height: 100%;
+            padding: 10px 10px;
+            border-radius: 13px;
+            border: 1.5px solid #DED5C8;
+            background: #FFFFFF;
+            color: var(--ink);
+            text-align: center;
+            cursor: pointer;
+            transition: border-color .16s ease, background-color .16s ease, color .16s ease;
+        }
+        .shift-pill:hover {
+            border-color: #C7B9A5;
+        }
+        .shift-pill.is-on {
+            border-color: var(--accent);
+            background: #FFF4EC;
+            color: var(--accent-deep);
+        }
+
         .label {
             display: block;
             font-size: 13px;
             font-weight: 800;
+            line-height: 1.45;
             margin-bottom: 7px;
             color: var(--ink);
         }
@@ -821,12 +874,12 @@
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
                                 <div>
                                     <label class="label">{{ __('delivery.city') }} <span class="req">*</span></label>
                                     <select name="city" class="field-box cursor-pointer">
-                                        @foreach($cities as $c)
-                                            <option value="{{ $c }}" {{ old('city', $cities[0]) == $c ? 'selected' : '' }}>{{ $c }}</option>
+                                        @foreach($cityOptions as $cityVal => $cityLabel)
+                                            <option value="{{ $cityVal }}" {{ old('city', $defaultCityKey) == $cityVal ? 'selected' : '' }}>{{ $cityLabel }}</option>
                                         @endforeach
                                     </select>
                                 </div>
@@ -884,7 +937,7 @@
                                    x-text="applicantRole === 'courier' ? @js(__('delivery.step2_courier_desc')) : @js(__('delivery.step2_medical_desc'))"></p>
                             </div>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
                                 <div x-show="applicantRole !== 'courier'">
                                     <label class="label">{{ __('delivery.education_label') }}</label>
                                     <select name="education_level" x-model="educationLevel" class="field-box cursor-pointer">
@@ -898,12 +951,12 @@
                                     <label class="label">{{ __('delivery.experience_label') }}</label>
                                     <div class="flex items-center gap-2">
                                         <button type="button" @click="if (experienceYears > 0) experienceYears--"
-                                                class="w-11 h-11 rounded-xl border-[1.5px] border-[#B9AE9E] bg-white font-black text-lg hover:border-[var(--ink)]">-</button>
+                                                class="w-12 h-12 rounded-[13px] border-[1.5px] border-[#DED5C8] bg-white font-black text-lg hover:border-[var(--ink)] transition">-</button>
                                         <input type="number" name="experience_years" min="0" max="60" x-model.number="experienceYears"
                                                class="field-box text-center !w-24 font-black">
                                         <button type="button" @click="if (experienceYears < 60) experienceYears++"
-                                                class="w-11 h-11 rounded-xl border-[1.5px] border-[#B9AE9E] bg-white font-black text-lg hover:border-[var(--ink)]">+</button>
-                                        <span class="text-xs font-extrabold text-[var(--muted)]">{{ __('delivery.experience_suffix') }}</span>
+                                                class="w-12 h-12 rounded-[13px] border-[1.5px] border-[#DED5C8] bg-white font-black text-lg hover:border-[var(--ink)] transition">+</button>
+                                        <span class="text-xs font-extrabold text-[var(--muted)] whitespace-nowrap">{{ __('delivery.experience_suffix') }}</span>
                                     </div>
                                 </div>
                             </div>
@@ -946,31 +999,27 @@
                                     @endforeach
                                 </datalist>
 
-                                <div class="space-y-2">
+                                <div class="space-y-2.5">
                                     <template x-for="(langRow, lIdx) in languages" :key="'lang-' + lIdx">
-                                        <div class="grid grid-cols-12 gap-2 items-center">
-                                            <div class="col-span-7 sm:col-span-7">
-                                                <input type="text"
-                                                       :name="'languages[' + lIdx + '][language]'"
-                                                       x-model="langRow.language"
-                                                       list="delivery-language-suggestions"
-                                                       placeholder="{{ __('delivery.language_name_placeholder') }}"
-                                                       class="field-box !min-h-[44px] !py-2 !text-[13px]">
-                                            </div>
-                                            <div class="col-span-4 sm:col-span-4">
+                                        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+                                            <input type="text"
+                                                   :name="'languages[' + lIdx + '][language]'"
+                                                   x-model="langRow.language"
+                                                   list="delivery-language-suggestions"
+                                                   placeholder="{{ __('delivery.language_name_placeholder') }}"
+                                                   class="field-box !h-[44px] !min-h-[44px] !py-2 !text-[13px] flex-1">
+                                            <div class="flex items-center gap-2 sm:w-52 flex-shrink-0">
                                                 <select :name="'languages[' + lIdx + '][level]'"
                                                         x-model="langRow.level"
-                                                        class="field-box !min-h-[44px] !py-2 !text-[12.5px] cursor-pointer">
+                                                        class="field-box !h-[44px] !min-h-[44px] !py-2 !text-[12.5px] cursor-pointer flex-1">
                                                     @foreach((array) $languageLevels as $lvlKey => $lvlLabel)
                                                         <option value="{{ $lvlKey }}">{{ $lvlLabel }}</option>
                                                     @endforeach
                                                 </select>
-                                            </div>
-                                            <div class="col-span-1 flex justify-end">
                                                 <button type="button"
                                                         @click="removeLanguage(lIdx)"
-                                                        aria-label="Remove"
-                                                        class="w-9 h-10 rounded-xl border border-[#E2D8CA] bg-white text-[var(--muted)] hover:text-red-600 hover:border-red-300 flex items-center justify-center text-sm font-black transition cursor-pointer">
+                                                        :aria-label="@js(__('delivery.remove_label'))"
+                                                        class="w-10 h-[44px] flex-shrink-0 rounded-xl border border-[#E2D8CA] bg-white text-[var(--muted)] hover:text-red-600 hover:border-red-300 flex items-center justify-center text-sm font-black transition cursor-pointer">
                                                     ×
                                                 </button>
                                             </div>
@@ -998,11 +1047,11 @@
                                                        :name="'work_history[' + wIdx + '][place_name]'"
                                                        x-model="whRow.place_name"
                                                        placeholder="{{ __('delivery.work_place_placeholder') }}"
-                                                       class="field-box !min-h-[42px] !py-2 !text-[13px] flex-1">
+                                                       class="field-box !h-[42px] !min-h-[42px] !py-2 !text-[13px] flex-1">
                                                 <button type="button"
                                                         @click="removeWorkPlace(wIdx)"
-                                                        aria-label="Remove"
-                                                        class="w-9 h-10 rounded-xl border border-[#E2D8CA] bg-white text-[var(--muted)] hover:text-red-600 hover:border-red-300 flex items-center justify-center text-sm font-black flex-shrink-0 transition cursor-pointer">
+                                                        :aria-label="@js(__('delivery.remove_label'))"
+                                                        class="w-10 h-[42px] rounded-xl border border-[#E2D8CA] bg-white text-[var(--muted)] hover:text-red-600 hover:border-red-300 flex items-center justify-center text-sm font-black flex-shrink-0 transition cursor-pointer">
                                                     ×
                                                 </button>
                                             </div>
@@ -1011,12 +1060,12 @@
                                                        :name="'work_history[' + wIdx + '][location]'"
                                                        x-model="whRow.location"
                                                        placeholder="{{ __('delivery.work_location_placeholder') }}"
-                                                       class="field-box !min-h-[42px] !py-2 !text-[12.5px]">
+                                                       class="field-box !h-[42px] !min-h-[42px] !py-2 !text-[12.5px]">
                                                 <input type="text"
                                                        :name="'work_history[' + wIdx + '][role_or_period]'"
                                                        x-model="whRow.role_or_period"
                                                        placeholder="{{ __('delivery.work_role_placeholder') }}"
-                                                       class="field-box !min-h-[42px] !py-2 !text-[12.5px]">
+                                                       class="field-box !h-[42px] !min-h-[42px] !py-2 !text-[12.5px]">
                                             </div>
                                         </div>
                                     </template>
@@ -1028,12 +1077,12 @@
                         <div x-show="step === 3" x-cloak style="display: none;" class="space-y-4">
                             <h3 class="text-sm font-black text-[var(--ink)]">{{ __('delivery.step3_title') }}</h3>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
                                 <div>
                                     <label class="label">{{ __('delivery.work_city_label') }}</label>
                                     <select name="work_city" class="field-box cursor-pointer">
-                                        @foreach($cities as $c)
-                                            <option value="{{ $c }}" {{ old('work_city', old('city', $cities[0])) == $c ? 'selected' : '' }}>{{ $c }}</option>
+                                        @foreach($cityOptions as $cityVal => $cityLabel)
+                                            <option value="{{ $cityVal }}" {{ old('work_city', old('city', $defaultCityKey)) == $cityVal ? 'selected' : '' }}>{{ $cityLabel }}</option>
                                         @endforeach
                                     </select>
                                 </div>
@@ -1047,12 +1096,18 @@
 
                             <div>
                                 <label class="label">{{ __('delivery.shift_label') }}</label>
-                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                     @foreach($shiftOpts as $shKey => $shLabel)
+                                        @php($sc = is_array($shiftCards) && isset($shiftCards[$shKey]) ? $shiftCards[$shKey] : null)
                                         <button type="button" @click="shift = '{{ $shKey }}'"
                                                 :class="shift === '{{ $shKey }}' ? 'is-on' : ''"
-                                                class="opt-pill !text-[11.5px] !py-2.5">
-                                            {{ $shLabel }}
+                                                class="shift-pill">
+                                            @if($sc)
+                                                <span class="text-[12.5px] font-extrabold leading-snug">{{ $sc['title'] }}</span>
+                                                <span class="text-[11px] font-bold opacity-80 leading-tight whitespace-nowrap">{{ $sc['time'] }}</span>
+                                            @else
+                                                <span class="text-[12px] font-bold leading-snug">{{ $shLabel }}</span>
+                                            @endif
                                         </button>
                                     @endforeach
                                 </div>
@@ -1112,7 +1167,7 @@
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
                                 <div>
                                     <label class="label">{{ __('delivery.plate_number') }}</label>
                                     <input type="text" name="plate_number" value="{{ old('plate_number') }}"
@@ -1121,8 +1176,8 @@
 
                                 <div>
                                     <label class="label">{{ __('delivery.vehicle_photo') }}</label>
-                                    <label class="flex items-center gap-3 px-3 py-2 rounded-[13px] border-[1.5px] border-dashed border-[#CBBFAD] bg-white hover:border-[var(--accent)] cursor-pointer transition min-h-[48px]">
-                                        <div class="w-9 h-9 rounded-lg bg-[#FFF1E7] border border-[#F3D7C3] overflow-hidden flex items-center justify-center flex-shrink-0">
+                                    <label class="flex items-center gap-2.5 px-3 rounded-[13px] border-[1.5px] border-dashed border-[#CBBFAD] bg-white hover:border-[var(--accent)] cursor-pointer transition h-[48px]">
+                                        <div class="w-8 h-8 rounded-lg bg-[#FFF1E7] border border-[#F3D7C3] overflow-hidden flex items-center justify-center flex-shrink-0">
                                             <template x-if="vehiclePhotoPreview">
                                                 <img :src="vehiclePhotoPreview" alt="Vehicle" class="w-full h-full object-cover">
                                             </template>

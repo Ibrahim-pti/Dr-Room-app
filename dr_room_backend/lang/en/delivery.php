@@ -65,7 +65,16 @@ return [
     'phone_placeholder' => '0750 123 4567',
     'phone_hint' => 'This number will be your login ID in the DrRoom app',
     'city' => 'City',
-    'cities' => ['هەولێر', 'سلێمانی', 'دهۆک', 'کەرکوک', 'هەڵەبجە', 'زاخۆ', 'سۆران'],
+    'cities' => ['Erbil', 'Sulaymaniyah', 'Duhok', 'Kirkuk', 'Halabja', 'Zakho', 'Soran'],
+    'city_options' => [
+        'هەولێر' => 'Erbil',
+        'سلێمانی' => 'Sulaymaniyah',
+        'دهۆک' => 'Duhok',
+        'کەرکوک' => 'Kirkuk',
+        'هەڵەبجە' => 'Halabja',
+        'زاخۆ' => 'Zakho',
+        'سۆران' => 'Soran',
+    ],
     'neighborhood' => 'Neighborhood / District',
     'neighborhood_placeholder' => 'e.g. Ankawa, Empire, Bakhtiari...',
     'age' => 'Age',
@@ -127,17 +136,23 @@ return [
     'work_location_placeholder' => 'City or location',
     'work_role_placeholder' => 'Role or duration (e.g. Nurse · 2 years)',
     'add_work_place' => 'Add workplace',
+    'remove_label' => 'Remove',
 
     // Step 3: Availability & Mobility
     'step3_title' => 'Work Location, Shift & Mobility',
     'work_city_label' => 'Work City',
-    'service_areas_label' => 'Where will you work? (Neighborhoods / Areas)',
+    'service_areas_label' => 'Work Area (Zones / Districts)',
     'service_areas_placeholder' => 'e.g. Ankawa, Empire, 100m Road, Bakhtiari...',
     'shift_label' => 'Preferred availability shift',
     'shifts' => [
         'night' => 'Night Shift (12:00 AM – 8:00 AM)',
         'morning' => 'Morning Shift (8:00 AM – 4:00 PM)',
         'evening' => 'Evening Shift (4:00 PM – 12:00 AM)',
+    ],
+    'shift_cards' => [
+        'night' => ['title' => 'Night Shift', 'time' => '12:00 AM – 8:00 AM'],
+        'morning' => ['title' => 'Morning Shift', 'time' => '8:00 AM – 4:00 PM'],
+        'evening' => ['title' => 'Evening Shift', 'time' => '4:00 PM – 12:00 AM'],
     ],
     'work_days_label' => 'Do you want to work during holidays?',
     'work_days_options' => [
