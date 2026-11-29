@@ -22,13 +22,13 @@ class PaymentMethod {
 
   factory PaymentMethod.fromJson(Map<String, dynamic> json) {
     return PaymentMethod(
-      id: json['id'] ?? '',
-      type: json['type'] ?? 'card',
-      last4: json['last4'] ?? '',
-      brand: json['brand'] ?? 'unknown',
+      id: (json['id'] ?? '').toString(),
+      type: (json['type'] ?? 'card').toString(),
+      last4: (json['last4'] ?? '').toString(),
+      brand: (json['brand'] ?? json['title'] ?? 'unknown').toString(),
       expiryMonth: json['expiry_month'] ?? 0,
       expiryYear: json['expiry_year'] ?? 0,
-      isDefault: json['is_default'] ?? false,
+      isDefault: json['is_default'] ?? json['isDefault'] ?? false,
     );
   }
 
@@ -73,22 +73,41 @@ class Transaction {
   });
 
   factory Transaction.fromJson(Map<String, dynamic> json) {
+    final rawStatus = (json['status'] ?? '').toString().toLowerCase();
+    TransactionStatus parsedStatus = TransactionStatus.pending;
+    if (rawStatus == 'completed' || rawStatus == 'succeeded' || rawStatus == 'paid') {
+      parsedStatus = TransactionStatus.succeeded;
+    } else if (rawStatus == 'processing') {
+      parsedStatus = TransactionStatus.processing;
+    } else if (rawStatus == 'failed') {
+      parsedStatus = TransactionStatus.failed;
+    } else if (rawStatus == 'canceled' || rawStatus == 'cancelled') {
+      parsedStatus = TransactionStatus.canceled;
+    } else if (rawStatus == 'refunded') {
+      parsedStatus = TransactionStatus.refunded;
+    }
+
+    final pm = json['paymentMethod'];
+    final resolvedMethod = pm is Map
+        ? (pm['type'] ?? pm['brand'] ?? 'unknown').toString()
+        : (json['payment_method'] ?? pm ?? 'unknown').toString();
+
     return Transaction(
-      id: json['id'] ?? '',
+      id: (json['id'] ?? '').toString(),
       amount: (json['amount'] ?? 0).toDouble(),
-      currency: json['currency'] ?? 'USD',
-      status: TransactionStatus.values.firstWhere(
-        (e) => e.toString() == 'TransactionStatus.${json['status']}',
-        orElse: () => TransactionStatus.pending,
-      ),
-      description: json['description'] ?? '',
-      createdAt: DateTime.parse(json['created_at'] ?? DateTime.now().toIso8601String()),
-      appointmentId: json['appointment_id'],
-      orderId: json['order_id'],
-      labTestId: json['lab_test_id'],
-      paymentMethod: json['payment_method'] ?? 'unknown',
-      receiptUrl: json['receipt_url'],
-      failureReason: json['failure_reason'],
+      currency: (json['currency'] ?? 'IQD').toString(),
+      status: parsedStatus,
+      description: (json['description'] ?? '').toString(),
+      createdAt: DateTime.tryParse(
+            (json['created_at'] ?? json['date'] ?? '').toString(),
+          ) ??
+          DateTime.now(),
+      appointmentId: json['appointment_id']?.toString(),
+      orderId: json['order_id']?.toString(),
+      labTestId: json['lab_test_id']?.toString(),
+      paymentMethod: resolvedMethod,
+      receiptUrl: (json['receipt_url'] ?? json['receiptUrl'])?.toString(),
+      failureReason: json['failure_reason']?.toString(),
     );
   }
 
@@ -176,11 +195,11 @@ class PaymentIntent {
 
   factory PaymentIntent.fromJson(Map<String, dynamic> json) {
     return PaymentIntent(
-      clientSecret: json['clientSecret'] ?? '',
-      paymentIntentId: json['paymentIntentId'] ?? '',
+      clientSecret: (json['clientSecret'] ?? '').toString(),
+      paymentIntentId: (json['paymentIntentId'] ?? json['id'] ?? '').toString(),
       amount: (json['amount'] ?? 0).toDouble(),
-      currency: json['currency'] ?? 'USD',
-      description: json['description'] ?? '',
+      currency: (json['currency'] ?? 'IQD').toString(),
+      description: (json['description'] ?? '').toString(),
       metadata: json['metadata'],
     );
   }

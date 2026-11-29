@@ -19,6 +19,10 @@ class DoctorTimeOffController extends Controller
             return response()->json(['message' => 'Unauthorized. Not a doctor.'], 403);
         }
 
+        if (! class_exists(DoctorTimeOff::class) || ! method_exists($doctor, 'timeOffs')) {
+            return response()->json(['data' => []]);
+        }
+
         $timeOffs = $doctor->timeOffs()->orderBy('start_datetime', 'desc')->get();
 
         return response()->json([
@@ -34,6 +38,10 @@ class DoctorTimeOffController extends Controller
         $doctor = Auth::user()->doctor;
         if (!$doctor) {
             return response()->json(['message' => 'Unauthorized. Not a doctor.'], 403);
+        }
+
+        if (! class_exists(DoctorTimeOff::class) || ! method_exists($doctor, 'timeOffs')) {
+            return response()->json(['message' => 'Doctor time-offs table is not enabled.'], 501);
         }
 
         $request->validate([
@@ -65,6 +73,10 @@ class DoctorTimeOffController extends Controller
         $doctor = Auth::user()->doctor;
         if (!$doctor) {
             return response()->json(['message' => 'Unauthorized. Not a doctor.'], 403);
+        }
+
+        if (! class_exists(DoctorTimeOff::class) || ! method_exists($doctor, 'timeOffs')) {
+            return response()->json(['message' => 'Doctor time-offs table is not enabled.'], 501);
         }
 
         $timeOff = $doctor->timeOffs()->findOrFail($id);

@@ -131,6 +131,10 @@ class PharmacyProfileController extends Controller
         }
 
         $imageToDelete = $request->image;
+        if (!in_array($imageToDelete, $gallery, true)) {
+            return back()->with('error', 'وێنەکە لە گەلەری ئەم دەرمانخانەیەدا نییە.');
+        }
+
         $newGallery = array_values(array_filter($gallery, fn($img) => $img !== $imageToDelete));
 
         if (!str_starts_with($imageToDelete, 'http')) {

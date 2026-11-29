@@ -225,9 +225,13 @@ class OrderController extends Controller
                 })->lockForUpdate()->first()
                 : null;
 
+            if ($existingTx && $existingTx->user_id !== null && (int) $existingTx->user_id !== (int) Auth::id()) {
+                DB::rollBack();
+                return response()->json(['message' => 'دەسەڵاتت نییە بۆ بەکارهێنانی ئەم کۆدی پارەدانە'], 403);
+            }
+
             $isOnline = $request->filled('transaction_reference') || ($normMethod !== 'cash');
-            $isPaidOnline = ($existingTx && $existingTx->status === 'completed')
-                || strtolower((string) $request->payment_status) === 'paid';
+            $isPaidOnline = $existingTx && $existingTx->status === 'completed';
             if (\Illuminate\Support\Facades\Schema::hasColumn('orders', 'payment_status')) {
                 $orderData['payment_status'] = $isPaidOnline ? 'paid' : 'pending';
             }
@@ -245,7 +249,7 @@ class OrderController extends Controller
                 ]);
             }
 
-            $txStatus = $isPaidOnline ? 'completed' : ($isOnline ? 'completed' : ($order->status === 'completed' ? 'completed' : 'pending'));
+            $txStatus = $isPaidOnline ? 'completed' : ($order->status === 'completed' ? 'completed' : 'pending');
             $txDesc = ucfirst($order->service_type ?? 'Medical') . ' Order #' . $order->id . ' (' . ($normMethod === 'cash' ? 'کاش' : (\App\Models\Transaction::METHOD_LABELS[$normMethod] ?? $normMethod)) . ')';
 
             if ($existingTx && ((int) $existingTx->user_id === (int) Auth::id() || $existingTx->user_id === null)) {

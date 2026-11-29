@@ -170,14 +170,14 @@ Route::prefix('lab')->middleware(['auth', \App\Http\Middleware\IsLab::class])->g
         Route::patch('/orders/{order}/status', [\App\Http\Controllers\Web\LabPatientController::class, 'updateStatus'])->name('lab.orders.update_status');
         
         // Tests
-        Route::resource('/tests', \App\Http\Controllers\Web\LabTestController::class, ['as' => 'lab']);
+        Route::resource('/tests', \App\Http\Controllers\Web\LabTestController::class, ['as' => 'lab', 'except' => ['show']]);
         
         // Packages & Offers
-        Route::resource('/packages', \App\Http\Controllers\Web\LabPackageController::class, ['as' => 'lab']);
+        Route::resource('/packages', \App\Http\Controllers\Web\LabPackageController::class, ['as' => 'lab', 'except' => ['show']]);
         
         // Results
         Route::get('/results/{result}/official', [\App\Http\Controllers\Web\LabResultController::class, 'officialReport'])->name('lab.results.official');
-        Route::resource('/results', \App\Http\Controllers\Web\LabResultController::class, ['as' => 'lab']);
+        Route::resource('/results', \App\Http\Controllers\Web\LabResultController::class, ['as' => 'lab', 'except' => ['show']]);
         
         // Reviews & Feedback
         Route::get('/reviews', [\App\Http\Controllers\Web\LabReviewController::class, 'index'])->name('lab.reviews.index');
@@ -208,12 +208,14 @@ Route::prefix('pharmacy')->middleware(['auth', \App\Http\Middleware\IsPharmacy::
 
     // Medications CRUD
     Route::resource('/medications', \App\Http\Controllers\Web\PharmacyMedicationController::class, [
-        'as' => 'pharmacy'
+        'as' => 'pharmacy',
+        'except' => ['show'],
     ]);
     
     // Offers CRUD
     Route::resource('/offers', \App\Http\Controllers\Web\PharmacyOfferController::class, [
-        'as' => 'pharmacy'
+        'as' => 'pharmacy',
+        'except' => ['show'],
     ]);
     
     // Orders

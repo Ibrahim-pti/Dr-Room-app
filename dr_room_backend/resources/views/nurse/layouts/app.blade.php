@@ -107,7 +107,7 @@
 </head>
 <body>
 
-    @if(!request()->routeIs('nurse.login') && !request()->routeIs('nurse.register'))
+    @if(!request()->routeIs('staff.login', 'staff.register', 'nurse.login', 'nurse.register'))
         <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 
         <aside class="dr-sidebar" id="sidebar">

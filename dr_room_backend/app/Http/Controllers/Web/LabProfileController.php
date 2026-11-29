@@ -65,6 +65,8 @@ class LabProfileController extends Controller
             'about_us_en' => $request->about_us_en,
             'about_us_ar' => $request->about_us_ar,
             'about_us_kmr' => $request->about_us_kmr,
+            'latitude' => $request->latitude,
+            'longitude' => $request->longitude,
             'home_sample_collection' => $request->has('home_sample_collection') ? true : false,
         ];
         if ($request->filled('phone')) {

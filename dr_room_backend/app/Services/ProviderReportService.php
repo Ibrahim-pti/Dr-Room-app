@@ -73,6 +73,7 @@ class ProviderReportService
 
     private function compileReport(Collection $orders, ?string $selectedMonth, array $meta): array
     {
+        $orders = $orders->toBase();
         $currentMonth = now(self::TIMEZONE)->format('Y-m');
 
         $months = $orders

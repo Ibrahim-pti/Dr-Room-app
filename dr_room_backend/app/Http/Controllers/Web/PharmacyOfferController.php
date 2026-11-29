@@ -35,7 +35,7 @@ class PharmacyOfferController extends Controller
 
         $data = $request->except('image');
         $data['user_id'] = Auth::id();
-        $data['is_active'] = $request->has('is_active') ? true : true;
+        $data['is_active'] = $request->boolean('is_active');
 
         if ($request->hasFile('image')) {
             $data['image_path'] = $request->file('image')->store('offers', 'public');

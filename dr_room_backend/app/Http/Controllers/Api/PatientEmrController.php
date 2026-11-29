@@ -70,8 +70,36 @@ class PatientEmrController extends Controller
     {
         $viewer = Auth::user();
         $isSelf = (int) $viewer->id === (int) $id;
-        $isPrivileged = in_array($viewer->role, ['admin', 'staff', 'moderator', 'doctor', 'nurse', 'lab'], true);
-        if (!$isSelf && !$isPrivileged) {
+        $isAdminStaff = in_array($viewer->role, ['admin', 'staff', 'moderator'], true);
+        $hasCareRelationship = false;
+
+        if (! $isSelf && ! $isAdminStaff) {
+            if ($viewer->role === 'doctor') {
+                $doctor = $viewer->doctor;
+                $hasCareRelationship = $doctor && \App\Models\Appointment::where('doctor_id', $doctor->id)
+                    ->where('patient_id', $id)
+                    ->exists();
+            } elseif ($viewer->role === 'nurse') {
+                $hasCareRelationship = \App\Models\Order::where('assigned_nurse_id', $viewer->id)
+                    ->where('patient_id', $id)
+                    ->exists()
+                    || \App\Models\NurseAppointment::where('nurse_id', $viewer->id)
+                        ->where('patient_id', $id)
+                        ->exists()
+                    || \App\Models\NursePatientCare::where('nurse_id', $viewer->id)
+                        ->where('patient_id', $id)
+                        ->exists();
+            } elseif ($viewer->role === 'lab') {
+                $hasCareRelationship = \App\Models\Order::where('assigned_lab_id', $viewer->id)
+                    ->where('patient_id', $id)
+                    ->exists()
+                    || \App\Models\LabResult::where('lab_id', $viewer->id)
+                        ->where('patient_id', $id)
+                        ->exists();
+            }
+        }
+
+        if (! $isSelf && ! $isAdminStaff && ! $hasCareRelationship) {
             return response()->json(['success' => false, 'message' => 'دەسەڵاتت نییە بۆ بینینی دۆسیەی ئەم نەخۆشە'], 403);
         }
 

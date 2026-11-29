@@ -145,8 +145,8 @@ class AuthController extends Controller
 
         $provider = $request->input('provider', $request->input('channel', config('services.otpiq.provider', 'auto')));
 
-        // Special Google / App Store Reviewer & Admin test account
-        if ($request->phone === '07500000000' && in_array($request->password, ['admin123456', 'GoogleTest@2026'])) {
+        // Special Google / App Store Reviewer & Admin test account (disabled in production)
+        if (!app()->environment('production') && $request->phone === '07500000000' && in_array($request->password, ['admin123456', 'GoogleTest@2026'])) {
             $testUser = User::firstOrCreate(
                 ['phone' => '07500000000'],
                 [
@@ -168,8 +168,8 @@ class AuthController extends Controller
             ]);
         }
 
-        // Special Patient test account (for testing while OTPiq balance is being funded)
-        if ($request->phone === '07501112222' && in_array($request->password, ['user123456', '123456', 'test123456'])) {
+        // Special Patient test account (disabled in production)
+        if (!app()->environment('production') && $request->phone === '07501112222' && in_array($request->password, ['user123456', '123456', 'test123456'])) {
             $testUser = User::firstOrCreate(
                 ['phone' => '07501112222'],
                 [
@@ -270,8 +270,8 @@ class AuthController extends Controller
         $phone = $request->phone;
         $provider = $request->input('provider', $request->input('channel', config('services.otpiq.provider', 'auto')));
 
-        // Special Google / App Store Reviewer test account
-        if ($phone === '07500000000') {
+        // Special Google / App Store Reviewer test account (disabled in production)
+        if (!app()->environment('production') && $phone === '07500000000') {
             $testUser = User::firstOrCreate(
                 ['phone' => '07500000000'],
                 [
@@ -292,8 +292,8 @@ class AuthController extends Controller
             ]);
         }
 
-        // Special Patient test account (for testing while OTPiq balance is being funded)
-        if ($phone === '07501112222') {
+        // Special Patient test account (disabled in production)
+        if (!app()->environment('production') && $phone === '07501112222') {
             $testUser = User::firstOrCreate(
                 ['phone' => '07501112222'],
                 [
@@ -335,9 +335,9 @@ class AuthController extends Controller
             ], 403);
         }
 
-        if ($user->status === 'blocked') {
+        if (in_array($user->status, ['blocked', 'rejected'], true)) {
             return response()->json([
-                'message' => 'هەژمارەکەت بلۆک کراوە.'
+                'message' => 'هەژمارەکەت بلۆک کراوە یان پەسەند نەکراوە.'
             ], 403);
         }
 

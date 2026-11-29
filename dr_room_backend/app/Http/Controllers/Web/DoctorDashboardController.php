@@ -14,8 +14,7 @@ class DoctorDashboardController extends Controller
         $doctor = $user->doctor;
 
         if (!$doctor) {
-            // If they somehow got here without a doctor record, redirect or handle it
-            return redirect()->route('doctor.login')->withErrors(['error' => 'No doctor profile found.']);
+            return redirect()->route('doctor.profile.index')->withErrors(['error' => 'تکایە پڕۆفایلەکەت تەواو بکە.']);
         }
 
         // Fetch appointments specific to this doctor

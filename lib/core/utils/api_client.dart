@@ -197,8 +197,15 @@ class ApiClient {
             body: body != null ? jsonEncode(body) : null,
           ));
 
-  static Future<http.Response> delete(String endpoint) =>
-      _send(endpoint, (headers) => http.delete(_uri(endpoint), headers: headers));
+  static Future<http.Response> delete(
+    String endpoint, {
+    Map<String, dynamic>? body,
+  }) =>
+      _send(endpoint, (headers) => http.delete(
+            _uri(endpoint),
+            headers: headers,
+            body: body != null ? jsonEncode(body) : null,
+          ));
 
   static Future<http.Response> uploadMultipart(
     String endpoint, {

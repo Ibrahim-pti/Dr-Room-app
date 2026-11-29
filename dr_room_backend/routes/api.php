@@ -28,7 +28,7 @@ Route::post('/verify-otp', [AuthController::class, 'verifyOtp']);
 Route::post('/resend-otp', [AuthController::class, 'resendOtp']);
 Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
 Route::post('/reset-password', [AuthController::class, 'resetPassword']);
-Route::post('/translate', [\App\Http\Controllers\Api\TranslateController::class, 'translate']);
+Route::post('/translate', [\App\Http\Controllers\Api\TranslateController::class, 'translate'])->name('api.translate');
 Route::get('/report-branding', [\App\Http\Controllers\Api\Admin\ReportSettingsController::class, 'publicBranding']);
 
 // App Version & Force Update Config
@@ -94,6 +94,7 @@ Route::get('/labs/tests', [\App\Http\Controllers\Api\LabApiController::class, 'a
 Route::get('/labs/packages', [\App\Http\Controllers\Api\LabApiController::class, 'allPackages']);
 Route::get('/labs/staff', [\App\Http\Controllers\Api\LabApiController::class, 'staff']);
 Route::get('/labs/{id}', [\App\Http\Controllers\Api\LabApiController::class, 'show']);
+Route::get('/labs/{id}/tests', [\App\Http\Controllers\Api\LabApiController::class, 'labTests']);
 Route::get('/labs/{id}/reviews', [\App\Http\Controllers\Api\LabReviewController::class, 'index']);
 
 // ─── Nursing Services ─────────────────────────────────────────────────

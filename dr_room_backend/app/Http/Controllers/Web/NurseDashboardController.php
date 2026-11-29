@@ -15,7 +15,7 @@ class NurseDashboardController extends Controller
         $nurse = $user->nurse;
 
         if (!$nurse) {
-            return redirect()->route('nurse.login')->withErrors(['error' => 'No nurse profile found.']);
+            return redirect()->route('nurse.profile.index')->withErrors(['error' => 'تکایە پڕۆفایلەکەت تەواو بکە.']);
         }
 
         $userId = Auth::id();

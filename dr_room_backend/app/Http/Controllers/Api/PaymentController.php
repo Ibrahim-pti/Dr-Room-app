@@ -61,7 +61,13 @@ class PaymentController extends Controller
             'paymentMethodId' => 'nullable|string',
         ]);
 
-        $record = Transaction::where('intent_id', $request->paymentIntentId)->first();
+        $record = Transaction::where('intent_id', $request->paymentIntentId)
+            ->orWhere('reference', $request->paymentIntentId)
+            ->first();
+
+        if ($record && $record->user_id !== null && (int) $record->user_id !== (int) Auth::id() && (Auth::user()?->role ?? '') !== 'admin') {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
 
         if (!$record) {
             $record = Transaction::create([
@@ -154,24 +160,42 @@ class PaymentController extends Controller
     }
 
     /**
-     * Get single transaction
+     * Get single transaction (enforces ownership or admin access).
      */
     public function show($id)
     {
+        $user = Auth::user();
+        $tx = Transaction::where('reference', $id)
+            ->orWhere('intent_id', $id)
+            ->orWhere(function ($q) use ($id) {
+                if (ctype_digit((string) $id)) {
+                    $q->where('id', (int) $id);
+                }
+            })
+            ->first();
+
+        if (!$tx) {
+            return response()->json(['message' => 'Transaction not found.'], 404);
+        }
+
+        if ($tx->user_id !== null && (int) $tx->user_id !== (int) $user?->id && ($user?->role ?? '') !== 'admin') {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+
         return response()->json([
-            'id' => $id,
-            'amount' => 25000.0,
-            'currency' => 'IQD',
-            'status' => 'completed',
-            'description' => 'Medical Service',
-            'date' => now()->toIso8601String(),
+            'id' => $tx->reference,
+            'amount' => (float) $tx->amount,
+            'currency' => $tx->currency,
+            'status' => $tx->status,
+            'description' => $tx->description ?? 'Medical Service',
+            'date' => ($tx->paid_at ?? $tx->created_at)->toIso8601String(),
             'paymentMethod' => [
-                'id' => 'pm_card',
-                'type' => 'card',
-                'last4' => '4242',
-                'brand' => 'visa',
+                'id' => 'pm_' . $tx->method,
+                'type' => $tx->method,
+                'last4' => $tx->method === 'cash' ? 'COD' : 'ONL',
+                'brand' => $tx->method,
             ],
-            'receiptUrl' => url('/api/payments/receipt/' . $id),
+            'receiptUrl' => url('/api/payments/receipt/' . $tx->reference),
         ]);
     }
 
@@ -245,15 +269,51 @@ class PaymentController extends Controller
     }
 
     /**
-     * Get payment receipt
+     * Get payment receipt (enforces ownership or admin access).
      */
     public function receipt($id)
     {
+        $user = Auth::user();
+        $tx = Transaction::where('reference', $id)
+            ->orWhere('intent_id', $id)
+            ->first();
+
+        if (!$tx && str_starts_with((string) $id, 'txn_ord_')) {
+            $orderId = (int) substr((string) $id, 8);
+            $order = Order::find($orderId);
+            if ($order) {
+                if ((int) $order->patient_id !== (int) $user?->id && ($user?->role ?? '') !== 'admin') {
+                    return response()->json(['message' => 'Forbidden.'], 403);
+                }
+
+                return response()->json([
+                    'receiptId' => $id,
+                    'receipt_url' => url('/api/payments/receipt/' . $id),
+                    'amount' => (float) $order->total_price,
+                    'currency' => 'IQD',
+                    'date' => $order->created_at?->toIso8601String() ?? now()->toIso8601String(),
+                    'status' => $order->payment_status === 'paid' || $order->status === 'completed' ? 'Paid' : 'Pending',
+                    'issuedTo' => $user ? $user->name : 'Patient',
+                ]);
+            }
+        }
+
+        if (!$tx) {
+            return response()->json(['message' => 'Receipt not found.'], 404);
+        }
+
+        if ($tx->user_id !== null && (int) $tx->user_id !== (int) $user?->id && ($user?->role ?? '') !== 'admin') {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+
         return response()->json([
-            'receiptId' => $id,
-            'date' => now()->toIso8601String(),
-            'status' => 'Paid',
-            'issuedTo' => Auth::user() ? Auth::user()->name : 'Patient',
+            'receiptId' => $tx->reference,
+            'receipt_url' => url('/api/payments/receipt/' . $tx->reference),
+            'amount' => (float) $tx->amount,
+            'currency' => $tx->currency,
+            'date' => ($tx->paid_at ?? $tx->created_at)->toIso8601String(),
+            'status' => $tx->status === 'completed' ? 'Paid' : ucfirst($tx->status),
+            'issuedTo' => $tx->user?->name ?? ($user ? $user->name : 'Patient'),
         ]);
     }
 

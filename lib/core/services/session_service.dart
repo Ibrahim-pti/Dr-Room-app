@@ -42,7 +42,7 @@ class SessionService {
     try {
       final token = PushNotificationService.instance.currentToken;
       if (token != null && token.isNotEmpty) {
-        await ApiClient.delete('/device-tokens');
+        await ApiClient.delete('/device-tokens', body: {'token': token});
       }
     } catch (_) {}
 

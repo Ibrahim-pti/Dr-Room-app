@@ -54,6 +54,7 @@ PROMPT;
      */
     public function identify(string $base64Image): ?array
     {
+        [$mimeType, $cleanBase64] = $this->normalizeBase64Image($base64Image);
         $attempted = false;
 
         foreach ($this->providers() as $name => $provider) {
@@ -66,8 +67,8 @@ PROMPT;
                 $withKey = ['key' => $key] + $provider;
 
                 $parsed = $name === 'gemini'
-                    ? $this->callGemini($withKey, $base64Image)
-                    : $this->callOpenAiCompatible($name, $withKey, $base64Image);
+                    ? $this->callGemini($withKey, $cleanBase64, $mimeType)
+                    : $this->callOpenAiCompatible($name, $withKey, $cleanBase64, $mimeType);
 
                 if ($parsed !== null) {
                     return [
@@ -83,6 +84,21 @@ PROMPT;
         }
 
         return null;
+    }
+
+    /**
+     * Strip optional `data:image/...;base64,` wrapper and detect mime type cleanly.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function normalizeBase64Image(string $input): array
+    {
+        $trimmed = trim($input);
+        if (preg_match('/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s', $trimmed, $m)) {
+            return [strtolower($m[1]), trim($m[2])];
+        }
+
+        return ['image/jpeg', $trimmed];
     }
 
     /** True when at least one provider has a key, so the API can say so. */
@@ -129,7 +145,7 @@ PROMPT;
      * @param array<string, mixed> $provider
      * @return array<string, mixed>|null
      */
-    private function callGemini(array $provider, string $base64Image): ?array
+    private function callGemini(array $provider, string $base64Image, string $mimeType = 'image/jpeg'): ?array
     {
         $model = $provider['vision_model'];
 
@@ -146,7 +162,7 @@ PROMPT;
                         'parts' => [
                             ['text' => self::PROMPT],
                             ['inline_data' => [
-                                'mime_type' => 'image/jpeg',
+                                'mime_type' => $mimeType,
                                 'data' => $base64Image,
                             ]],
                         ],
@@ -176,7 +192,7 @@ PROMPT;
      * @param array<string, mixed> $provider
      * @return array<string, mixed>|null
      */
-    private function callOpenAiCompatible(string $name, array $provider, string $base64Image): ?array
+    private function callOpenAiCompatible(string $name, array $provider, string $base64Image, string $mimeType = 'image/jpeg'): ?array
     {
         try {
             $response = Http::withToken($provider['key'])
@@ -188,7 +204,7 @@ PROMPT;
                         'content' => [
                             ['type' => 'text', 'text' => self::PROMPT],
                             ['type' => 'image_url', 'image_url' => [
-                                'url' => 'data:image/jpeg;base64,' . $base64Image,
+                                'url' => "data:{$mimeType};base64," . $base64Image,
                             ]],
                         ],
                     ]],

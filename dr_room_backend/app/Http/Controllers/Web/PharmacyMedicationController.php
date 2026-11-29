@@ -77,7 +77,7 @@ class PharmacyMedicationController extends Controller
         $data['category'] = trim($request->category ?? '');
         $data['category_ar'] = trim($request->category_ar ?? '');
         $data['category_en'] = trim($request->category_en ?? '');
-        $data['is_active'] = $request->has('is_active') ? true : true;
+        $data['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : true;
 
         $price = floatval($request->price ?? 0);
         $originalPrice = !empty($request->original_price) ? floatval($request->original_price) : null;

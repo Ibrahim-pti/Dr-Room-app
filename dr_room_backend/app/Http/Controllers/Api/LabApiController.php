@@ -206,6 +206,50 @@ class LabApiController extends Controller
     }
 
     /**
+     * Get active tests for a specific lab (supports both User ID and Lab ID).
+     */
+    public function labTests($id)
+    {
+        $user = User::with('lab.tests')
+            ->where('role', 'lab')
+            ->where('status', 'approved')
+            ->where(function ($q) use ($id) {
+                $q->where('id', $id)
+                  ->orWhereHas('lab', fn ($lq) => $lq->where('id', $id));
+            })
+            ->first();
+
+        if (! $user || ! $user->lab) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Lab not found',
+                'data' => [],
+            ], 404);
+        }
+
+        $lab = $user->lab;
+        $discount = $lab->discount !== null ? (int) $lab->discount : null;
+        $tests = $lab->tests->map(function ($t) use ($discount) {
+            $disc = $t->discount ?? $discount;
+            return [
+                'id' => $t->id,
+                'name' => $t->name,
+                'name_en' => $t->name_en,
+                'name_ar' => $t->name_ar,
+                'name_kmr' => $t->name_kmr,
+                'price' => (float) $t->price,
+                'discount' => $disc,
+                'type' => $t->type ?? 'General Test',
+            ];
+        })->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => $tests,
+        ]);
+    }
+
+    /**
      * Get all available lab tests dynamically across all labs
      */
     public function allTests(Request $request)
