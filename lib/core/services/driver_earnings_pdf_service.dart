@@ -98,11 +98,21 @@ class DriverEarningsPdfService {
         : <String, dynamic>{};
 
     final periodLabel = (period['label'] ??
+            finance['selected_day_label'] ??
             finance['selected_month_label'] ??
             'هەموو مانگەکان')
         .toString();
-    final periodCode = (period['month'] ?? finance['selected_month'] ?? 'all')
+    final periodMode = (period['period_mode'] ??
+            finance['period_mode'] ??
+            (period['date'] != null ? 'day' : 'month'))
         .toString();
+    final periodCode = (period['date'] ??
+            period['month'] ??
+            finance['selected_day'] ??
+            finance['selected_month'] ??
+            'all')
+        .toString();
+    final isDayReport = periodMode == 'day';
 
     final deliveries =
         int.tryParse(
@@ -142,6 +152,19 @@ class DriverEarningsPdfService {
     final labCount = int.tryParse('${period['lab_count'] ?? 0}') ?? 0;
     final pharmacyCount =
         int.tryParse('${period['pharmacy_count'] ?? 0}') ?? 0;
+    final nursingCount = int.tryParse('${period['nursing_count'] ?? 0}') ?? 0;
+    final activeDaysCount =
+        int.tryParse(
+          '${period['active_days_count'] ?? finance['active_days_count'] ?? 0}',
+        ) ??
+        0;
+
+    final dailyBreakdown = (!isDayReport && finance['daily_breakdown'] is List)
+        ? (finance['daily_breakdown'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList()
+        : <Map<String, dynamic>>[];
 
     final unsettledCash =
         double.tryParse('${finance['cash_total_collected'] ?? 0}') ?? 0;
@@ -172,7 +195,7 @@ class DriverEarningsPdfService {
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                 children: [
-                  _buildHeader(logoImage, reportNo, nowStr, ttfBold),
+                  _buildHeader(logoImage, reportNo, nowStr, periodMode, ttfBold),
                   pw.SizedBox(height: 12),
                   _buildDriverAndPeriod(driver, periodLabel, resetText, ttfBold),
                   pw.SizedBox(height: 12),
@@ -180,6 +203,9 @@ class DriverEarningsPdfService {
                     deliveries: deliveries,
                     labCount: labCount,
                     pharmacyCount: pharmacyCount,
+                    nursingCount: nursingCount,
+                    activeDaysCount: activeDaysCount,
+                    isDayReport: isDayReport,
                     earnings: earnings,
                     cashCount: cashCount,
                     cashCollected: cashCollected,
@@ -195,6 +221,31 @@ class DriverEarningsPdfService {
                     onlineCount: onlineCount,
                     onlineFee: onlineFee,
                   ),
+                  if (dailyBreakdown.isNotEmpty) ...[
+                    pw.SizedBox(height: 14),
+                    pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                      children: [
+                        pw.Text(
+                          'تۆماری کارەکان بەپێی ڕۆژ',
+                          style: pw.TextStyle(
+                            font: ttfBold,
+                            fontSize: 11.5,
+                            color: textColor,
+                          ),
+                        ),
+                        pw.Text(
+                          'ڕۆژە کارکراوەکان: ${dailyBreakdown.length} ڕۆژ',
+                          style: const pw.TextStyle(
+                            fontSize: 9.5,
+                            color: textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                    pw.SizedBox(height: 6),
+                    _buildDailySummaryTable(dailyBreakdown, ttfBold),
+                  ],
                   pw.SizedBox(height: 14),
                   pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -235,8 +286,14 @@ class DriverEarningsPdfService {
     pw.MemoryImage? logoImage,
     String reportNo,
     String generatedAt,
+    String periodMode,
     pw.Font ttfBold,
   ) {
+    final reportTitle = switch (periodMode) {
+      'day' => 'ڕاپۆرتی ڕۆژانەی داهات و پارەی کاشی کارمەندی گەیاندن',
+      'all' => 'ڕاپۆرتی گشتی داهات و پارەی کاشی کارمەندی گەیاندن',
+      _ => 'ڕاپۆرتی مانگانەی داهات و پارەی کاشی کارمەندی گەیاندن',
+    };
     return pw.Container(
       padding: const pw.EdgeInsets.all(12),
       decoration: pw.BoxDecoration(
@@ -301,7 +358,7 @@ class DriverEarningsPdfService {
                 ),
                 pw.SizedBox(height: 2),
                 pw.Text(
-                  'ڕاپۆرتی مانگانەی داهات و پارەی کاشی کارمەندی گەیاندن',
+                  reportTitle,
                   style: const pw.TextStyle(fontSize: 9.5, color: textColor),
                 ),
                 pw.Text(
@@ -422,6 +479,9 @@ class DriverEarningsPdfService {
     required int deliveries,
     required int labCount,
     required int pharmacyCount,
+    required int nursingCount,
+    required int activeDaysCount,
+    required bool isDayReport,
     required double earnings,
     required int cashCount,
     required double cashCollected,
@@ -430,12 +490,20 @@ class DriverEarningsPdfService {
     required int unsettledCount,
     required pw.Font ttfBold,
   }) {
+    final typeSummary = [
+      'تاقیگە: $labCount',
+      'دەرمان: $pharmacyCount',
+      if (nursingCount > 0) 'پەرستاری: $nursingCount',
+    ].join(' · ');
+    final deliverySub = !isDayReport && activeDaysCount > 0
+        ? '$activeDaysCount ڕۆژ · $typeSummary'
+        : typeSummary;
     return pw.Row(
       children: [
         _metricBox(
           'ژمارەی کارەکان',
           '$deliveries گەیاندن',
-          'تاقیگە: $labCount · دەرمان: $pharmacyCount',
+          deliverySub,
           primaryColor,
           primaryLight,
           ttfBold,
@@ -537,6 +605,121 @@ class DriverEarningsPdfService {
     );
   }
 
+  static pw.Widget _buildDailySummaryTable(
+    List<Map<String, dynamic>> days,
+    pw.Font ttfBold,
+  ) {
+    final headers = [
+      'بەروار و ڕۆژ',
+      'کارەکان',
+      'تاقیگە / دەرمان',
+      'کاشی وەرگیراو',
+      'ئۆنلاین',
+      'داهاتی کرێ',
+    ];
+
+    int sumJobs = 0;
+    double sumCash = 0;
+    double sumEarnings = 0;
+    for (final d in days) {
+      sumJobs += int.tryParse('${d['deliveries'] ?? 0}') ?? 0;
+      sumCash += double.tryParse('${d['cash_collected'] ?? 0}') ?? 0;
+      sumEarnings += double.tryParse('${d['earnings'] ?? 0}') ?? 0;
+    }
+
+    return pw.Table(
+      border: pw.TableBorder.all(color: borderColor, width: 0.5),
+      columnWidths: const {
+        0: pw.FlexColumnWidth(2.2),
+        1: pw.FixedColumnWidth(54),
+        2: pw.FlexColumnWidth(1.8),
+        3: pw.FlexColumnWidth(1.6),
+        4: pw.FixedColumnWidth(54),
+        5: pw.FlexColumnWidth(1.5),
+      },
+      children: [
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: primaryColor),
+          children: headers.map((h) {
+            return pw.Container(
+              padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+              child: pw.Text(
+                h,
+                textAlign: pw.TextAlign.center,
+                style: pw.TextStyle(
+                  font: ttfBold,
+                  fontSize: 7.5,
+                  color: PdfColors.white,
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+        ...days.asMap().entries.map((entry) {
+          final i = entry.key;
+          final d = entry.value;
+          final isEven = i % 2 == 0;
+          final label = (d['label'] ?? d['date'] ?? '').toString();
+          final deliveries = int.tryParse('${d['deliveries'] ?? 0}') ?? 0;
+          final lab = int.tryParse('${d['lab_count'] ?? 0}') ?? 0;
+          final pharm = int.tryParse('${d['pharmacy_count'] ?? 0}') ?? 0;
+          final nurs = int.tryParse('${d['nursing_count'] ?? 0}') ?? 0;
+          final cashCnt = int.tryParse('${d['cash_count'] ?? 0}') ?? 0;
+          final cashColl = double.tryParse('${d['cash_collected'] ?? 0}') ?? 0;
+          final onlineCnt = int.tryParse('${d['online_count'] ?? 0}') ?? 0;
+          final earn = double.tryParse('${d['earnings'] ?? 0}') ?? 0;
+          final typeText = [
+            'تاقیگە: $lab',
+            'دەرمان: $pharm',
+            if (nurs > 0) 'پەرستاری: $nurs',
+          ].join(' · ');
+
+          return pw.TableRow(
+            decoration: pw.BoxDecoration(
+              color: isEven ? PdfColors.white : bgMuted,
+            ),
+            children: [
+              _cell(label, fontSize: 7.2, isBold: true),
+              _cell('$deliveries کار', align: pw.TextAlign.center, fontSize: 7.2),
+              _cell(typeText, align: pw.TextAlign.center, fontSize: 6.8),
+              _cell(
+                cashCnt > 0 ? '${_formatIqd(cashColl)} ($cashCnt)' : '0 د.ع',
+                align: pw.TextAlign.right,
+                fontSize: 7,
+                color: cashCnt > 0 ? successColor : textMuted,
+              ),
+              _cell('$onlineCnt کار', align: pw.TextAlign.center, fontSize: 7),
+              _cell(
+                _formatIqd(earn),
+                align: pw.TextAlign.right,
+                fontSize: 7.5,
+                color: primaryColor,
+                isBold: true,
+              ),
+            ],
+          );
+        }),
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: primaryLight),
+          children: [
+            _cell('کۆی ${days.length} ڕۆژ', fontSize: 7.5, isBold: true),
+            _cell('$sumJobs کار', align: pw.TextAlign.center, fontSize: 7.5, isBold: true),
+            _cell('', fontSize: 7),
+            _cell(_formatIqd(sumCash), align: pw.TextAlign.right, fontSize: 7.5, isBold: true),
+            _cell('', fontSize: 7),
+            _cell(
+              _formatIqd(sumEarnings),
+              align: pw.TextAlign.right,
+              fontSize: 8,
+              color: primaryColor,
+              isBold: true,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   static pw.Widget _buildOrdersTable(List<dynamic> orders, pw.Font ttfBold) {
     if (orders.isEmpty) {
       return pw.Container(
@@ -610,6 +793,7 @@ class DriverEarningsPdfService {
           final isCash = _isCashOrder(o);
           final isSettled = isCash && o['is_settled'] == true;
           final isLab = o['is_lab'] == true;
+          final isNursing = o['is_nursing'] == true;
           final payLabel = isSettled
               ? 'کاش (سفرکراوە)'
               : (isCash ? 'کاش' : 'ئۆنلاین');
@@ -633,7 +817,9 @@ class DriverEarningsPdfService {
               ),
               _cell(_patientName(o), fontSize: 7.5),
               _cell(
-                isLab ? 'نموونەی تاقیگە' : 'دەرمانخانە',
+                isLab
+                    ? 'نموونەی تاقیگە'
+                    : (isNursing ? 'پەرستاری' : 'دەرمانخانە'),
                 align: pw.TextAlign.center,
                 fontSize: 7,
               ),
@@ -756,9 +942,12 @@ class DriverEarningsPdfService {
       orders: orders,
     );
     final driverName = (driver['name'] ?? 'Driver').toString().replaceAll(' ', '_');
-    final periodCode =
-        (finance['period_summary']?['month'] ?? finance['selected_month'] ?? 'all')
-            .toString();
+    final periodCode = (finance['period_summary']?['date'] ??
+            finance['period_summary']?['month'] ??
+            finance['selected_day'] ??
+            finance['selected_month'] ??
+            'all')
+        .toString();
 
     await Printing.layoutPdf(
       name: 'DrRoom_Driver_${driverName}_$periodCode.pdf',
@@ -778,9 +967,12 @@ class DriverEarningsPdfService {
     );
     final bytes = await pdf.save();
     final driverName = (driver['name'] ?? 'Driver').toString().replaceAll(' ', '_');
-    final periodCode =
-        (finance['period_summary']?['month'] ?? finance['selected_month'] ?? 'all')
-            .toString();
+    final periodCode = (finance['period_summary']?['date'] ??
+            finance['period_summary']?['month'] ??
+            finance['selected_day'] ??
+            finance['selected_month'] ??
+            'all')
+        .toString();
 
     await Printing.sharePdf(
       bytes: bytes,

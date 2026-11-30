@@ -360,21 +360,19 @@ class AdminDriverController extends Controller
     {
         $user = User::where('role', 'driver')->with('driver')->findOrFail($id);
         $driver = $user->driver ?: Driver::firstOrCreate(['user_id' => $user->id]);
-        $finance = $driver->calculateFinancialSummary($request->query('month'));
+        $finance = $driver->calculateFinancialSummary(
+            $request->query('month'),
+            $request->query('day')
+        );
         $selectedMonth = $finance['selected_month'];
+        $selectedDay = $finance['selected_day'] ?? null;
 
-        $deliveredOrders = Order::where('assigned_driver_id', $user->id)
-            ->whereNotIn('status', ['cancelled', 'rejected'])
-            ->where(function ($q) {
-                $q->where('status', 'completed')
-                  ->orWhere('delivery_status', 'delivered');
-            })
-            ->with(['patient'])
-            ->orderByDesc('driver_delivered_at')
-            ->orderByDesc('id')
-            ->take(500)
-            ->get()
-            ->filter(fn (Order $o) => Driver::orderMatchesMonth($o, $selectedMonth))
+        $deliveredOrders = Driver::completedOrdersForPeriod(
+            $user->id,
+            $selectedMonth,
+            $selectedDay,
+            ['patient']
+        )
             ->map(function (Order $o) use ($driver) {
                 $pd = is_array($o->patient_details)
                     ? $o->patient_details
@@ -384,7 +382,8 @@ class AdminDriverController extends Controller
                     'id' => $o->id,
                     'order_number' => '#' . $o->id,
                     'service_type' => $o->service_type,
-                    'is_lab' => str_contains(strtolower((string) $o->service_type), 'lab'),
+                    'is_lab' => $o->isLabService(),
+                    'is_nursing' => $o->isNursingService(),
                     'patient_name' => $pd['name'] ?? ($o->patient?->name ?? 'نەخۆش'),
                     'patient_phone' => $pd['phone'] ?? ($o->patient?->phone ?? ''),
                     'total_price' => (float) $o->total_price,
@@ -393,6 +392,8 @@ class AdminDriverController extends Controller
                     'is_cash' => Driver::isCashOrder($o),
                     'is_settled' => $driver->isOrderSettled($o),
                     'delivered_at' => $effectiveDt?->format('Y-m-d H:i'),
+                    'delivered_date' => $effectiveDt?->format('Y-m-d'),
+                    'delivered_weekday' => Driver::weekdayKurdish($effectiveDt),
                     'delivered_month' => $effectiveDt?->format('Y-m'),
                 ];
             })

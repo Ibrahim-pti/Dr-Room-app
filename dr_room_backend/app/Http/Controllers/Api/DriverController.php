@@ -39,21 +39,19 @@ class DriverController extends Controller
             ->map(fn ($o) => $this->formatDriverOrder($o, $driver))
             ->values();
 
-        $finance = $driver->calculateFinancialSummary($request->query('month'));
+        $finance = $driver->calculateFinancialSummary(
+            $request->query('month'),
+            $request->query('day')
+        );
         $selectedMonth = $finance['selected_month'];
+        $selectedDay = $finance['selected_day'] ?? null;
 
-        $completedOrders = Order::where('assigned_driver_id', $user->id)
-            ->whereNotIn('status', ['cancelled', 'rejected'])
-            ->where(function ($q) {
-                $q->where('status', 'completed')
-                  ->orWhere('delivery_status', 'delivered');
-            })
-            ->with($withRelations)
-            ->orderByDesc('driver_delivered_at')
-            ->orderByDesc('id')
-            ->take(500)
-            ->get()
-            ->filter(fn (Order $o) => Driver::orderMatchesMonth($o, $selectedMonth))
+        $completedOrders = Driver::completedOrdersForPeriod(
+            $user->id,
+            $selectedMonth,
+            $selectedDay,
+            $withRelations
+        )
             ->map(fn ($o) => $this->formatDriverOrder($o, $driver))
             ->values();
 
@@ -594,6 +592,8 @@ class DriverController extends Controller
             'driver_picked_up_at' => $order->driver_picked_up_at?->toIso8601String(),
             'driver_delivered_at' => $order->driver_delivered_at?->toIso8601String(),
             'delivered_at_display' => $effectiveDt?->format('Y-m-d H:i'),
+            'delivered_date' => $effectiveDt?->format('Y-m-d'),
+            'delivered_weekday' => Driver::weekdayKurdish($effectiveDt),
             'delivered_month' => $effectiveDt?->format('Y-m'),
             'is_settled' => $viewerDriver ? $viewerDriver->isOrderSettled($order) : false,
             'created_at' => $order->created_at?->toIso8601String(),

@@ -179,6 +179,134 @@ class Driver extends Model
     }
 
     /**
+     * Check whether a delivered order falls on the given 'YYYY-MM-DD' date (Asia/Baghdad).
+     */
+    public static function orderMatchesDay(Order $order, ?string $day): bool
+    {
+        if (!$day) {
+            return true;
+        }
+        $dt = self::orderEffectiveDate($order);
+        return $dt ? $dt->format('Y-m-d') === $day : false;
+    }
+
+    /**
+     * Kurdish weekday name for a Carbon date.
+     */
+    public static function weekdayKurdish(?\Carbon\Carbon $dt): string
+    {
+        if (!$dt) {
+            return '';
+        }
+
+        return match ($dt->dayOfWeekIso) {
+            1 => 'دووشەممە',
+            2 => 'سێشەممە',
+            3 => 'چوارشەممە',
+            4 => 'پێنجشەممە',
+            5 => 'هەینی',
+            6 => 'شەممە',
+            7 => 'یەکشەممە',
+            default => '',
+        };
+    }
+
+    /**
+     * Format a 'YYYY-MM-DD' key into a readable Kurdish weekday + date label.
+     */
+    public static function dayLabelKurdish(string $ymd, ?\Carbon\Carbon $nowBaghdad = null): string
+    {
+        try {
+            $dt = \Carbon\Carbon::createFromFormat('Y-m-d', $ymd, 'Asia/Baghdad');
+        } catch (\Throwable) {
+            return $ymd;
+        }
+        if (!$dt) {
+            return $ymd;
+        }
+
+        $now = $nowBaghdad ?? now('Asia/Baghdad');
+        $weekday = self::weekdayKurdish($dt);
+        $base = "{$weekday} · {$ymd}";
+
+        if ($dt->isSameDay($now)) {
+            return "{$base} (ئەمڕۆ)";
+        }
+        if ($dt->isSameDay($now->copy()->subDay())) {
+            return "{$base} (دوێنێ)";
+        }
+
+        return $base;
+    }
+
+    /**
+     * Fetch completed/delivered orders for a driver filtered accurately by day or month.
+     */
+    public static function completedOrdersForPeriod(
+        int $driverUserId,
+        ?string $selectedMonth,
+        ?string $selectedDay = null,
+        array $with = [],
+        int $limit = 500
+    ): \Illuminate\Support\Collection {
+        $matchingIds = Order::where('assigned_driver_id', $driverUserId)
+            ->whereNotIn('status', ['cancelled', 'rejected'])
+            ->where(function ($q) {
+                $q->where('status', 'completed')
+                  ->orWhere('delivery_status', 'delivered');
+            })
+            ->orderByDesc('driver_delivered_at')
+            ->orderByDesc('id')
+            ->get(['id', 'driver_delivered_at', 'created_at'])
+            ->filter(fn (Order $o) => $selectedDay
+                ? self::orderMatchesDay($o, $selectedDay)
+                : self::orderMatchesMonth($o, $selectedMonth))
+            ->take($limit)
+            ->pluck('id')
+            ->values();
+
+        if ($matchingIds->isEmpty()) {
+            return collect();
+        }
+
+        return Order::whereIn('id', $matchingIds)
+            ->with($with)
+            ->orderByDesc('driver_delivered_at')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    /**
+     * Aggregate financial and category counts for an arbitrary slice of delivered orders.
+     */
+    private function summarizeOrderSlice(\Illuminate\Support\Collection $orders, callable $sumFee): array
+    {
+        $cash = $orders->filter(fn (Order $o) => self::isCashOrder($o));
+        $cashUnsettled = $cash->reject(fn (Order $o) => $this->isOrderSettled($o));
+        $online = $orders->reject(fn (Order $o) => self::isCashOrder($o));
+
+        $labCount = $orders->filter(fn (Order $o) => $o->isLabService())->count();
+        $nursingCount = $orders->filter(fn (Order $o) => !$o->isLabService() && $o->isNursingService())->count();
+        $pharmacyCount = $orders->count() - $labCount - $nursingCount;
+
+        return [
+            'deliveries' => $orders->count(),
+            'earnings' => $sumFee($orders),
+            'cash_count' => $cash->count(),
+            'cash_collected' => (float) $cash->sum('total_price'),
+            'cash_unsettled_count' => $cashUnsettled->count(),
+            'cash_unsettled_collected' => (float) $cashUnsettled->sum('total_price'),
+            'cash_delivery_fee' => $sumFee($cash),
+            'online_count' => $online->count(),
+            'online_delivery_fee' => $sumFee($online),
+            'online_total_price' => (float) $online->sum('total_price'),
+            'lab_count' => $labCount,
+            'pharmacy_count' => $pharmacyCount,
+            'nursing_count' => $nursingCount,
+        ];
+    }
+
+    /**
      * Format a 'YYYY-MM' key into a readable Kurdish month + year label.
      */
     public static function monthLabelKurdish(string $ym): string
@@ -209,9 +337,9 @@ class Driver extends Model
     }
 
     /**
-     * Compute current-cycle (unsettled cash), monthly breakdown, and lifetime earnings metrics.
+     * Compute current-cycle (unsettled cash), daily/monthly breakdown, and lifetime earnings metrics.
      */
-    public function calculateFinancialSummary(?string $month = null): array
+    public function calculateFinancialSummary(?string $month = null, ?string $day = null): array
     {
         $allDelivered = Order::where('assigned_driver_id', $this->user_id)
             ->whereNotIn('status', ['cancelled', 'rejected'])
@@ -234,11 +362,19 @@ class Driver extends Model
             ]);
 
         $nowBaghdad = now('Asia/Baghdad');
+        $yesterdayBaghdad = $nowBaghdad->copy()->subDay();
+        $todayYmd = $nowBaghdad->format('Y-m-d');
+        $yesterdayYmd = $yesterdayBaghdad->format('Y-m-d');
         $currentMonthYm = $nowBaghdad->format('Y-m');
 
         $todayOrders = $allDelivered->filter(function (Order $o) use ($nowBaghdad) {
             $dt = self::orderEffectiveDate($o);
             return $dt && $dt->isSameDay($nowBaghdad);
+        });
+
+        $yesterdayOrders = $allDelivered->filter(function (Order $o) use ($yesterdayBaghdad) {
+            $dt = self::orderEffectiveDate($o);
+            return $dt && $dt->isSameDay($yesterdayBaghdad);
         });
 
         $currentMonthOrders = $allDelivered->filter(
@@ -256,7 +392,17 @@ class Driver extends Model
 
         $sumFee = static fn ($list): float => (float) $list->sum(fn (Order $o) => $o->resolveDeliveryFee());
 
-        if ($month === 'all') {
+        $selectedDay = null;
+        if ($day !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) {
+            $parsedDay = \Carbon\Carbon::createFromFormat('Y-m-d', $day, 'Asia/Baghdad');
+            if ($parsedDay && $parsedDay->format('Y-m-d') === $day) {
+                $selectedDay = $day;
+            }
+        }
+
+        if ($selectedDay !== null) {
+            $selectedMonth = $month === 'all' ? 'all' : substr($selectedDay, 0, 7);
+        } elseif ($month === 'all') {
             $selectedMonth = 'all';
         } elseif ($month && preg_match('/^\d{4}-\d{2}$/', $month)) {
             $selectedMonth = $month;
@@ -283,36 +429,65 @@ class Driver extends Model
 
         $availableMonths = array_map(function (string $ym) use ($groupedByMonth, $sumFee) {
             $list = $groupedByMonth->get($ym, collect());
-            $mCash = $list->filter(fn (Order $o) => self::isCashOrder($o));
-            $mCashUnsettled = $mCash->reject(fn (Order $o) => $this->isOrderSettled($o));
-            $mOnline = $list->reject(fn (Order $o) => self::isCashOrder($o));
-
-            return [
+            return array_merge([
                 'month' => $ym,
                 'label' => self::monthLabelKurdish($ym),
-                'deliveries' => $list->count(),
-                'earnings' => $sumFee($list),
-                'cash_count' => $mCash->count(),
-                'cash_collected' => (float) $mCash->sum('total_price'),
-                'cash_unsettled_count' => $mCashUnsettled->count(),
-                'cash_unsettled_collected' => (float) $mCashUnsettled->sum('total_price'),
-                'cash_delivery_fee' => $sumFee($mCash),
-                'online_count' => $mOnline->count(),
-                'online_delivery_fee' => $sumFee($mOnline),
-                'online_total_price' => (float) $mOnline->sum('total_price'),
-            ];
+            ], $this->summarizeOrderSlice($list, $sumFee));
         }, $monthKeys);
 
-        $periodOrders = $allDelivered->filter(fn (Order $o) => self::orderMatchesMonth($o, $selectedMonth))->values();
-        $periodCash = $periodOrders->filter(fn (Order $o) => self::isCashOrder($o));
-        $periodCashUnsettled = $periodCash->reject(fn (Order $o) => $this->isOrderSettled($o));
-        $periodOnline = $periodOrders->reject(fn (Order $o) => self::isCashOrder($o));
-        $periodLabCount = $periodOrders->filter(fn (Order $o) => str_contains(strtolower((string) $o->service_type), 'lab'))->count();
-        $periodPharmacyCount = $periodOrders->count() - $periodLabCount;
+        $monthOrders = $allDelivered->filter(fn (Order $o) => self::orderMatchesMonth($o, $selectedMonth))->values();
+
+        // Build per-day breakdown for the active month (or recent 90 worked days in 'all' mode).
+        $groupedByDay = $monthOrders->groupBy(function (Order $o) use ($todayYmd) {
+            $dt = self::orderEffectiveDate($o);
+            return $dt ? $dt->format('Y-m-d') : $todayYmd;
+        });
+        $dayKeys = $groupedByDay->keys()->toArray();
+        rsort($dayKeys);
+        if ($selectedMonth === 'all' && count($dayKeys) > 90) {
+            $dayKeys = array_slice($dayKeys, 0, 90);
+        }
+
+        $dailyBreakdown = array_map(function (string $ymd) use ($groupedByDay, $sumFee, $nowBaghdad, $yesterdayBaghdad) {
+            $dayList = $groupedByDay->get($ymd, collect());
+            $dt = \Carbon\Carbon::createFromFormat('Y-m-d', $ymd, 'Asia/Baghdad');
+            return array_merge([
+                'date' => $ymd,
+                'label' => self::dayLabelKurdish($ymd, $nowBaghdad),
+                'short_date' => $dt ? $dt->format('m/d') : $ymd,
+                'weekday' => self::weekdayKurdish($dt),
+                'is_today' => $dt ? $dt->isSameDay($nowBaghdad) : false,
+                'is_yesterday' => $dt ? $dt->isSameDay($yesterdayBaghdad) : false,
+            ], $this->summarizeOrderSlice($dayList, $sumFee));
+        }, $dayKeys);
+
+        $periodOrders = $selectedDay !== null
+            ? $allDelivered->filter(fn (Order $o) => self::orderMatchesDay($o, $selectedDay))->values()
+            : $monthOrders;
+
+        $periodMode = $selectedDay !== null
+            ? 'day'
+            : ($selectedMonth === 'all' ? 'all' : 'month');
+        $periodLabel = $selectedDay !== null
+            ? self::dayLabelKurdish($selectedDay, $nowBaghdad)
+            : ($selectedMonth === 'all' ? 'هەموو مانگەکان' : self::monthLabelKurdish($selectedMonth));
+
+        $periodSlice = $this->summarizeOrderSlice($periodOrders, $sumFee);
+        $activeDaysCount = $periodOrders
+            ->map(fn (Order $o) => self::orderEffectiveDate($o)?->format('Y-m-d'))
+            ->filter()
+            ->unique()
+            ->count();
+        $avgDeliveriesPerDay = $activeDaysCount > 0 ? round($periodSlice['deliveries'] / $activeDaysCount, 1) : 0.0;
+        $avgEarningsPerDay = $activeDaysCount > 0 ? round($periodSlice['earnings'] / $activeDaysCount, 0) : 0.0;
 
         return [
             'earnings_reset_at' => $this->earnings_reset_at?->toIso8601String(),
+            'today_date' => $todayYmd,
+            'yesterday_date' => $yesterdayYmd,
             'today_deliveries' => $todayOrders->count(),
+            'yesterday_deliveries' => $yesterdayOrders->count(),
+            'yesterday_earnings' => $sumFee($yesterdayOrders),
             'month_deliveries' => $currentMonthOrders->count(),
             'month_earnings' => $sumFee($currentMonthOrders),
             'today_earnings' => $sumFee($todayOrders),
@@ -332,23 +507,21 @@ class Driver extends Model
             'lifetime_cash_collected' => (float) $allCashOrders->sum('total_price'),
             'selected_month' => $selectedMonth,
             'selected_month_label' => $selectedMonth === 'all' ? 'هەموو مانگەکان' : self::monthLabelKurdish($selectedMonth),
-            'period_summary' => [
+            'selected_day' => $selectedDay,
+            'selected_day_label' => $selectedDay !== null ? self::dayLabelKurdish($selectedDay, $nowBaghdad) : null,
+            'period_mode' => $periodMode,
+            'active_days_count' => $activeDaysCount,
+            'period_summary' => array_merge([
+                'period_mode' => $periodMode,
                 'month' => $selectedMonth,
-                'label' => $selectedMonth === 'all' ? 'هەموو مانگەکان' : self::monthLabelKurdish($selectedMonth),
-                'deliveries' => $periodOrders->count(),
-                'earnings' => $sumFee($periodOrders),
-                'cash_count' => $periodCash->count(),
-                'cash_collected' => (float) $periodCash->sum('total_price'),
-                'cash_unsettled_count' => $periodCashUnsettled->count(),
-                'cash_unsettled_collected' => (float) $periodCashUnsettled->sum('total_price'),
-                'cash_delivery_fee' => $sumFee($periodCash),
-                'online_count' => $periodOnline->count(),
-                'online_delivery_fee' => $sumFee($periodOnline),
-                'online_total_price' => (float) $periodOnline->sum('total_price'),
-                'lab_count' => $periodLabCount,
-                'pharmacy_count' => $periodPharmacyCount,
-            ],
+                'date' => $selectedDay,
+                'label' => $periodLabel,
+                'active_days_count' => $activeDaysCount,
+                'avg_deliveries_per_day' => $avgDeliveriesPerDay,
+                'avg_earnings_per_day' => $avgEarningsPerDay,
+            ], $periodSlice),
             'available_months' => array_values($availableMonths),
+            'daily_breakdown' => array_values($dailyBreakdown),
         ];
     }
 }

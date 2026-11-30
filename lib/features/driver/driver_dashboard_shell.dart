@@ -28,6 +28,9 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
   int _orderSubTab = 0; // 0: Active, 1: Available Pool, 2: Completed
   int _earningsFilter = 0; // 0: All, 1: Cash, 2: Online
   String? _selectedEarningsMonth;
+  String? _selectedEarningsDay; // YYYY-MM-DD when in daily mode
+  String _earningsPeriodMode = 'month'; // 'day' | 'month' | 'all'
+  bool _showAllDaysInMonth = false;
   bool _isMonthLoading = false;
   bool _isExportingPdf = false;
 
@@ -108,7 +111,12 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     });
   }
 
-  Future<void> _loadDashboard({bool silent = false, String? month}) async {
+  Future<void> _loadDashboard({
+    bool silent = false,
+    String? month,
+    String? day,
+    bool clearDay = false,
+  }) async {
     if (!silent) {
       setState(() {
         _isLoading = true;
@@ -117,10 +125,16 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     }
 
     try {
+      final activeDay = clearDay ? null : (day ?? _selectedEarningsDay);
       final activeMonth = month ?? _selectedEarningsMonth;
-      final query = (activeMonth != null && activeMonth.isNotEmpty)
-          ? '?month=$activeMonth'
-          : '';
+      final params = <String>[];
+      if (activeDay != null && activeDay.isNotEmpty) {
+        params.add('day=$activeDay');
+      }
+      if (activeMonth != null && activeMonth.isNotEmpty) {
+        params.add('month=$activeMonth');
+      }
+      final query = params.isNotEmpty ? '?${params.join('&')}' : '';
       final res = await ApiClient.get('/driver/dashboard$query');
       if (!mounted) return;
 
@@ -135,6 +149,20 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
           _stats = statsMap;
           _selectedEarningsMonth =
               month ?? statsMap['selected_month']?.toString() ?? _selectedEarningsMonth;
+          if (clearDay) {
+            _selectedEarningsDay = null;
+          } else if (day != null) {
+            _selectedEarningsDay = day;
+          } else if (statsMap.containsKey('selected_day')) {
+            _selectedEarningsDay = statsMap['selected_day']?.toString();
+          }
+          if (_selectedEarningsDay != null && _selectedEarningsDay!.isNotEmpty) {
+            _earningsPeriodMode = 'day';
+          } else if (_selectedEarningsMonth == 'all') {
+            _earningsPeriodMode = 'all';
+          } else if (_earningsPeriodMode == 'day') {
+            _earningsPeriodMode = 'month';
+          }
           _unreadNotifications =
               int.tryParse('${_stats['unread_notifications'] ?? 0}') ?? 0;
           _activeOrders = List<dynamic>.from(data['active_orders'] ?? []);
@@ -2572,22 +2600,227 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     return m.isEmpty || m.contains('cash') || m.contains('کاش');
   }
 
-  Future<void> _exportDriverPdf({required bool share}) async {
+  String _baghdadTodayYmd() {
+    final s = (_stats['today_date'] ?? '').toString().trim();
+    if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(s)) return s;
+    return intl.DateFormat('yyyy-MM-dd').format(DateTime.now());
+  }
+
+  String _baghdadYesterdayYmd() {
+    final s = (_stats['yesterday_date'] ?? '').toString().trim();
+    if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(s)) return s;
+    final today = DateTime.tryParse(_baghdadTodayYmd()) ?? DateTime.now();
+    return intl.DateFormat('yyyy-MM-dd').format(today.subtract(const Duration(days: 1)));
+  }
+
+  String _kurdishWeekday(DateTime dt) {
+    return switch (dt.weekday) {
+      DateTime.monday => 'دووشەممە',
+      DateTime.tuesday => 'سێشەممە',
+      DateTime.wednesday => 'چوارشەممە',
+      DateTime.thursday => 'پێنجشەممە',
+      DateTime.friday => 'هەینی',
+      DateTime.saturday => 'شەممە',
+      DateTime.sunday => 'یەکشەممە',
+      _ => '',
+    };
+  }
+
+  String _formatKurdishDayLabel(String ymd) {
+    final dt = DateTime.tryParse(ymd);
+    if (dt == null) return ymd;
+    final base = '${_kurdishWeekday(dt)} · $ymd';
+    if (ymd == _baghdadTodayYmd()) return '$base (ئەمڕۆ)';
+    if (ymd == _baghdadYesterdayYmd()) return '$base (دوێنێ)';
+    return base;
+  }
+
+  String? _orderDateYmd(dynamic order) {
+    if (order is! Map) return null;
+    final direct = (order['delivered_date'] ?? '').toString().trim();
+    if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(direct)) return direct;
+    final disp = (order['delivered_at_display'] ?? '').toString().trim();
+    if (disp.length >= 10 && RegExp(r'^\d{4}-\d{2}-\d{2}').hasMatch(disp)) {
+      return disp.substring(0, 10);
+    }
+    final raw = (order['driver_delivered_at'] ?? order['created_at'])?.toString();
+    final parsed = raw != null ? DateTime.tryParse(raw)?.toLocal() : null;
+    return parsed != null ? intl.DateFormat('yyyy-MM-dd').format(parsed) : null;
+  }
+
+  List<Map<String, dynamic>> _deriveDailyBreakdownLocally(List<dynamic> orders) {
+    final grouped = <String, List<dynamic>>{};
+    for (final o in orders) {
+      final ymd = _orderDateYmd(o);
+      if (ymd == null) continue;
+      grouped.putIfAbsent(ymd, () => []).add(o);
+    }
+    final keys = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
+    final todayYmd = _baghdadTodayYmd();
+    final yesterdayYmd = _baghdadYesterdayYmd();
+
+    return keys.map((ymd) {
+      final list = grouped[ymd]!;
+      final dt = DateTime.tryParse(ymd);
+      double earnings = 0;
+      int cashCount = 0;
+      double cashCollected = 0;
+      int cashUnsettledCount = 0;
+      double cashUnsettledCollected = 0;
+      double cashFee = 0;
+      int onlineCount = 0;
+      double onlineFee = 0;
+      double onlineTotal = 0;
+      int labCount = 0;
+      int nursingCount = 0;
+
+      for (final o in list) {
+        final fee = double.tryParse('${o['delivery_fee'] ?? 0}') ?? 0.0;
+        final total = double.tryParse('${o['total_price'] ?? 0}') ?? 0.0;
+        earnings += fee;
+        if (_isCashPayment(o)) {
+          cashCount++;
+          cashCollected += total;
+          cashFee += fee;
+          if (o['is_settled'] != true) {
+            cashUnsettledCount++;
+            cashUnsettledCollected += total;
+          }
+        } else {
+          onlineCount++;
+          onlineFee += fee;
+          onlineTotal += total;
+        }
+        if (o['is_lab'] == true) {
+          labCount++;
+        } else if (o['is_nursing'] == true) {
+          nursingCount++;
+        }
+      }
+      final pharmacyCount = list.length - labCount - nursingCount;
+
+      return {
+        'date': ymd,
+        'label': _formatKurdishDayLabel(ymd),
+        'short_date': dt != null ? intl.DateFormat('MM/dd').format(dt) : ymd,
+        'weekday': dt != null ? _kurdishWeekday(dt) : '',
+        'is_today': ymd == todayYmd,
+        'is_yesterday': ymd == yesterdayYmd,
+        'deliveries': list.length,
+        'earnings': earnings,
+        'cash_count': cashCount,
+        'cash_collected': cashCollected,
+        'cash_unsettled_count': cashUnsettledCount,
+        'cash_unsettled_collected': cashUnsettledCollected,
+        'cash_delivery_fee': cashFee,
+        'online_count': onlineCount,
+        'online_delivery_fee': onlineFee,
+        'online_total_price': onlineTotal,
+        'lab_count': labCount,
+        'pharmacy_count': pharmacyCount,
+        'nursing_count': nursingCount,
+      };
+    }).toList();
+  }
+
+  void _selectSpecificDay(String ymd) {
+    if (_isMonthLoading) return;
+    final targetMonth = ymd.length >= 7 ? ymd.substring(0, 7) : _selectedEarningsMonth;
+    setState(() {
+      _earningsPeriodMode = 'day';
+      _selectedEarningsDay = ymd;
+      _selectedEarningsMonth = targetMonth;
+      _isMonthLoading = true;
+    });
+    _loadDashboard(silent: true, day: ymd, month: targetMonth);
+  }
+
+  void _selectPeriodMode(String mode, List<dynamic> availableMonths) {
+    if (_isMonthLoading) return;
+    if (mode == 'day') {
+      final targetDay = _selectedEarningsDay ?? _baghdadTodayYmd();
+      _selectSpecificDay(targetDay);
+      return;
+    }
+    if (mode == 'all') {
+      if (_earningsPeriodMode == 'all' && _selectedEarningsDay == null) return;
+      setState(() {
+        _earningsPeriodMode = 'all';
+        _selectedEarningsDay = null;
+        _selectedEarningsMonth = 'all';
+        _showAllDaysInMonth = false;
+        _isMonthLoading = true;
+      });
+      _loadDashboard(silent: true, month: 'all', clearDay: true);
+      return;
+    }
+
+    // Monthly mode
+    final todayYmd = _baghdadTodayYmd();
+    final currentYm = todayYmd.length >= 7 ? todayYmd.substring(0, 7) : null;
+    String? targetMonth = _selectedEarningsMonth;
+    if (targetMonth == null || targetMonth == 'all' || targetMonth.isEmpty) {
+      if (availableMonths.isNotEmpty) {
+        targetMonth = (availableMonths.first['month'] ?? currentYm ?? '').toString();
+      } else {
+        targetMonth = currentYm;
+      }
+    }
+    setState(() {
+      _earningsPeriodMode = 'month';
+      _selectedEarningsDay = null;
+      _selectedEarningsMonth = targetMonth;
+      _showAllDaysInMonth = false;
+      _isMonthLoading = true;
+    });
+    _loadDashboard(silent: true, month: targetMonth, clearDay: true);
+  }
+
+  void _shiftEarningsDay(int delta) {
+    final base = DateTime.tryParse(_selectedEarningsDay ?? _baghdadTodayYmd()) ?? DateTime.now();
+    final next = DateTime(base.year, base.month, base.day).add(Duration(days: delta));
+    final today = DateTime.tryParse(_baghdadTodayYmd()) ?? DateTime.now();
+    final todayDateOnly = DateTime(today.year, today.month, today.day);
+    if (next.isAfter(todayDateOnly)) return;
+    _selectSpecificDay(intl.DateFormat('yyyy-MM-dd').format(next));
+  }
+
+  Future<void> _pickEarningsDay() async {
+    final today = DateTime.tryParse(_baghdadTodayYmd()) ?? DateTime.now();
+    final todayDateOnly = DateTime(today.year, today.month, today.day);
+    final current = DateTime.tryParse(_selectedEarningsDay ?? _baghdadTodayYmd()) ?? todayDateOnly;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current.isAfter(todayDateOnly) ? todayDateOnly : current,
+      firstDate: DateTime(2024),
+      lastDate: todayDateOnly,
+    );
+    if (picked == null || !mounted) return;
+    _selectSpecificDay(intl.DateFormat('yyyy-MM-dd').format(picked));
+  }
+
+  Future<void> _exportDriverPdf({
+    required bool share,
+    Map<String, dynamic>? financeOverride,
+    List<dynamic>? ordersOverride,
+  }) async {
     if (_isExportingPdf) return;
     setState(() => _isExportingPdf = true);
     try {
+      final exportFinance = financeOverride ?? _stats;
+      final exportOrders = ordersOverride ?? _completedOrders;
       if (share) {
         await DriverEarningsPdfService.sharePdf(
           driver: _driver,
-          finance: _stats,
-          orders: _completedOrders,
+          finance: exportFinance,
+          orders: exportOrders,
         );
       } else {
         await DriverEarningsPdfService.previewAndPrint(
           context,
           driver: _driver,
-          finance: _stats,
-          orders: _completedOrders,
+          finance: exportFinance,
+          orders: exportOrders,
         );
       }
     } catch (e) {
@@ -2612,15 +2845,18 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     String monthCode,
     String activeMonth,
   ) {
-    final selected = activeMonth == monthCode;
+    final selected = _earningsPeriodMode != 'day' && activeMonth == monthCode;
     return GestureDetector(
       onTap: () {
-        if (_isMonthLoading || selected) return;
+        if (_isMonthLoading || (selected && _selectedEarningsDay == null)) return;
         setState(() {
+          _earningsPeriodMode = monthCode == 'all' ? 'all' : 'month';
           _selectedEarningsMonth = monthCode;
+          _selectedEarningsDay = null;
+          _showAllDaysInMonth = false;
           _isMonthLoading = true;
         });
-        _loadDashboard(silent: true, month: monthCode);
+        _loadDashboard(silent: true, month: monthCode, clearDay: true);
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -2648,9 +2884,274 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     );
   }
 
+  Widget _buildPeriodModeTab(
+    String mode,
+    String label,
+    IconData icon,
+    List<dynamic> availableMonths,
+  ) {
+    final selected = _earningsPeriodMode == mode;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => _selectPeriodMode(mode, availableMonths),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFF2563EB) : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 14,
+                color: selected ? Colors.white : AppColors.getTextSubtitle(context),
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Rabar',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: selected ? Colors.white : AppColors.getTextTitle(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickDayChip(String label, bool active, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: active
+              ? const Color(0xFF2563EB).withValues(alpha: 0.12)
+              : AppColors.getBackground(context),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: active
+                ? const Color(0xFF2563EB)
+                : AppColors.getBorder(context),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            color: active
+                ? const Color(0xFF2563EB)
+                : AppColors.getTextTitle(context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDailyBreakdownRow(Map<String, dynamic> day) {
+    final ymd = (day['date'] ?? '').toString();
+    final weekday = (day['weekday'] ?? '').toString();
+    final isToday = day['is_today'] == true;
+    final isYesterday = day['is_yesterday'] == true;
+    final deliveries = int.tryParse('${day['deliveries'] ?? 0}') ?? 0;
+    final earnings = double.tryParse('${day['earnings'] ?? 0}') ?? 0;
+    final cashCount = int.tryParse('${day['cash_count'] ?? 0}') ?? 0;
+    final cashCollected = double.tryParse('${day['cash_collected'] ?? 0}') ?? 0;
+    final onlineCount = int.tryParse('${day['online_count'] ?? 0}') ?? 0;
+    final labCount = int.tryParse('${day['lab_count'] ?? 0}') ?? 0;
+    final pharmacyCount = int.tryParse('${day['pharmacy_count'] ?? 0}') ?? 0;
+    final nursingCount = int.tryParse('${day['nursing_count'] ?? 0}') ?? 0;
+    final parsedDt = DateTime.tryParse(ymd);
+    final dayNum = parsedDt != null ? '${parsedDt.day}' : '';
+    final monthNum = parsedDt != null ? '${parsedDt.month}' : '';
+
+    final categoryParts = <String>[];
+    if (labCount > 0) categoryParts.add('تاقیگە: $labCount');
+    if (pharmacyCount > 0) categoryParts.add('دەرمان: $pharmacyCount');
+    if (nursingCount > 0) categoryParts.add('پەرستاری: $nursingCount');
+    final payParts = <String>[];
+    if (cashCount > 0) payParts.add('کاش: $cashCount');
+    if (onlineCount > 0) payParts.add('ئۆنلاین: $onlineCount');
+    final subParts = [...categoryParts, ...payParts].join(' · ');
+
+    return InkWell(
+      onTap: ymd.isEmpty ? null : () => _selectSpecificDay(ymd),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+          color: isToday
+              ? const Color(0xFF2563EB).withValues(alpha: 0.05)
+              : AppColors.getBackground(context),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isToday
+                ? const Color(0xFF2563EB).withValues(alpha: 0.35)
+                : AppColors.getBorder(context),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: isToday
+                    ? const Color(0xFF2563EB)
+                    : const Color(0xFF2563EB).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    dayNum,
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      height: 1.1,
+                      color: isToday ? Colors.white : const Color(0xFF2563EB),
+                    ),
+                  ),
+                  Text(
+                    '/$monthNum',
+                    style: GoogleFonts.poppins(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.1,
+                      color: isToday
+                          ? Colors.white.withValues(alpha: 0.85)
+                          : const Color(0xFF2563EB).withValues(alpha: 0.75),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          weekday.isNotEmpty ? weekday : ymd,
+                          style: TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.getTextTitle(context),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (isToday || isYesterday) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (isToday
+                                    ? const Color(0xFF10B981)
+                                    : const Color(0xFF2563EB))
+                                .withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            isToday ? 'ئەمڕۆ' : 'دوێنێ',
+                            style: TextStyle(
+                              fontFamily: 'Rabar',
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.bold,
+                              color: isToday
+                                  ? const Color(0xFF059669)
+                                  : const Color(0xFF2563EB),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subParts.isNotEmpty ? '$deliveries کار · $subParts' : '$deliveries کار',
+                    style: TextStyle(
+                      fontFamily: 'Rabar',
+                      fontSize: 10.5,
+                      color: AppColors.getTextSubtitle(context),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _formatIqd(earnings),
+                  style: GoogleFonts.poppins(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF2563EB),
+                  ),
+                ),
+                if (cashCollected > 0)
+                  Text(
+                    'کاش: ${_formatIqd(cashCollected)}',
+                    style: TextStyle(
+                      fontFamily: 'Rabar',
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF059669),
+                    ),
+                  )
+                else
+                  Text(
+                    ymd,
+                    style: GoogleFonts.poppins(
+                      fontSize: 9.5,
+                      color: AppColors.getTextSubtitle(context),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              Icons.chevron_left_rounded,
+              size: 18,
+              color: AppColors.getTextSubtitle(context),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildEarningsTab(bool isDark) {
     final todayDeliveries =
         int.tryParse('${_stats['today_deliveries'] ?? 0}') ?? 0;
+    final yesterdayDeliveries =
+        int.tryParse('${_stats['yesterday_deliveries'] ?? 0}') ?? 0;
     final totalDeliveries =
         int.tryParse('${_stats['total_deliveries'] ?? 0}') ?? 0;
     final todayEarnings =
@@ -2659,20 +3160,15 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
         double.tryParse('${_stats['total_earnings'] ?? 0}') ?? 0;
 
     final hasServerCashStats = _stats.containsKey('cash_total_count');
+    final serverSupportsDay = _stats.containsKey('daily_breakdown');
     final unsettledCashList = _completedOrders
         .where((o) => _isCashPayment(o) && o['is_settled'] != true)
         .toList();
-    final onlineList =
-        _completedOrders.where((o) => !_isCashPayment(o)).toList();
-    final now = DateTime.now();
-    final cashTodayList = unsettledCashList.where((o) {
-      final rawDt = (o['driver_delivered_at'] ?? o['created_at'])?.toString();
-      final dt = rawDt != null ? DateTime.tryParse(rawDt)?.toLocal() : null;
-      return dt != null &&
-          dt.year == now.year &&
-          dt.month == now.month &&
-          dt.day == now.day;
-    }).toList();
+    final todayYmd = _baghdadTodayYmd();
+    final yesterdayYmd = _baghdadYesterdayYmd();
+    final cashTodayList = unsettledCashList
+        .where((o) => _orderDateYmd(o) == todayYmd)
+        .toList();
 
     double sumField(List<dynamic> list, String key) {
       return list.fold<double>(
@@ -2704,38 +3200,128 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
         _selectedEarningsMonth ??
         _stats['selected_month']?.toString() ??
         'all';
-    final periodLabel =
-        (period['label'] ?? _stats['selected_month_label'] ?? 'هەموو مانگەکان')
+    final activeDay = _selectedEarningsDay ?? _stats['selected_day']?.toString();
+    final isDayMode =
+        _earningsPeriodMode == 'day' &&
+        activeDay != null &&
+        activeDay.isNotEmpty;
+
+    final dailyBreakdown = _stats['daily_breakdown'] is List
+        ? (_stats['daily_breakdown'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList()
+        : _deriveDailyBreakdownLocally(_completedOrders);
+
+    // If connected to an older backend that didn't filter by ?day= server-side,
+    // keep the UI and PDF 100% accurate by slicing completed orders locally.
+    final useLocalDaySlice = isDayMode && !serverSupportsDay;
+    final scopedOrders = useLocalDaySlice
+        ? _completedOrders
+            .where((o) => _orderDateYmd(o) == activeDay)
+            .toList()
+        : _completedOrders;
+
+    final scopedCashList = scopedOrders.where(_isCashPayment).toList();
+    final scopedOnlineList = scopedOrders.where((o) => !_isCashPayment(o)).toList();
+    final scopedCashUnsettledList =
+        scopedCashList.where((o) => o['is_settled'] != true).toList();
+
+    final periodLabel = isDayMode
+        ? (useLocalDaySlice
+            ? _formatKurdishDayLabel(activeDay)
+            : (period['label'] ??
+                    _stats['selected_day_label'] ??
+                    _formatKurdishDayLabel(activeDay))
+                .toString())
+        : (period['label'] ?? _stats['selected_month_label'] ?? 'هەموو مانگەکان')
             .toString();
 
-    final periodDeliveries = period.containsKey('deliveries')
-        ? (int.tryParse('${period['deliveries'] ?? 0}') ?? 0)
-        : _completedOrders.length;
-    final periodEarnings = period.containsKey('earnings')
-        ? (double.tryParse('${period['earnings'] ?? 0}') ?? 0)
-        : sumField(_completedOrders, 'delivery_fee');
-    final periodCashCount = period.containsKey('cash_count')
-        ? (int.tryParse('${period['cash_count'] ?? 0}') ?? 0)
-        : _completedOrders.where(_isCashPayment).length;
-    final periodCashCollected = period.containsKey('cash_collected')
-        ? (double.tryParse('${period['cash_collected'] ?? 0}') ?? 0)
-        : sumField(_completedOrders.where(_isCashPayment).toList(), 'total_price');
-    final periodCashFee = period.containsKey('cash_delivery_fee')
-        ? (double.tryParse('${period['cash_delivery_fee'] ?? 0}') ?? 0)
-        : sumField(_completedOrders.where(_isCashPayment).toList(), 'delivery_fee');
-    final periodOnlineCount = period.containsKey('online_count')
-        ? (int.tryParse('${period['online_count'] ?? 0}') ?? 0)
-        : onlineList.length;
-    final periodOnlineFee = period.containsKey('online_delivery_fee')
-        ? (double.tryParse('${period['online_delivery_fee'] ?? 0}') ?? 0)
-        : sumField(onlineList, 'delivery_fee');
-    final periodLabCount = period.containsKey('lab_count')
-        ? (int.tryParse('${period['lab_count'] ?? 0}') ?? 0)
-        : _completedOrders.where((o) => o['is_lab'] == true).length;
-    final periodPharmacyCount = period.containsKey('pharmacy_count')
-        ? (int.tryParse('${period['pharmacy_count'] ?? 0}') ?? 0)
-        : (_completedOrders.length -
-            _completedOrders.where((o) => o['is_lab'] == true).length);
+    final periodDeliveries = useLocalDaySlice
+        ? scopedOrders.length
+        : (period.containsKey('deliveries')
+            ? (int.tryParse('${period['deliveries'] ?? 0}') ?? 0)
+            : scopedOrders.length);
+    final periodEarnings = useLocalDaySlice
+        ? sumField(scopedOrders, 'delivery_fee')
+        : (period.containsKey('earnings')
+            ? (double.tryParse('${period['earnings'] ?? 0}') ?? 0)
+            : sumField(scopedOrders, 'delivery_fee'));
+    final periodCashCount = useLocalDaySlice
+        ? scopedCashList.length
+        : (period.containsKey('cash_count')
+            ? (int.tryParse('${period['cash_count'] ?? 0}') ?? 0)
+            : scopedCashList.length);
+    final periodCashCollected = useLocalDaySlice
+        ? sumField(scopedCashList, 'total_price')
+        : (period.containsKey('cash_collected')
+            ? (double.tryParse('${period['cash_collected'] ?? 0}') ?? 0)
+            : sumField(scopedCashList, 'total_price'));
+    final periodCashUnsettledCount = useLocalDaySlice
+        ? scopedCashUnsettledList.length
+        : (period.containsKey('cash_unsettled_count')
+            ? (int.tryParse('${period['cash_unsettled_count'] ?? 0}') ?? 0)
+            : scopedCashUnsettledList.length);
+    final periodCashUnsettledCollected = useLocalDaySlice
+        ? sumField(scopedCashUnsettledList, 'total_price')
+        : (period.containsKey('cash_unsettled_collected')
+            ? (double.tryParse('${period['cash_unsettled_collected'] ?? 0}') ?? 0)
+            : sumField(scopedCashUnsettledList, 'total_price'));
+    final periodCashFee = useLocalDaySlice
+        ? sumField(scopedCashList, 'delivery_fee')
+        : (period.containsKey('cash_delivery_fee')
+            ? (double.tryParse('${period['cash_delivery_fee'] ?? 0}') ?? 0)
+            : sumField(scopedCashList, 'delivery_fee'));
+    final periodOnlineCount = useLocalDaySlice
+        ? scopedOnlineList.length
+        : (period.containsKey('online_count')
+            ? (int.tryParse('${period['online_count'] ?? 0}') ?? 0)
+            : scopedOnlineList.length);
+    final periodOnlineFee = useLocalDaySlice
+        ? sumField(scopedOnlineList, 'delivery_fee')
+        : (period.containsKey('online_delivery_fee')
+            ? (double.tryParse('${period['online_delivery_fee'] ?? 0}') ?? 0)
+            : sumField(scopedOnlineList, 'delivery_fee'));
+    final periodOnlineTotal = useLocalDaySlice
+        ? sumField(scopedOnlineList, 'total_price')
+        : (period.containsKey('online_total_price')
+            ? (double.tryParse('${period['online_total_price'] ?? 0}') ?? 0)
+            : sumField(scopedOnlineList, 'total_price'));
+    final periodLabCount = useLocalDaySlice
+        ? scopedOrders.where((o) => o['is_lab'] == true).length
+        : (period.containsKey('lab_count')
+            ? (int.tryParse('${period['lab_count'] ?? 0}') ?? 0)
+            : scopedOrders.where((o) => o['is_lab'] == true).length);
+    final periodNursingCount = useLocalDaySlice
+        ? scopedOrders
+            .where((o) => o['is_lab'] != true && o['is_nursing'] == true)
+            .length
+        : (period.containsKey('nursing_count')
+            ? (int.tryParse('${period['nursing_count'] ?? 0}') ?? 0)
+            : scopedOrders
+                .where((o) => o['is_lab'] != true && o['is_nursing'] == true)
+                .length);
+    final periodPharmacyCount = useLocalDaySlice
+        ? (scopedOrders.length - periodLabCount - periodNursingCount)
+        : (period.containsKey('pharmacy_count')
+            ? (int.tryParse('${period['pharmacy_count'] ?? 0}') ?? 0)
+            : (scopedOrders.length - periodLabCount - periodNursingCount));
+
+    final activeDaysCount = useLocalDaySlice
+        ? (scopedOrders.isNotEmpty ? 1 : 0)
+        : (period.containsKey('active_days_count')
+            ? (int.tryParse('${period['active_days_count'] ?? 0}') ?? 0)
+            : dailyBreakdown.length);
+    final avgDeliveriesPerDay = activeDaysCount > 0
+        ? (period.containsKey('avg_deliveries_per_day') && !useLocalDaySlice
+            ? (double.tryParse('${period['avg_deliveries_per_day'] ?? 0}') ?? 0)
+            : (periodDeliveries / activeDaysCount))
+        : 0.0;
+    final avgEarningsPerDay = activeDaysCount > 0
+        ? (period.containsKey('avg_earnings_per_day') && !useLocalDaySlice
+            ? (double.tryParse('${period['avg_earnings_per_day'] ?? 0}') ?? 0)
+            : (periodEarnings / activeDaysCount))
+        : 0.0;
 
     final resetAtRaw =
         (_stats['earnings_reset_at'] ?? _driver['earnings_reset_at'])
@@ -2743,49 +3329,280 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     final resetAt =
         resetAtRaw != null ? DateTime.tryParse(resetAtRaw)?.toLocal() : null;
 
-    final filteredCompleted = _completedOrders.where((o) {
+    final filteredCompleted = scopedOrders.where((o) {
       if (_earningsFilter == 1) return _isCashPayment(o);
       if (_earningsFilter == 2) return !_isCashPayment(o);
       return true;
     }).toList();
 
+    final exportFinanceMap = <String, dynamic>{
+      ..._stats,
+      'daily_breakdown': dailyBreakdown,
+      'period_summary': {
+        ...period,
+        'period_mode': isDayMode ? 'day' : _earningsPeriodMode,
+        'month': activeMonth,
+        'date': isDayMode ? activeDay : null,
+        'label': periodLabel,
+        'deliveries': periodDeliveries,
+        'earnings': periodEarnings,
+        'cash_count': periodCashCount,
+        'cash_collected': periodCashCollected,
+        'cash_unsettled_count': periodCashUnsettledCount,
+        'cash_unsettled_collected': periodCashUnsettledCollected,
+        'cash_delivery_fee': periodCashFee,
+        'online_count': periodOnlineCount,
+        'online_delivery_fee': periodOnlineFee,
+        'online_total_price': periodOnlineTotal,
+        'lab_count': periodLabCount,
+        'pharmacy_count': periodPharmacyCount,
+        'nursing_count': periodNursingCount,
+        'active_days_count': activeDaysCount,
+        'avg_deliveries_per_day': avgDeliveriesPerDay,
+        'avg_earnings_per_day': avgEarningsPerDay,
+      },
+    };
+
+    final visibleDays = _showAllDaysInMonth || dailyBreakdown.length <= 7
+        ? dailyBreakdown
+        : dailyBreakdown.take(7).toList();
+    final isTodaySelected = isDayMode && activeDay == todayYmd;
+    final isYesterdaySelected = isDayMode && activeDay == yesterdayYmd;
+    final avgDeliveriesStr = avgDeliveriesPerDay == avgDeliveriesPerDay.roundToDouble()
+        ? '${avgDeliveriesPerDay.round()}'
+        : avgDeliveriesPerDay.toStringAsFixed(1);
+
+    final categorySummaryParts = <String>[
+      'تاقیگە: $periodLabCount',
+      'دەرمانخانە: $periodPharmacyCount',
+      if (periodNursingCount > 0) 'پەرستاری: $periodNursingCount',
+    ];
+
     return RefreshIndicator(
-      onRefresh: () => _loadDashboard(month: activeMonth),
+      onRefresh: () => _loadDashboard(
+        month: activeMonth,
+        day: isDayMode ? activeDay : null,
+        clearDay: !isDayMode,
+      ),
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (availableMonths.isNotEmpty) ...[
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _buildDriverMonthChip(
-                    'هەموو ($totalDeliveries)',
-                    'all',
-                    activeMonth,
-                  ),
-                  ...availableMonths.map((m) {
-                    final code = (m['month'] ?? '').toString();
-                    final label = (m['label'] ?? code).toString();
-                    final cnt = int.tryParse('${m['deliveries'] ?? 0}') ?? 0;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: _buildDriverMonthChip(
-                        '$label ($cnt)',
-                        code,
-                        activeMonth,
-                      ),
-                    );
-                  }),
-                ],
-              ),
+          // Period Mode & Day/Month Selector Card
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppColors.getSurface(context),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.getBorder(context)),
             ),
-            if (_isMonthLoading) ...[
-              const SizedBox(height: 8),
-              const LinearProgressIndicator(minHeight: 2.5),
-            ],
-            const SizedBox(height: 12),
-          ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: AppColors.getBackground(context),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      _buildPeriodModeTab(
+                        'day',
+                        'ڕۆژانە',
+                        Iconsax.sun_1,
+                        availableMonths,
+                      ),
+                      _buildPeriodModeTab(
+                        'month',
+                        'مانگانە',
+                        Iconsax.calendar_1,
+                        availableMonths,
+                      ),
+                      _buildPeriodModeTab(
+                        'all',
+                        'هەموو',
+                        Iconsax.clock,
+                        availableMonths,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (isDayMode) ...[
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: _isMonthLoading ? null : () => _shiftEarningsDay(-1),
+                        icon: const Icon(Icons.chevron_right_rounded),
+                        tooltip: 'ڕۆژی پێشوو',
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: _isMonthLoading ? null : _pickEarningsDay,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF2563EB).withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        periodLabel,
+                                        style: TextStyle(
+                                          fontFamily: 'Rabar',
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.getTextTitle(context),
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    const Icon(
+                                      Iconsax.calendar_search,
+                                      size: 15,
+                                      color: Color(0xFF2563EB),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'کلیک بکە بۆ گۆڕینی بەروار',
+                                  style: TextStyle(
+                                    fontFamily: 'Rabar',
+                                    fontSize: 10,
+                                    color: AppColors.getTextSubtitle(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: (_isMonthLoading || isTodaySelected)
+                            ? null
+                            : () => _shiftEarningsDay(1),
+                        icon: const Icon(Icons.chevron_left_rounded),
+                        tooltip: 'ڕۆژی دواتر',
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _buildQuickDayChip(
+                          'ئەمڕۆ ($todayDeliveries)',
+                          isTodaySelected,
+                          () => _selectSpecificDay(todayYmd),
+                        ),
+                        const SizedBox(width: 6),
+                        _buildQuickDayChip(
+                          'دوێنێ ($yesterdayDeliveries)',
+                          isYesterdaySelected,
+                          () => _selectSpecificDay(yesterdayYmd),
+                        ),
+                        const SizedBox(width: 6),
+                        _buildQuickDayChip(
+                          'هەڵبژاردنی ڕۆژ',
+                          !isTodaySelected && !isYesterdaySelected,
+                          _pickEarningsDay,
+                        ),
+                        ...dailyBreakdown
+                            .where((d) {
+                              final ymd = (d['date'] ?? '').toString();
+                              return ymd.isNotEmpty &&
+                                  ymd != todayYmd &&
+                                  ymd != yesterdayYmd;
+                            })
+                            .take(5)
+                            .map((d) {
+                              final ymd = (d['date'] ?? '').toString();
+                              final shortD = (d['short_date'] ?? ymd).toString();
+                              final cnt = int.tryParse('${d['deliveries'] ?? 0}') ?? 0;
+                              return Padding(
+                                padding: const EdgeInsetsDirectional.only(start: 6),
+                                child: _buildQuickDayChip(
+                                  '$shortD ($cnt)',
+                                  activeDay == ymd,
+                                  () => _selectSpecificDay(ymd),
+                                ),
+                              );
+                            }),
+                      ],
+                    ),
+                  ),
+                ] else if (_earningsPeriodMode == 'month' && availableMonths.isNotEmpty) ...[
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        ...availableMonths.map((m) {
+                          final code = (m['month'] ?? '').toString();
+                          final label = (m['label'] ?? code).toString();
+                          final cnt = int.tryParse('${m['deliveries'] ?? 0}') ?? 0;
+                          return Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: _buildDriverMonthChip(
+                              '$label ($cnt)',
+                              code,
+                              activeMonth,
+                            ),
+                          );
+                        }),
+                        _buildDriverMonthChip(
+                          'هەموو ($totalDeliveries)',
+                          'all',
+                          activeMonth,
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'کۆی گشتی مێژوویی ($totalDeliveries کار)',
+                        style: TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.getTextTitle(context),
+                        ),
+                      ),
+                      Text(
+                        '$activeDaysCount ڕۆژی کارکردن',
+                        style: const TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF2563EB),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (_isMonthLoading) ...[
+                  const SizedBox(height: 8),
+                  const LinearProgressIndicator(minHeight: 2.5),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
           if (resetAt != null) ...[
             Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -2926,12 +3743,14 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
           ),
           const SizedBox(height: 12),
 
-          // Selected Month / Period Earnings & Cash Summary
+          // Selected Period / Day Earnings & Cash KPIs
           Row(
             children: [
               Expanded(
                 child: _buildMiniStat(
-                  'داهاتی کرێ ($periodDeliveries کار)',
+                  isDayMode
+                      ? 'داهاتی ڕۆژ ($periodDeliveries کار)'
+                      : 'داهاتی کرێ ($periodDeliveries کار)',
                   _formatIqd(periodEarnings),
                   Iconsax.wallet_2,
                   const Color(0xFF2563EB),
@@ -2940,7 +3759,9 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
               const SizedBox(width: 10),
               Expanded(
                 child: _buildMiniStat(
-                  'کاشی ماوە ($periodCashCount کار)',
+                  isDayMode
+                      ? 'کاشی ڕۆژەکە ($periodCashCount کار)'
+                      : 'کاشی ماوەکە ($periodCashCount کار)',
                   _formatIqd(periodCashCollected),
                   Iconsax.money_tick,
                   const Color(0xFFF59E0B),
@@ -2948,9 +3769,42 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _buildMiniStat(
+                  isDayMode
+                      ? 'تاقیگە: $periodLabCount · دەرمان: $periodPharmacyCount'
+                      : 'ڕۆژە کارکراوەکان ($activeDaysCount ڕۆژ)',
+                  isDayMode
+                      ? '$periodDeliveries کار تەواوبوو'
+                      : '${_formatIqd(avgEarningsPerDay)} / ڕۆژ',
+                  isDayMode ? Iconsax.task_square : Iconsax.calendar_tick,
+                  const Color(0xFF6366F1),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GestureDetector(
+                  onTap: isDayMode ? null : () => _selectSpecificDay(todayYmd),
+                  child: _buildMiniStat(
+                    isDayMode
+                        ? 'کاشی سفرنەکراو ($periodCashUnsettledCount)'
+                        : 'داهاتی ئەمڕۆ ($todayDeliveries کار)',
+                    isDayMode
+                        ? _formatIqd(periodCashUnsettledCollected)
+                        : _formatIqd(todayEarnings),
+                    Iconsax.sun_1,
+                    const Color(0xFF0D9488),
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 12),
 
-          // Detailed Monthly Breakdown Card
+          // Detailed Period / Day Breakdown Card
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -2964,21 +3818,26 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'پوختەی حیساباتی ماوە',
-                      style: TextStyle(
+                    Text(
+                      isDayMode
+                          ? 'پوختەی حیساباتی ڕۆژ'
+                          : 'پوختەی حیساباتی ماوە',
+                      style: const TextStyle(
                         fontFamily: 'Rabar',
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    Text(
-                      periodLabel,
-                      style: const TextStyle(
-                        fontFamily: 'Rabar',
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF2563EB),
+                    Flexible(
+                      child: Text(
+                        periodLabel,
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF2563EB),
+                        ),
                       ),
                     ),
                   ],
@@ -2986,7 +3845,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                 const Divider(height: 18),
                 _buildInfoRow(
                   'گەیاندنەکان ($periodDeliveries کار)',
-                  'تاقیگە: $periodLabCount · دەرمانخانە: $periodPharmacyCount',
+                  categorySummaryParts.join(' · '),
                 ),
                 const SizedBox(height: 8),
                 _buildInfoRow(
@@ -2996,8 +3855,23 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                 const SizedBox(height: 8),
                 _buildInfoRow(
                   'داواکاری ئۆنلاین ($periodOnlineCount)',
-                  'کرێی گەیاندن: ${_formatIqd(periodOnlineFee)}',
+                  periodOnlineTotal > 0
+                      ? 'پسوڵە: ${_formatIqd(periodOnlineTotal)} · کرێ: ${_formatIqd(periodOnlineFee)}'
+                      : 'کرێی گەیاندن: ${_formatIqd(periodOnlineFee)}',
                 ),
+                if (!isDayMode) ...[
+                  const SizedBox(height: 8),
+                  _buildInfoRow(
+                    'ڕۆژە کارکراوەکان ($activeDaysCount ڕۆژ)',
+                    'تێکڕا: $avgDeliveriesStr کار/ڕۆژ · ${_formatIqd(avgEarningsPerDay)}',
+                  ),
+                ] else ...[
+                  const SizedBox(height: 8),
+                  _buildInfoRow(
+                    'کاشی سفرنەکراوی ئەم ڕۆژە ($periodCashUnsettledCount)',
+                    _formatIqd(periodCashUnsettledCollected),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 _buildInfoRow(
                   'داهاتی ئەمڕۆ ($todayDeliveries کار)',
@@ -3013,6 +3887,118 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
           ),
           const SizedBox(height: 12),
 
+          // Daily Work Breakdown Card (Per-Day Activity & Earnings)
+          if (!isDayMode) ...[
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.getSurface(context),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.getBorder(context)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(
+                            Iconsax.calendar_2,
+                            size: 16,
+                            color: Color(0xFF2563EB),
+                          ),
+                          SizedBox(width: 7),
+                          Text(
+                            'تۆماری کارەکان بەپێی ڕۆژ',
+                            style: TextStyle(
+                              fontFamily: 'Rabar',
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${dailyBreakdown.length} ڕۆژ',
+                          style: const TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF2563EB),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 18),
+                  if (dailyBreakdown.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Iconsax.info_circle,
+                            size: 18,
+                            color: AppColors.getTextSubtitle(context),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'هیچ ڕۆژێکی کارکردن لەم ماوەیەدا تۆمار نەکراوە. دەتوانیت مۆدی "ڕۆژانە" هەڵبژێریت بۆ سەیرکردنی هەر ڕۆژێک.',
+                              style: TextStyle(
+                                fontFamily: 'Rabar',
+                                fontSize: 11.5,
+                                color: AppColors.getTextSubtitle(context),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else ...[
+                    ...visibleDays.map(_buildDailyBreakdownRow),
+                    if (dailyBreakdown.length > 7)
+                      Center(
+                        child: TextButton.icon(
+                          onPressed: () => setState(
+                            () => _showAllDaysInMonth = !_showAllDaysInMonth,
+                          ),
+                          icon: Icon(
+                            _showAllDaysInMonth
+                                ? Icons.expand_less_rounded
+                                : Icons.expand_more_rounded,
+                            size: 18,
+                          ),
+                          label: Text(
+                            _showAllDaysInMonth
+                                ? 'کەمکردنەوەی لیست'
+                                : 'پیشاندانی هەموو ${dailyBreakdown.length} ڕۆژەکان',
+                            style: const TextStyle(
+                              fontFamily: 'Rabar',
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+
           // Export PDF Buttons for Driver
           Row(
             children: [
@@ -3021,7 +4007,11 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                 child: ElevatedButton.icon(
                   onPressed: _isExportingPdf
                       ? null
-                      : () => _exportDriverPdf(share: false),
+                      : () => _exportDriverPdf(
+                            share: false,
+                            financeOverride: exportFinanceMap,
+                            ordersOverride: scopedOrders,
+                          ),
                   icon: _isExportingPdf
                       ? const SizedBox(
                           width: 16,
@@ -3054,7 +4044,11 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                 child: OutlinedButton.icon(
                   onPressed: _isExportingPdf
                       ? null
-                      : () => _exportDriverPdf(share: true),
+                      : () => _exportDriverPdf(
+                            share: true,
+                            financeOverride: exportFinanceMap,
+                            ordersOverride: scopedOrders,
+                          ),
                   icon: const Icon(Iconsax.share, size: 17),
                   label: const Text(
                     'ناردن',
@@ -3080,16 +4074,16 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
           // Filter Chips for Completed Earnings List
           Row(
             children: [
-              _buildEarningsFilterChip(0, 'هەمووی (${_completedOrders.length})'),
+              _buildEarningsFilterChip(0, 'هەمووی (${scopedOrders.length})'),
               const SizedBox(width: 8),
               _buildEarningsFilterChip(
                 1,
-                'کاش (${_completedOrders.where(_isCashPayment).length})',
+                'کاش (${scopedCashList.length})',
               ),
               const SizedBox(width: 8),
               _buildEarningsFilterChip(
                 2,
-                'ئۆنلاین (${_completedOrders.where((o) => !_isCashPayment(o)).length})',
+                'ئۆنلاین (${scopedOnlineList.length})',
               ),
             ],
           ),
@@ -3112,7 +4106,9 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'هیچ کارێکی تەواوبوو لەم ماوەیەدا نییە',
+                    isDayMode
+                        ? 'هیچ کارێکی تەواوبوو لەم ڕۆژەدا نییە'
+                        : 'هیچ کارێکی تەواوبوو لەم ماوەیەدا نییە',
                     style: TextStyle(
                       fontFamily: 'Rabar',
                       fontSize: 13,
@@ -3127,6 +4123,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
               final isCash = _isCashPayment(order);
               final isCashSettled = isCash && order['is_settled'] == true;
               final isLab = order['is_lab'] == true;
+              final isNursing = order['is_nursing'] == true;
               final patient =
                   (order['patient'] is Map) ? order['patient'] as Map : {};
               final orderNum =
@@ -3134,6 +4131,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
               final deliveredAt = (order['delivered_at_display'] ?? '')
                   .toString()
                   .trim();
+              final weekdayRaw = (order['delivered_weekday'] ?? '').toString().trim();
               final fallbackDt = deliveredAt.isNotEmpty
                   ? deliveredAt
                   : (() {
@@ -3146,6 +4144,17 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                           ? intl.DateFormat('yyyy-MM-dd HH:mm').format(parsed)
                           : '';
                     })();
+              final weekday = weekdayRaw.isNotEmpty
+                  ? weekdayRaw
+                  : (() {
+                      final dateStr = _orderDateYmd(order);
+                      final dt = dateStr != null ? DateTime.tryParse(dateStr) : null;
+                      return dt != null ? _kurdishWeekday(dt) : '';
+                    })();
+              final dateTimeDisplay =
+                  weekday.isNotEmpty && fallbackDt.isNotEmpty
+                      ? '$weekday · $fallbackDt'
+                      : fallbackDt;
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -3170,7 +4179,9 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          isLab ? 'نموونەی تاقیگە' : 'گەیاندنی دەرمان',
+                          isLab
+                              ? 'نموونەی تاقیگە'
+                              : (isNursing ? 'پەرستاری ماڵەوە' : 'گەیاندنی دەرمان'),
                           style: TextStyle(
                             fontFamily: 'Rabar',
                             fontSize: 11,
@@ -3226,10 +4237,11 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (fallbackDt.isNotEmpty)
+                        if (dateTimeDisplay.isNotEmpty)
                           Text(
-                            fallbackDt,
-                            style: GoogleFonts.poppins(
+                            dateTimeDisplay,
+                            style: TextStyle(
+                              fontFamily: 'Rabar',
                               fontSize: 10.5,
                               color: AppColors.getTextSubtitle(context),
                             ),

@@ -1647,6 +1647,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
     bool didLoad = false;
     int activeSheetTab = initialTab;
     String? selectedMonth;
+    String? selectedDay;
 
     await showModalBottomSheet(
       context: context,
@@ -1655,10 +1656,18 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
-            Future<void> fetchProfile({String? month}) async {
+            Future<void> fetchProfile({
+              String? month,
+              String? day,
+              bool clearDay = false,
+            }) async {
               try {
                 final m = month ?? selectedMonth;
-                final query = (m != null && m.isNotEmpty) ? '?month=$m' : '';
+                final dVal = clearDay ? null : (day ?? selectedDay);
+                final params = <String>[];
+                if (dVal != null && dVal.isNotEmpty) params.add('day=$dVal');
+                if (m != null && m.isNotEmpty) params.add('month=$m');
+                final query = params.isNotEmpty ? '?${params.join('&')}' : '';
                 final res = await ApiClient.get(
                   '/admin/drivers/$driverId/profile$query',
                 );
@@ -1674,6 +1683,13 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                         month ??
                         fin['selected_month']?.toString() ??
                         selectedMonth;
+                    if (clearDay) {
+                      selectedDay = null;
+                    } else if (day != null) {
+                      selectedDay = day;
+                    } else if (fin.containsKey('selected_day')) {
+                      selectedDay = fin['selected_day']?.toString();
+                    }
                     loadErr = null;
                     isLoading = false;
                     isMonthLoading = false;
@@ -1994,6 +2010,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                                     selectedMonth ??
                                     finance['selected_month']?.toString() ??
                                     'all',
+                                selectedDay:
+                                    selectedDay ??
+                                    finance['selected_day']?.toString(),
                                 isMonthLoading: isMonthLoading,
                                 isResetting: isResetting,
                                 isExportingPdf: isExportingPdf,
@@ -2002,9 +2021,22 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                                   if (isMonthLoading) return;
                                   setSheetState(() {
                                     selectedMonth = monthCode;
+                                    selectedDay = null;
                                     isMonthLoading = true;
                                   });
-                                  fetchProfile(month: monthCode);
+                                  fetchProfile(month: monthCode, clearDay: true);
+                                },
+                                onSelectDay: (dayCode) {
+                                  if (isMonthLoading) return;
+                                  final dayMonth = dayCode.length >= 7
+                                      ? dayCode.substring(0, 7)
+                                      : selectedMonth;
+                                  setSheetState(() {
+                                    selectedDay = dayCode;
+                                    selectedMonth = dayMonth;
+                                    isMonthLoading = true;
+                                  });
+                                  fetchProfile(day: dayCode, month: dayMonth);
                                 },
                                 onResetCash: () => confirmAndReset(finance),
                                 onExportPdf: ({required bool share}) async {
@@ -2061,11 +2093,13 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
     required List<dynamic> orders,
     required DateTime? resetAt,
     required String selectedMonth,
+    required String? selectedDay,
     required bool isMonthLoading,
     required bool isResetting,
     required bool isExportingPdf,
     required ScrollController scrollCtrl,
     required ValueChanged<String> onSelectMonth,
+    required ValueChanged<String> onSelectDay,
     required VoidCallback onResetCash,
     required Future<void> Function({required bool share}) onExportPdf,
   }) {
@@ -2075,9 +2109,26 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
     final availableMonths = finance['available_months'] is List
         ? List<dynamic>.from(finance['available_months'])
         : <dynamic>[];
+    final dailyBreakdown = finance['daily_breakdown'] is List
+        ? (finance['daily_breakdown'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList()
+        : <Map<String, dynamic>>[];
+
+    final isDayMode = selectedDay != null && selectedDay.isNotEmpty;
+    final todayYmd = (finance['today_date'] ?? '').toString().isNotEmpty
+        ? finance['today_date'].toString()
+        : intl.DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final yesterdayYmd = (finance['yesterday_date'] ?? '').toString().isNotEmpty
+        ? finance['yesterday_date'].toString()
+        : intl.DateFormat('yyyy-MM-dd').format(DateTime.now().subtract(const Duration(days: 1)));
 
     final periodLabel =
-        (period['label'] ?? finance['selected_month_label'] ?? 'هەموو مانگەکان')
+        (period['label'] ??
+                finance['selected_day_label'] ??
+                finance['selected_month_label'] ??
+                'هەموو مانگەکان')
             .toString();
     final periodDeliveries =
         int.tryParse(
@@ -2117,20 +2168,66 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
     final periodLabCount = int.tryParse('${period['lab_count'] ?? 0}') ?? 0;
     final periodPharmacyCount =
         int.tryParse('${period['pharmacy_count'] ?? 0}') ?? 0;
+    final periodNursingCount =
+        int.tryParse('${period['nursing_count'] ?? 0}') ?? 0;
+    final activeDaysCount =
+        int.tryParse(
+          '${period['active_days_count'] ?? finance['active_days_count'] ?? dailyBreakdown.length}',
+        ) ??
+        dailyBreakdown.length;
+
+    Future<void> pickDay() async {
+      final today = DateTime.tryParse(todayYmd) ?? DateTime.now();
+      final todayOnly = DateTime(today.year, today.month, today.day);
+      final init = (selectedDay != null ? DateTime.tryParse(selectedDay) : null) ?? todayOnly;
+      final picked = await showDatePicker(
+        context: sheetCtx,
+        initialDate: init.isAfter(todayOnly) ? todayOnly : init,
+        firstDate: DateTime(2024),
+        lastDate: todayOnly,
+      );
+      if (picked != null) {
+        onSelectDay(intl.DateFormat('yyyy-MM-dd').format(picked));
+      }
+    }
 
     return ListView(
       controller: scrollCtrl,
       padding: const EdgeInsets.all(16),
       children: [
-        // Month Selector Strip
+        // Day & Month Selector Strip
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
               _monthChip(
+                label: 'ئەمڕۆ (${finance['today_deliveries'] ?? 0})',
+                selected: isDayMode && selectedDay == todayYmd,
+                onTap: () => onSelectDay(todayYmd),
+              ),
+              const SizedBox(width: 8),
+              _monthChip(
+                label: 'دوێنێ (${finance['yesterday_deliveries'] ?? 0})',
+                selected: isDayMode && selectedDay == yesterdayYmd,
+                onTap: () => onSelectDay(yesterdayYmd),
+              ),
+              const SizedBox(width: 8),
+              _monthChip(
+                label: isDayMode &&
+                        selectedDay != todayYmd &&
+                        selectedDay != yesterdayYmd
+                    ? selectedDay
+                    : 'ڕۆژ هەڵبژێرە',
+                selected: isDayMode &&
+                    selectedDay != todayYmd &&
+                    selectedDay != yesterdayYmd,
+                onTap: pickDay,
+              ),
+              const SizedBox(width: 8),
+              _monthChip(
                 label:
                     'هەموو (${finance['lifetime_deliveries'] ?? finance['total_deliveries'] ?? 0})',
-                selected: selectedMonth == 'all',
+                selected: !isDayMode && selectedMonth == 'all',
                 onTap: () => onSelectMonth('all'),
               ),
               ...availableMonths.map((m) {
@@ -2138,10 +2235,10 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                 final label = (m['label'] ?? code).toString();
                 final cnt = int.tryParse('${m['deliveries'] ?? 0}') ?? 0;
                 return Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsetsDirectional.only(start: 8),
                   child: _monthChip(
                     label: '$label ($cnt)',
-                    selected: selectedMonth == code,
+                    selected: !isDayMode && selectedMonth == code,
                     onTap: () => onSelectMonth(code),
                   ),
                 );
@@ -2233,8 +2330,16 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
               const SizedBox(height: 6),
               _profileRow(
                 'دابەشبوونی کارەکان',
-                'تاقیگە: $periodLabCount · دەرمانخانە: $periodPharmacyCount',
+                [
+                  'تاقیگە: $periodLabCount',
+                  'دەرمانخانە: $periodPharmacyCount',
+                  if (periodNursingCount > 0) 'پەرستاری: $periodNursingCount',
+                ].join(' · '),
               ),
+              if (!isDayMode) ...[
+                const SizedBox(height: 6),
+                _profileRow('ڕۆژە کارکراوەکان', '$activeDaysCount ڕۆژ'),
+              ],
               const SizedBox(height: 6),
               _profileRow(
                 'کارە کاشەکان',
@@ -2266,6 +2371,101 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
           ),
         ),
         const SizedBox(height: 12),
+
+        if (!isDayMode && dailyBreakdown.isNotEmpty) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.getBackground(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.getBorder(context)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'تۆماری کارەکان بەپێی ڕۆژ',
+                      style: TextStyle(
+                        fontFamily: 'Rabar',
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      '${dailyBreakdown.length} ڕۆژ',
+                      style: const TextStyle(
+                        fontFamily: 'Rabar',
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF2563EB),
+                      ),
+                    ),
+                  ],
+                ),
+                const Divider(height: 14),
+                ...dailyBreakdown.take(10).map((day) {
+                  final dDate = (day['date'] ?? '').toString();
+                  final dLabel = (day['label'] ?? dDate).toString();
+                  final dCount = int.tryParse('${day['deliveries'] ?? 0}') ?? 0;
+                  final dEarn = double.tryParse('${day['earnings'] ?? 0}') ?? 0;
+                  final dCash = double.tryParse('${day['cash_collected'] ?? 0}') ?? 0;
+                  return InkWell(
+                    onTap: dDate.isEmpty ? null : () => onSelectDay(dDate),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  dLabel,
+                                  style: const TextStyle(
+                                    fontFamily: 'Rabar',
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  '$dCount کار${dCash > 0 ? ' · کاش: ${_formatIqd(dCash)}' : ''}',
+                                  style: const TextStyle(
+                                    fontFamily: 'Rabar',
+                                    fontSize: 10,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            _formatIqd(dEarn),
+                            style: GoogleFonts.poppins(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFF2563EB),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.chevron_left_rounded,
+                            size: 16,
+                            color: Color(0xFF94A3B8),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
 
         // PDF Export & Share Row
         Row(
