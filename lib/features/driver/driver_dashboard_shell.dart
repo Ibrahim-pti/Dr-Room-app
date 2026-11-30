@@ -488,11 +488,22 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
 
     final stage = (order['delivery_status'] ?? 'assigned').toString();
     final isLab = order['is_lab'] == true;
+    final isNursing = order['is_nursing'] == true;
     final pk = order['pickup'] is Map ? order['pickup'] as Map : {};
     final pt = order['patient'] is Map ? order['patient'] as Map : {};
 
     final pkPos = _validLatLng(pk['lat'], pk['lng']);
     final ptPos = _validLatLng(pt['lat'], pt['lng']);
+
+    if (isNursing) {
+      return (
+        primaryTarget: ptPos ?? pkPos,
+        targetLabel: (pt['name'] ?? 'نەخۆش').toString(),
+        targetAddress: (pt['address'] ?? '').toString(),
+        targetPhone: (pt['phone'] ?? '').toString(),
+        secondaryTarget: null,
+      );
+    }
 
     if (isLab) {
       final alreadyCollected = order['driver_picked_up_at'] != null;
@@ -677,6 +688,23 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     final id = order['id'].toString();
     setState(() => _busyOrderId = id);
     try {
+      if ((_driver['duty_status'] ?? 'offline').toString() == 'offline') {
+        final dutyRes = await ApiClient.post(
+          '/driver/duty',
+          body: {'duty_status': 'available'},
+        );
+        if (!mounted) return;
+        if (dutyRes.statusCode != 200) {
+          final dutyBody = jsonDecode(dutyRes.body);
+          _toast(
+            dutyBody['message']?.toString() ?? 'نەتوانرا دۆخ بگۆڕدرێت بۆ ئۆنلاین',
+            isError: true,
+          );
+          return;
+        }
+        setState(() => _driver['duty_status'] = 'available');
+      }
+
       final res = await ApiClient.post('/driver/orders/$id/claim');
       if (!mounted) return;
       final body = jsonDecode(res.body);
@@ -723,6 +751,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     if (confirm) {
       final paymentMethod = (order['payment_method'] ?? '').toString();
       final totalStr = _formatIqd(order['total_price']);
+      final isNursing = order['is_nursing'] == true;
       final isCash =
           paymentMethod.toLowerCase().contains('cash') ||
           paymentMethod.contains('کاش');
@@ -744,9 +773,13 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
           content: Text(
             nextStatus == 'rejected'
                 ? 'دڵنیایت لە گەڕاندنەوەی داواکاری #$id بۆ لیستەکە؟'
-                : (isCash
-                      ? 'ئایا داواکاری #$id ڕادەستکرا و بڕی $totalStr بە کاش وەرگیرا؟'
-                      : 'ئایا داواکاری #$id بە سەرکەوتوویی ڕادەستکرا؟'),
+                : isNursing
+                    ? (isCash
+                          ? 'ئایا خزمەتگوزاری پەرستاری #$id تەواو کرا و بڕی $totalStr بە کاش وەرگیرا؟'
+                          : 'ئایا خزمەتگوزاری پەرستاری #$id بە سەرکەوتوویی تەواو کرا؟')
+                    : (isCash
+                          ? 'ئایا داواکاری #$id ڕادەستکرا و بڕی $totalStr بە کاش وەرگیرا؟'
+                          : 'ئایا داواکاری #$id بە سەرکەوتوویی ڕادەستکرا؟'),
             style: const TextStyle(fontFamily: 'Rabar', fontSize: 13.5),
           ),
           actions: [
@@ -771,7 +804,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
               child: Text(
                 nextStatus == 'rejected'
                     ? 'بەڵێ، ڕەتی بکەرەوە'
-                    : 'بەڵێ، ڕادەستکرا',
+                    : (isNursing ? 'بەڵێ، تەواو کرا' : 'بەڵێ، ڕادەستکرا'),
                 style: const TextStyle(
                   fontFamily: 'Rabar',
                   fontWeight: FontWeight.bold,
@@ -1069,15 +1102,53 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     _ => 'دەرمان + نموونەی تاقیگە',
   };
 
-  String _deliveryStageLabel(String? s, bool isLab) => switch (s) {
+  String _deliveryStageLabel(
+    String? s,
+    bool isLab, {
+    bool isNursing = false,
+  }) => switch (s) {
     'assigned' => 'دیاریکراوە بۆت',
     'accepted' => 'قبوڵکراوە',
-    'picked_up' => isLab ? 'نموونە وەرگیرا' : 'لە دەرمانخانە وەرگیرا',
-    'on_the_way' => 'لە ڕێگادایە',
-    'arrived' => 'گەیشتە شوێنەکە',
-    'delivered' => isLab ? 'ڕادەستی تاقیگە کرا' : 'ڕادەستکرا',
+    'picked_up' =>
+      isLab
+          ? 'نموونە وەرگیرا'
+          : (isNursing ? 'ئامادەکاری' : 'لە دەرمانخانە وەرگیرا'),
+    'on_the_way' => isNursing ? 'بەرەو لای نەخۆش' : 'لە ڕێگادایە',
+    'arrived' => isNursing ? 'گەیشتە لای نەخۆش' : 'گەیشتە شوێنەکە',
+    'delivered' =>
+      isLab ? 'ڕادەستی تاقیگە کرا' : (isNursing ? 'تەواوکرا' : 'ڕادەستکرا'),
     _ => 'چاوەڕوان',
   };
+
+  void _showPrescriptionPreview(String rawUrl) {
+    final provider = ApiClient.getImageProvider(rawUrl);
+    if (provider == null) return;
+    showDialog<void>(
+      context: context,
+      builder: (dCtx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(
+          alignment: Alignment.topRight,
+          children: [
+            InteractiveViewer(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Image(image: provider, fit: BoxFit.contain),
+              ),
+            ),
+            IconButton(
+              icon: const CircleAvatar(
+                backgroundColor: Colors.black54,
+                child: Icon(Icons.close, color: Colors.white, size: 20),
+              ),
+              onPressed: () => Navigator.pop(dCtx),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1747,7 +1818,11 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                       ? 'ئامادە بۆ وەرگرتن'
                       : (isOffer
                             ? 'داواکاری نوێ'
-                            : _deliveryStageLabel(stage, isLab)),
+                            : _deliveryStageLabel(
+                                stage,
+                                isLab,
+                                isNursing: isNursing,
+                              )),
                   style: TextStyle(
                     fontFamily: 'Rabar',
                     fontSize: 10.5,
@@ -1794,22 +1869,26 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
             ),
           ],
 
-          // Stop 1: Pharmacy or Lab
-          _buildStopTile(
-            title: isLab ? 'تاقیگەی دیاریکراو' : 'وەرگرتن لە دەرمانخانە',
-            name: pickupName,
-            address: pickupAddress,
-            phone: (pickup['phone'] ?? '').toString(),
-            accentColor: serviceColor,
-            icon: isLab ? Iconsax.microscope : Iconsax.shop,
-          ),
-          const SizedBox(height: 10),
+          if (!isNursing) ...[
+            // Stop 1: Pharmacy or Lab
+            _buildStopTile(
+              title: isLab ? 'تاقیگەی دیاریکراو' : 'وەرگرتن لە دەرمانخانە',
+              name: pickupName,
+              address: pickupAddress,
+              phone: (pickup['phone'] ?? '').toString(),
+              accentColor: serviceColor,
+              icon: isLab ? Iconsax.microscope : Iconsax.shop,
+            ),
+            const SizedBox(height: 10),
+          ],
 
           // Stop 2: Patient Location
           _buildStopTile(
             title: isLab
                 ? 'ماڵی نەخۆش (وەرگرتنی نموونە)'
-                : 'شوێنی نەخۆش (گەیاندن)',
+                : (isNursing
+                      ? 'شوێنی نەخۆش (سەردانی پەرستاری)'
+                      : 'شوێنی نەخۆش (گەیاندن)'),
             name: (patient['name'] ?? 'نەخۆش').toString(),
             address: (patient['address'] ?? '').toString(),
             phone: (patient['phone'] ?? '').toString(),
@@ -1856,6 +1935,88 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
               ),
             ),
           ],
+
+          Builder(
+            builder: (_) {
+              final prescriptionUrl =
+                  (order['prescription_url'] ?? '').toString().trim();
+              final provider = prescriptionUrl.isNotEmpty
+                  ? ApiClient.getImageProvider(prescriptionUrl)
+                  : null;
+              if (prescriptionUrl.isEmpty || provider == null) {
+                return const SizedBox.shrink();
+              }
+              return Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => _showPrescriptionPreview(prescriptionUrl),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: serviceColor.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image(
+                            image: provider,
+                            width: 52,
+                            height: 52,
+                            fit: BoxFit.cover,
+                            errorBuilder: (c, e, s) => Container(
+                              width: 52,
+                              height: 52,
+                              color: serviceColor.withValues(alpha: 0.12),
+                              child: Icon(
+                                Iconsax.document_text,
+                                color: serviceColor,
+                                size: 22,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'وێنەی ڕەچەتە',
+                                style: TextStyle(
+                                  fontFamily: 'Rabar',
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.getTextTitle(context),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'بۆ بینینی وێنەی تەواو دابگرە',
+                                style: TextStyle(
+                                  fontFamily: 'Rabar',
+                                  fontSize: 11,
+                                  color: serviceColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Iconsax.eye, color: serviceColor, size: 18),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
 
           if (items.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -1943,11 +2104,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                   return SizedBox(
                     width: double.infinity,
                     child: ElevatedButton.icon(
-                      onPressed: isBusy
-                          ? null
-                          : (isOffline
-                                ? () => _toggleDuty(true)
-                                : () => _claimOrder(order)),
+                      onPressed: isBusy ? null : () => _claimOrder(order),
                       icon: isBusy
                           ? const SizedBox(
                               width: 16,
@@ -1963,7 +2120,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                             ),
                       label: Text(
                         isOffline
-                            ? 'سەرەتا خۆت ئۆنلاین بکە بۆ وەرگرتن'
+                            ? 'ئۆنلاین بوون و وەرگرتنی داواکاری'
                             : 'وەرگرتنی ئەم داواکارییە',
                         style: const TextStyle(
                           fontFamily: 'Rabar',
@@ -1973,7 +2130,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: isOffline
                             ? const Color(0xFFF59E0B)
-                            : const Color(0xFF2563EB),
+                            : serviceColor,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
@@ -1988,7 +2145,13 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                 stage != 'rejected' &&
                 stage != 'cancelled') ...[
               const SizedBox(height: 14),
-              _buildProgressionActions(order, stage, isLab, isBusy),
+              _buildProgressionActions(
+                order,
+                stage,
+                isLab,
+                isBusy,
+                isNursing: isNursing,
+              ),
             ],
           ],
         ],
@@ -2000,8 +2163,9 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     dynamic order,
     String stage,
     bool isLab,
-    bool isBusy,
-  ) {
+    bool isBusy, {
+    bool isNursing = false,
+  }) {
     final (
       String nextStage,
       String buttonLabel,
@@ -2014,21 +2178,28 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
         const Color(0xFF10B981),
         false,
       ),
-      'accepted' => (
-        'picked_up',
-        isLab ? 'نموونە وەرگیرا' : 'لە دەرمانخانە وەرگیرا',
-        const Color(0xFF8B5CF6),
-        false,
-      ),
+      'accepted' => isNursing
+          ? (
+              'on_the_way',
+              'لە ڕێگادام بۆ لای نەخۆش',
+              const Color(0xFFF59E0B),
+              false,
+            )
+          : (
+              'picked_up',
+              isLab ? 'نموونە وەرگیرا' : 'لە دەرمانخانە وەرگیرا',
+              const Color(0xFF8B5CF6),
+              false,
+            ),
       'picked_up' => (
         'on_the_way',
-        'لە ڕێگادام',
+        isNursing ? 'لە ڕێگادام بۆ لای نەخۆش' : 'لە ڕێگادام',
         const Color(0xFFF59E0B),
         false,
       ),
       'on_the_way' => (
         'arrived',
-        'گەیشتمە شوێنەکە',
+        isNursing ? 'گەیشتمە لای نەخۆش' : 'گەیشتمە شوێنەکە',
         const Color(0xFF0D9488),
         false,
       ),
@@ -2041,13 +2212,19 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
             )
           : (
               'delivered',
-              isLab ? 'گەیەنرایە تاقیگە (تەواو)' : 'ڕادەستکرا (تەواو)',
+              isLab
+                  ? 'گەیەنرایە تاقیگە (تەواو)'
+                  : (isNursing
+                        ? 'تەواوکردنی خزمەتگوزاری'
+                        : 'ڕادەستکرا (تەواو)'),
               const Color(0xFF10B981),
               true,
             ),
       _ => (
         'delivered',
-        isLab ? 'گەیەنرایە تاقیگە (تەواو)' : 'ڕادەستکرا (تەواو)',
+        isLab
+            ? 'گەیەنرایە تاقیگە (تەواو)'
+            : (isNursing ? 'تەواوکردنی خزمەتگوزاری' : 'ڕادەستکرا (تەواو)'),
         const Color(0xFF10B981),
         true,
       ),
@@ -2332,11 +2509,13 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     final primaryStage =
         (primaryOrder?['delivery_status'] ?? 'assigned').toString();
     final primaryIsLab = primaryOrder?['is_lab'] == true;
+    final primaryIsNursing = primaryOrder?['is_nursing'] == true;
     final proximity = LiveRouteService.describeProximity(
       stage: primaryStage,
       distanceMeters: directMeters,
       etaMinutes: _activeRoute?.etaMinutes,
       isLab: primaryIsLab,
+      isNursing: primaryIsNursing,
       lang: 'ckb',
     );
 
@@ -2524,7 +2703,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          '${primaryOrder['order_number'] ?? '#${primaryOrder['id']}'} · ${_deliveryStageLabel(primaryStage, primaryIsLab)}',
+                          '${primaryOrder['order_number'] ?? '#${primaryOrder['id']}'} · ${_deliveryStageLabel(primaryStage, primaryIsLab, isNursing: primaryIsNursing)}',
                           style: TextStyle(
                             fontFamily: 'Rabar',
                             fontSize: 11,
@@ -2587,6 +2766,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                     primaryStage,
                     primaryIsLab,
                     _busyOrderId == primaryOrder['id'].toString(),
+                    isNursing: primaryIsNursing,
                   ),
                 ],
               ),

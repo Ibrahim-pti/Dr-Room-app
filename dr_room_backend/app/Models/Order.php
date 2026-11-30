@@ -259,7 +259,9 @@ class Order extends Model
     {
         return $query->where(function ($q) {
             $q->whereIn('service_type', self::NURSING_SERVICE_TYPES)
-              ->orWhere('service_type', 'like', '%nurs%');
+              ->orWhere('service_type', 'like', '%nurs%')
+              ->orWhere('service_type', 'like', '%پەرستار%')
+              ->orWhere('service_type', 'like', '%تمريض%');
         });
     }
 
@@ -282,7 +284,7 @@ class Order extends Model
     public function isNursingService(): bool
     {
         $st = strtolower(trim((string) $this->service_type));
-        return str_contains($st, 'nurs');
+        return str_contains($st, 'nurs') || str_contains($st, 'پەرستار') || str_contains($st, 'تمريض');
     }
 
     public function isPharmacyService(): bool
@@ -328,5 +330,61 @@ class Order extends Model
         }
 
         $this->save();
+    }
+
+    /**
+     * Resolve a raw file path or URL into a public storage asset URL.
+     */
+    public static function resolveStorageUrl(?string $raw): ?string
+    {
+        if (empty($raw)) {
+            return null;
+        }
+        $trimmed = trim($raw);
+        if ($trimmed === '') {
+            return null;
+        }
+        if (str_starts_with($trimmed, 'http://') || str_starts_with($trimmed, 'https://')) {
+            return $trimmed;
+        }
+        $clean = ltrim($trimmed, '/');
+        if (str_starts_with($clean, 'public/')) {
+            $clean = substr($clean, 7);
+        }
+        if (str_starts_with($clean, 'storage/')) {
+            return asset($clean);
+        }
+        return asset('storage/' . $clean);
+    }
+
+    /**
+     * Extract and normalize the prescription image URL from order, patient_details, or items.
+     */
+    public function extractPrescriptionUrl(): ?string
+    {
+        $details = is_array($this->patient_details)
+            ? $this->patient_details
+            : (json_decode((string) $this->patient_details, true) ?: []);
+
+        $raw = $this->prescription_url
+            ?? ($details['prescription_url'] ?? null)
+            ?? ($details['prescription_image'] ?? null)
+            ?? ($details['prescription_path'] ?? null);
+
+        if (empty($raw) && $this->relationLoaded('items') ? $this->items->isNotEmpty() : $this->items()->exists()) {
+            foreach ($this->items as $item) {
+                $extra = is_array($item->extra_data)
+                    ? $item->extra_data
+                    : (json_decode((string) $item->extra_data, true) ?: []);
+                $candidate = $extra['prescription_url']
+                    ?? ($extra['prescription_image'] ?? ($extra['prescription_path'] ?? null));
+                if (!empty($candidate)) {
+                    $raw = $candidate;
+                    break;
+                }
+            }
+        }
+
+        return self::resolveStorageUrl(is_string($raw) ? $raw : null);
     }
 }

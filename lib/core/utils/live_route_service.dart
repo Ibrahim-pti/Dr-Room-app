@@ -214,6 +214,7 @@ class LiveRouteService {
     required double? distanceMeters,
     required int? etaMinutes,
     required bool isLab,
+    bool isNursing = false,
     required String lang,
   }) {
     final normalized = stage.toLowerCase();
@@ -234,16 +235,23 @@ class LiveRouteService {
 
     if (normalized == 'arrived') {
       return LiveProximityInfo(
-        headline: switch (l) {
-          'ar' => 'وصل المندوب إلى موقعك 📍',
-          'en' => 'Driver has arrived 📍',
-          'kmr' => 'شۆفێر گەهشتە بەر دەرگەهی 📍',
-          _ => 'کارمەندی گەیاندن گەیشتە شوێنەکە 📍',
-        },
+        headline: isNursing
+            ? switch (l) {
+                'ar' => 'وصل الممرض إلى موقعك 📍',
+                'en' => 'Nurse has arrived 📍',
+                'kmr' => 'پەرستار گەهشتە بەر دەرگەهی 📍',
+                _ => 'پەرستار گەيشتە شوێنەکە 📍',
+              }
+            : switch (l) {
+                'ar' => 'وصل المندوب إلى موقعك 📍',
+                'en' => 'Driver has arrived 📍',
+                'kmr' => 'شۆفێر گەهشتە بەر دەرگەهی 📍',
+                _ => 'کارمەندی گەیاندن گەیشتە شوێنەکە 📍',
+              },
         detail: telemetry.isNotEmpty
             ? telemetry
             : switch (l) {
-                'ar' => 'جاهز للتسليم الآن',
+                'ar' => 'جاهز الآن',
                 'en' => 'Ready at your location',
                 'kmr' => 'د جهێ خۆ دا ئامادەیە',
                 _ => 'لە بەردەم شوێنەکەتدایە',
@@ -255,12 +263,19 @@ class LiveRouteService {
 
     if (normalized == 'delivered') {
       return LiveProximityInfo(
-        headline: switch (l) {
-          'ar' => isLab ? 'وصلت العينة إلى المختبر، يرجى الانتظار ✅' : 'تم التسليم بنجاح ✅',
-          'en' => isLab ? 'Sample at lab, please wait for results ✅' : 'Delivered successfully ✅',
-          'kmr' => isLab ? 'نموونە گەهشتە تاقیگەهێ، چاڤەڕێی ئەنجامی بە ✅' : 'گەهاندن تمام بوو ✅',
-          _ => isLab ? 'نموونە گەیەنرایە تاقیگە، تکایە چاوەڕێی ئەنجام بە ✅' : 'بە سەرکەوتوویی ڕادەستکرا ✅',
-        },
+        headline: isNursing
+            ? switch (l) {
+                'ar' => 'تم إكمال خدمة التمريض ✅',
+                'en' => 'Nursing service completed ✅',
+                'kmr' => 'خزمەتگوزاریا پەرستاریێ تمام بوو ✅',
+                _ => 'خزمەتگوزاری پەرستاری تەواوبوو ✅',
+              }
+            : switch (l) {
+                'ar' => isLab ? 'وصلت العينة إلى المختبر، يرجى الانتظار ✅' : 'تم التسليم بنجاح ✅',
+                'en' => isLab ? 'Sample at lab, please wait for results ✅' : 'Delivered successfully ✅',
+                'kmr' => isLab ? 'نموونە گەهشتە تاقیگەهێ، چاڤەڕێی ئەنجامی بە ✅' : 'گەهاندن تمام بوو ✅',
+                _ => isLab ? 'نموونە گەیەنرایە تاقیگە، تکایە چاوەڕێی ئەنجام بە ✅' : 'بە سەرکەوتوویی ڕادەستکرا ✅',
+              },
         detail: '',
         color: const Color(0xFF10B981),
       );
@@ -316,12 +331,19 @@ class LiveRouteService {
       }
       if (validDistance <= 2500 && normalized == 'on_the_way') {
         return LiveProximityInfo(
-          headline: switch (l) {
-            'ar' => 'في طريقه إليك، سيصل قريباً 🛵',
-            'en' => 'Arriving soon 🛵',
-            'kmr' => 'د ڕێکێ دایە و ب زوویی دێ گەهیت 🛵',
-            _ => 'لە ڕێگادایە و بەم زووانە دەگات 🛵',
-          },
+          headline: isNursing
+              ? switch (l) {
+                  'ar' => 'الممرض في طريقه إليك 🩺',
+                  'en' => 'Nurse is on the way 🩺',
+                  'kmr' => 'پەرستار د ڕێکێ دایە 🩺',
+                  _ => 'پەرستار لە ڕێگادایە و بەم زووانە دەگات 🩺',
+                }
+              : switch (l) {
+                  'ar' => 'في طريقه إليك، سيصل قريباً 🛵',
+                  'en' => 'Arriving soon 🛵',
+                  'kmr' => 'د ڕێکێ دایە و ب زوویی دێ گەهیت 🛵',
+                  _ => 'لە ڕێگادایە و بەم زووانە دەگات 🛵',
+                },
           detail: telemetry,
           color: const Color(0xFF2563EB),
         );
@@ -329,30 +351,51 @@ class LiveRouteService {
     }
 
     final defaultHeadline = switch (normalized) {
-      'accepted' => switch (l) {
-        'ar' => isLab ? 'في الطريق لأخذ العينة' : 'متجه إلى الصيدلية للاستلام',
-        'en' => isLab ? 'Accepted · Heading to patient' : 'Heading to pharmacy for pickup',
-        'kmr' => isLab ? 'داخوازی وەرگرت · د ڕێکێ دایە' : 'دچیتە دەرمانخانێ بۆ وەرگرتنێ',
-        _ => isLab ? 'داواکاری قبوڵکرا · بەرەو لات دێت' : 'بەرەو دەرمانخانە دەڕوات بۆ وەرگرتن',
-      },
+      'accepted' => isNursing
+          ? switch (l) {
+              'ar' => 'تم قبول الطلب · الممرض يستعد للتوجه إليك',
+              'en' => 'Accepted · Nurse preparing to visit',
+              'kmr' => 'داخوازی هاتە وەرگرتن · پەرستار دێ هێت',
+              _ => 'داواکاری قبوڵکرا · پەرستار ئامادەکاری دەکات',
+            }
+          : switch (l) {
+              'ar' => isLab ? 'في الطريق لأخذ العينة' : 'متجه إلى الصيدلية للاستلام',
+              'en' => isLab ? 'Accepted · Heading to patient' : 'Heading to pharmacy for pickup',
+              'kmr' => isLab ? 'داخوازی وەرگرت · د ڕێکێ دایە' : 'دچیتە دەرمانخانێ بۆ وەرگرتنێ',
+              _ => isLab ? 'داواکاری قبوڵکرا · بەرەو لات دێت' : 'بەرەو دەرمانخانە دەڕوات بۆ وەرگرتن',
+            },
       'picked_up' => switch (l) {
         'ar' => isLab ? 'تم أخذ العينة، يرجى الانتظار 🧪' : 'تم استلام الطلب من الصيدلية 💊',
         'en' => isLab ? 'Sample collected, please wait 🧪' : 'Picked up from pharmacy 💊',
         'kmr' => isLab ? 'نموونە هاتە وەرگرتن، چاڤەڕێ بە 🧪' : 'ژ دەرمانخانێ هاتە وەرگرتن 💊',
         _ => isLab ? 'نموونە وەرگیرا، تکایە چاوەڕێ بە 🧪' : 'لە دەرمانخانە وەرگیرا 💊',
       },
-      'on_the_way' => switch (l) {
-        'ar' => 'المندوب في الطريق الآن 🛵',
-        'en' => 'Driver is on the way 🛵',
-        'kmr' => 'شۆفێر د ڕێکێ دایە 🛵',
-        _ => 'کارمەندی گەیاندن لە ڕێگادایە 🛵',
-      },
-      _ => switch (l) {
-        'ar' => 'بانتظار تأكيد المندوب...',
-        'en' => 'Awaiting driver acceptance...',
-        'kmr' => 'چاڤەڕێی قبوڵکرنا شۆفێری...',
-        _ => 'نێردراوە بۆ نزیکترین کارمەند...',
-      },
+      'on_the_way' => isNursing
+          ? switch (l) {
+              'ar' => 'الممرض في الطريق الآن 🩺',
+              'en' => 'Nurse is on the way 🩺',
+              'kmr' => 'پەرستار د ڕێکێ دایە 🩺',
+              _ => 'پەرستار لە ڕێگادایە بەرەو لات 🩺',
+            }
+          : switch (l) {
+              'ar' => 'المندوب في الطريق الآن 🛵',
+              'en' => 'Driver is on the way 🛵',
+              'kmr' => 'شۆفێر د ڕێکێ دایە 🛵',
+              _ => 'کارمەندی گەیاندن لە ڕێگادایە 🛵',
+            },
+      _ => isNursing
+          ? switch (l) {
+              'ar' => 'تم الإرسال إلى فريق التمريض...',
+              'en' => 'Sent to the nursing team...',
+              'kmr' => 'هاتە هنارتن بۆ تیمێ پەرستاران...',
+              _ => 'نێردراوە بۆ تیمی پەرستاران...',
+            }
+          : switch (l) {
+              'ar' => 'بانتظار تأكيد المندوب...',
+              'en' => 'Awaiting driver acceptance...',
+              'kmr' => 'چاڤەڕێی قبوڵکرنا شۆفێری...',
+              _ => 'نێردراوە بۆ نزیکترین کارمەند...',
+            },
     };
 
     return LiveProximityInfo(

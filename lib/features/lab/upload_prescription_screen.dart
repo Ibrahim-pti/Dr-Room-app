@@ -11,6 +11,7 @@ import '../../core/utils/api_client.dart';
 import '../../core/utils/currency.dart';
 import '../../core/utils/localization_extensions.dart';
 import '../../core/providers/cart_provider.dart';
+import '../checkout/checkout_details_screen.dart';
 import '../pharmacy/screens/cart_screen.dart';
 import 'prescription_ai_summary_screen.dart';
 
@@ -1117,10 +1118,18 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
     if (widget.isNursing) {
       const fee = 15000.0;
       cart.setServiceType('nursing', extraFee: 0.0);
+      cart.removeWhere(
+        (item) =>
+            item.extraData?['type'] == 'nursing_prescription' ||
+            item.extraData?['nurse_id'] != null ||
+            item.extraData?['lab_id'] != null ||
+            item.extraData?['pharmacy_id'] != null ||
+            item.extraData?['type'] == 'test',
+      );
       cart.addItem(
         CartItem(
           id: 'prescription_${DateTime.now().millisecondsSinceEpoch}',
-          name: 'prescription_order_name'.tr(),
+          name: 'nursing_prescription_order_name'.tr(),
           price: fee,
           quantity: 1,
           extraData: {
@@ -1129,9 +1138,16 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
             'prescription_image': finalUrl,
             'is_prescription': true,
             'type': 'nursing_prescription',
+            'nurse_broadcast': true,
           },
         ),
       );
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const CheckoutDetailsScreen()),
+      );
+      return;
     } else {
       cart.setServiceType('lab', extraFee: 0.0);
       final selectedTests = _tests

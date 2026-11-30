@@ -80,8 +80,14 @@ class Driver extends Model
         $resolvedAge = $this->age ?? (isset($decodedNotes['age']) ? (int) $decodedNotes['age'] : null);
         $resolvedNeighborhood = $this->neighborhood ?? ($decodedNotes['neighborhood'] ?? null);
 
+        $colRole = $this->applicant_role;
+        $notesRole = $decodedNotes['applicant_role'] ?? null;
+        $resolvedApplicantRole = ($colRole && !($colRole === 'phlebotomist' && in_array($notesRole, ['mobile_nurse', 'both', 'courier'], true)))
+            ? $colRole
+            : ($notesRole ?? ($colRole ?? 'phlebotomist'));
+
         return [
-            'applicant_role' => $this->applicant_role ?? ($decodedNotes['applicant_role'] ?? 'phlebotomist'),
+            'applicant_role' => $resolvedApplicantRole,
             'gender' => $this->gender ?? ($decodedNotes['gender'] ?? null),
             'age' => $resolvedAge,
             'neighborhood' => $resolvedNeighborhood,

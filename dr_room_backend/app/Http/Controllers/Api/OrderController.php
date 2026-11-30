@@ -475,20 +475,7 @@ class OrderController extends Controller
             ];
         }
 
-        $patientDetails = $order->patient_details ?? [];
-        if (is_string($patientDetails)) {
-            $patientDetails = json_decode($patientDetails, true) ?? [];
-        }
-        $prescriptionImg = $patientDetails['prescription_image'] ?? $patientDetails['prescription_url'] ?? null;
-        if (!$prescriptionImg && !empty($order->items)) {
-            foreach ($order->items as $item) {
-                $extra = is_array($item->extra_data) ? $item->extra_data : (is_string($item->extra_data) ? json_decode($item->extra_data, true) : []);
-                if (!empty($extra['prescription_url'])) { $prescriptionImg = $extra['prescription_url']; break; }
-                if (!empty($extra['prescription_image'])) { $prescriptionImg = $extra['prescription_image']; break; }
-                if (!empty($extra['prescription_path'])) { $prescriptionImg = $extra['prescription_path']; break; }
-            }
-        }
-        $prescriptionImgUrl = $prescriptionImg ? $this->resolveImageUrl($prescriptionImg) : null;
+        $prescriptionImgUrl = $order->extractPrescriptionUrl();
 
         // Format Assigned Driver (Live Courier & Delivery Tracking)
         $assignedDriver = null;
@@ -568,15 +555,7 @@ class OrderController extends Controller
 
     private function resolveImageUrl(?string $raw): ?string
     {
-        if (empty($raw)) return null;
-        if (str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://')) {
-            return $raw;
-        }
-        $clean = ltrim($raw, '/');
-        if (str_starts_with($clean, 'storage/')) {
-            return asset($clean);
-        }
-        return asset('storage/' . $clean);
+        return Order::resolveStorageUrl($raw);
     }
 
     private function getServiceTitles(string $serviceType): array

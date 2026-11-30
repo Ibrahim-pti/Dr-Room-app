@@ -305,11 +305,19 @@ class OrderNotificationService
             return;
         }
 
-        $isLab = str_contains(strtolower($order->service_type ?? ''), 'lab');
+        $isLab = $order->isLabService();
+        $isNursing = $order->isNursingService();
         $orderNumber = '#' . $order->id;
 
         [$titleKu, $msgKu, $titleAr, $msgAr, $titleEn, $msgEn] = match ($stage) {
-            'accepted' => [
+            'accepted' => $isNursing ? [
+                'پەرستار داواکارییەکەی وەرگرت ✅',
+                "پەرستار داواکاری {$orderNumber}ی وەرگرت و ئامادەکاری دەکات بۆ هاتنە لات.",
+                'قبل الممرض الطلب ✅',
+                "وافق الممرض على طلبك {$orderNumber} ويستعد للتوجه إليك.",
+                'Nurse Accepted Order ✅',
+                "A nurse has accepted order {$orderNumber} and is preparing to visit.",
+            ] : [
                 'کارمەندی گەیاندن داواکارییەکەی وەرگرت ✅',
                 "شۆفێر داواکاری {$orderNumber}ی وەرگرت و ئامادەکاری بۆ گەیشتن دەکات.",
                 'قبل المندوب الطلب ✅',
@@ -332,7 +340,14 @@ class OrderNotificationService
                 'Order Picked Up 💊',
                 "Your medication order {$orderNumber} was picked up from the pharmacy.",
             ],
-            'on_the_way' => [
+            'on_the_way' => $isNursing ? [
+                'پەرستار لە ڕێگادایە 🩺',
+                "پەرستار بەڕێکەوتووە بەرەو شوێنەکەت؛ لەسەر نەخشە دەتوانیت شوێنەکەی ببینیت ({$orderNumber}).",
+                'الممرض في الطريق إليك 🩺',
+                "الممرض في طريقه الآن إلى موقعك، يمكنك تتبعه مباشرة على الخريطة ({$orderNumber}).",
+                'Nurse On The Way 🩺',
+                "Your nurse is on the way for order {$orderNumber}. Track live in the app.",
+            ] : [
                 'کارمەندی گەیاندن لە ڕێگادایە 🛵',
                 "شۆفێر بەڕێکەوتووە و لەسەر نەخشە دەتوانیت شوێنەکەی ببینیت ({$orderNumber}).",
                 'المندوب في الطريق إليك 🛵',
@@ -340,7 +355,14 @@ class OrderNotificationService
                 'Driver On The Way 🛵',
                 "Your driver is on the way for order {$orderNumber}. Track live in the app.",
             ],
-            'arrived' => [
+            'arrived' => $isNursing ? [
+                'پەرستار گەیشتە شوێنەکە 📍',
+                "پەرستار گەیشتە لای تۆ بۆ داواکاری {$orderNumber}.",
+                'وصل الممرض إلى موقعك 📍',
+                "وصل الممرض إلى عنوانك للطلب {$orderNumber}.",
+                'Nurse Arrived 📍',
+                "Your nurse has arrived for order {$orderNumber}.",
+            ] : [
                 'کارمەندی گەیاندن گەیشتە شوێنەکە 📍',
                 "کارمەندی گەیاندن گەیشتە لای تۆ بۆ داواکاری {$orderNumber}.",
                 'وصل المندوب إلى موقعك 📍',
@@ -355,6 +377,13 @@ class OrderNotificationService
                 "تم تسليم عينة الطلب {$orderNumber} إلى المختبر بنجاح، يرجى انتظار النتائج.",
                 'Sample Delivered to Lab 🎉',
                 "Sample for order {$orderNumber} arrived at the lab. Please wait while your results are prepared.",
+            ] : ($isNursing ? [
+                'خزمەتگوزاری پەرستاری تەواوکرا 🎉',
+                "خزمەتگوزاری پەرستاری بۆ داواکاری {$orderNumber} بە سەرکەوتوویی تەواو کرا. هیوای تەندروستی باش.",
+                'تم إكمال خدمة التمريض 🎉',
+                "تم إكمال خدمة التمريض للطلب {$orderNumber} بنجاح.",
+                'Nursing Service Completed 🎉',
+                "Nursing care for order {$orderNumber} has been completed.",
             ] : [
                 'داواکاری گەیەنرا و ڕادەستکرا 🎉',
                 "داواکاری {$orderNumber} بە سەرکەوتوویی ڕادەست کرا. هیوای تەندروستی باش.",
@@ -362,7 +391,7 @@ class OrderNotificationService
                 "تم تسليم طلبك {$orderNumber} بنجاح.",
                 'Order Delivered 🎉',
                 "Your order {$orderNumber} has been delivered.",
-            ],
+            ]),
             default => [null, null, null, null, null, null],
         };
 
@@ -562,7 +591,14 @@ class OrderNotificationService
                 ->all();
             $mobileNurseIds = User::where('role', 'driver')
                 ->where('status', 'approved')
-                ->whereHas('driver', fn ($q) => $q->whereIn('applicant_role', ['mobile_nurse', 'both']))
+                ->whereHas('driver', function ($q) {
+                    $q->whereIn('applicant_role', ['mobile_nurse', 'both'])
+                      ->orWhere('notes', 'like', '%mobile_nurse%')
+                      ->orWhere('notes', 'like', '%"applicant_role":"both"%');
+                })
+                ->with('driver')
+                ->get()
+                ->filter(fn (User $u) => in_array($u->driver?->resolvedFieldProfile()['applicant_role'] ?? '', ['mobile_nurse', 'both'], true))
                 ->pluck('id')
                 ->all();
             $nursePoolIds = array_values(array_diff(array_merge($webNurseIds, $mobileNurseIds), $adminIds));

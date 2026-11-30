@@ -580,6 +580,7 @@ class DriverController extends Controller
             'service_type' => $order->service_type,
             'is_lab' => $isLab,
             'is_nursing' => $isNursing,
+            'assigned_nurse_id' => $order->assigned_nurse_id,
             'distance_km' => $this->dispatch->distanceForDriver($order, $viewerDriver),
             'status' => $order->status,
             'scheduled_at' => $order->scheduled_at?->format('Y-m-d H:i'),
@@ -620,7 +621,7 @@ class DriverController extends Controller
                 'lng' => $loc['lng'],
                 'notes' => $loc['notes'],
             ],
-            'prescription_url' => $order->prescription_url ?? ($patientDetails['prescription_url'] ?? ($patientDetails['prescription_image'] ?? null)),
+            'prescription_url' => $order->extractPrescriptionUrl(),
             'items' => collect($order->items ?? [])->map(fn ($it) => [
                 'name' => $it->item_name ?? $it->name ?? 'خزمەتگوزاری',
                 'quantity' => (int) ($it->quantity ?? 1),

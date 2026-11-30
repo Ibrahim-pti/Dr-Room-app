@@ -9,8 +9,13 @@ import '../../core/providers/order_provider.dart';
 
 class OrderSuccessScreen extends StatelessWidget {
   final String orderId;
+  final String? serviceType;
 
-  const OrderSuccessScreen({super.key, required this.orderId});
+  const OrderSuccessScreen({
+    super.key,
+    required this.orderId,
+    this.serviceType,
+  });
 
   TextStyle _kStyle({
     double fontSize = 14,
@@ -165,7 +170,9 @@ class OrderSuccessScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                'order_received_desc'.tr(),
+                                (serviceType ?? '').toLowerCase().contains('nurs')
+                                    ? 'nursing_order_received_desc'.tr()
+                                    : 'order_received_desc'.tr(),
                                 style: _kStyle(
                                   color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                                   fontSize: 12.5,

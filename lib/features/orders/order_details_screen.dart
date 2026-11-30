@@ -344,17 +344,24 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     final lang = context.locale.languageCode.toLowerCase();
     final stage = (_currentOrder.deliveryStatus ?? 'assigned').toLowerCase();
 
-    final vehicleText = switch (_currentOrder.driverVehicleType) {
-      'car' => lang == 'en' ? 'Car' : (lang == 'ar' ? 'سيارة' : 'ئۆتۆمبێل'),
-      'refrigerated_van' =>
-        lang == 'en'
-            ? 'Cooler Transport'
-            : (lang == 'ar' ? 'سيارة مبردة' : 'ساردکەرەوەی تاقیگە'),
-      _ =>
-        lang == 'en'
-            ? 'Motorcycle'
-            : (lang == 'ar' ? 'دراجة نارية' : 'ماتۆڕسکیل'),
-    };
+    final vehicleText = _currentOrder.isNursing
+        ? switch (lang) {
+            'en' => 'Home Nursing',
+            'ar' => 'تمريض منزلي',
+            'kmr' => 'پەرستارا مالێ',
+            _ => 'پەرستاری ماڵەوە',
+          }
+        : switch (_currentOrder.driverVehicleType) {
+            'car' => lang == 'en' ? 'Car' : (lang == 'ar' ? 'سيارة' : 'ئۆتۆمبێل'),
+            'refrigerated_van' =>
+              lang == 'en'
+                  ? 'Cooler Transport'
+                  : (lang == 'ar' ? 'سيارة مبردة' : 'ساردکەرەوەی تاقیگە'),
+            _ =>
+              lang == 'en'
+                  ? 'Motorcycle'
+                  : (lang == 'ar' ? 'دراجة نارية' : 'ماتۆڕسکیل'),
+          };
 
     final dLat = _currentOrder.driverLat;
     final dLng = _currentOrder.driverLng;
@@ -391,6 +398,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       distanceMeters: targetDistMeters,
       etaMinutes: _trackingRoute?.etaMinutes,
       isLab: _currentOrder.isLab,
+      isNursing: _currentOrder.isNursing,
       lang: lang,
     );
 
@@ -475,14 +483,25 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       );
     }
 
-    final stageOrder = ['accepted', 'picked_up', 'on_the_way', 'arrived', 'delivered'];
-    final currentIdx = stageOrder.indexOf(stage).clamp(0, 4);
+    final stageOrder = _currentOrder.isNursing
+        ? const ['accepted', 'on_the_way', 'arrived', 'delivered']
+        : const ['accepted', 'picked_up', 'on_the_way', 'arrived', 'delivered'];
+    final currentIdx = stageOrder
+        .indexOf(stage)
+        .clamp(0, stageOrder.length - 1);
     final stageChips = _currentOrder.isLab
         ? switch (lang) {
             'en' => const ['Accepted', 'Sample Taken', 'To Lab', 'At Lab'],
             'ar' => const ['مقبول', 'أُخذت العينة', 'للمختبر', 'وصل'],
             'kmr' => const ['وەرگرت', 'نموونە وەرگیرا', 'بەرەڤ تاقیگەهێ', 'گەهشت'],
             _ => const ['قبوڵکرا', 'نموونە وەرگیرا', 'بەرەو تاقیگە', 'گەیەنرا'],
+          }
+        : _currentOrder.isNursing
+        ? switch (lang) {
+            'en' => const ['Accepted', 'On the way', 'Arrived', 'Completed'],
+            'ar' => const ['مقبول', 'في الطريق', 'وصل', 'مكتمل'],
+            'kmr' => const ['وەرگرت', 'د ڕێکێدا', 'گەهشت', 'تمام بوو'],
+            _ => const ['قبوڵکرا', 'لە ڕێگادایە', 'گەیشت', 'تەواو'],
           }
         : switch (lang) {
             'en' => const ['Accepted', 'Picked up', 'On the way', 'Arrived'],
@@ -715,14 +734,39 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
 
   String _getStatusDescription(OrderStatus status, BuildContext context) {
     final lang = context.locale.languageCode.toLowerCase();
+    final isNursing = _currentOrder.isNursing;
     switch (status) {
       case OrderStatus.pending:
+        if (isNursing) {
+          if (lang == 'kmr') {
+            return 'داخوازییا تە گەهشتە تیمێ پەرستاران و چاڤەڕێی وەرگرتنێیە.';
+          }
+          if (lang == 'ar') {
+            return 'تم إرسال طلبك إلى فريق التمريض وهو بانتظار القبول.';
+          }
+          if (lang == 'en') {
+            return 'Your request has been sent to the nursing team and is awaiting acceptance.';
+          }
+          return 'داواکارییەکەت نێردراوە بۆ تیمی پەرستاران و چاوەڕوانی وەرگرتن و قبوڵکردنە.';
+        }
         if (lang == 'kmr') return 'داخوازییا تە گەهشت و چاڤەڕێی پشتڕاستکرنێیە.';
         if (lang == 'ar') return 'تم استلام طلبك وهو بانتظار التأكيد.';
         if (lang == 'en')
           return 'Your order has been received and is awaiting confirmation.';
         return 'داواکارییەکەت گەیشت و لەلایەن تاقیگەوە چاوەڕوانی پشتڕاستکردنەوەیە.';
       case OrderStatus.processing:
+        if (isNursing) {
+          if (lang == 'kmr') {
+            return 'پەرستار داخوازییا تە وەرگرت و د قۆناغا سەردان و دووڤچوونێ دایە.';
+          }
+          if (lang == 'ar') {
+            return 'قبل الممرض طلبك وهو في مرحلة الزيارة والمتابعة.';
+          }
+          if (lang == 'en') {
+            return 'A nurse has accepted your request and is on track for your visit.';
+          }
+          return 'پەرستار داواکارییەکەتی وەرگرت و ئێستا لە قۆناغی سەردان و جێبەجێکردندایە.';
+        }
         if (lang == 'kmr')
           return 'داخوازییا تە د قۆناغا ئەنجامدان و دووڤچوونێ دایە.';
         if (lang == 'ar')
@@ -731,6 +775,18 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
           return 'Your order is currently being processed and prepared.';
         return 'داواکارییەکەت لە قۆناغی ئەنجامدان و بەدواداچووندایە.';
       case OrderStatus.completed:
+        if (isNursing) {
+          if (lang == 'kmr') {
+            return 'خزمەتگوزاریا پەرستاریێ ب سەرکەفتیانە هاتە تمامکرن.';
+          }
+          if (lang == 'ar') {
+            return 'تم إكمال خدمة التمريض المنزلي بنجاح.';
+          }
+          if (lang == 'en') {
+            return 'Home nursing service has been successfully completed.';
+          }
+          return 'خزمەتگوزاری پەرستاری بە سەرکەوتوویی تەواو کرا.';
+        }
         if (lang == 'kmr')
           return 'هەمی پشکنین و خزمەتگوزاری ب سەرکەفتیانە هاتنە تمامکرن.';
         if (lang == 'ar') return 'تم إكمال جميع الفحوصات والخدمات بنجاح.';

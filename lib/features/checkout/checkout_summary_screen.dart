@@ -682,11 +682,16 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
                                   ));
 
                                   if (context.mounted) {
+                                    final submittedServiceType =
+                                        cartProvider.effectiveServiceType;
                                     cartProvider.clearCart();
                                     Navigator.pushAndRemoveUntil(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (_) => OrderSuccessScreen(orderId: orderId),
+                                        builder: (_) => OrderSuccessScreen(
+                                          orderId: orderId,
+                                          serviceType: submittedServiceType,
+                                        ),
                                       ),
                                       (route) => false,
                                     );
