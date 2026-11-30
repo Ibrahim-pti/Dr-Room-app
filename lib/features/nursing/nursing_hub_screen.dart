@@ -10,6 +10,7 @@ import '../../core/utils/api_client.dart';
 import '../lab/upload_prescription_screen.dart';
 import '../requests/my_requests_screen.dart';
 import '../pharmacy/screens/cart_screen.dart';
+import 'nurse_list_screen.dart';
 
 
 class NursingHubScreen extends StatefulWidget {
@@ -1676,7 +1677,7 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
                 ),
               ),
 
-            // ── Main 6 Feature Cards List ──
+            // ── Main 5 Feature Cards List ──
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _fetchDynamicData,
@@ -1735,11 +1736,35 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
                       onTap: _showCarePackagesModal,
                     ),
 
-                    // 4. ئەرشیفی داواکارییەکانم
+                    // 4. ناوەندە تەندروستییەکان (ناوی پەرستارەکان)
                     _buildFeatureCard(
                       context: context,
                       isDark: isDark,
                       number: '٤',
+                      title: 'nursing_health_centers_title'.tr(),
+                      subtitle: 'nursing_health_centers_desc'.tr(),
+                      icon: Iconsax.hospital,
+                      color: const Color(0xFF8B5CF6),
+                      badgeText: _staffList.isNotEmpty
+                          ? '${_staffList.length} ${'nursing_staff_count'.tr()}'
+                          : null,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => NurseListScreen(
+                              title: 'nursing_health_centers_title'.tr(),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+
+                    // 5. ئەرشیفی داواکارییەکانم
+                    _buildFeatureCard(
+                      context: context,
+                      isDark: isDark,
+                      number: '٥',
                       title: 'nursing_item_6'.tr(),
                       subtitle: 'nursing_item_6_desc'.tr(),
                       icon: Iconsax.archive_book,

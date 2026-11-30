@@ -16,7 +16,7 @@ class NurseApiController extends Controller
     public function index(Request $request)
     {
         $query = Nurse::where('is_approved', true)
-            ->with(['user:id,name,name_en,name_ar,email,profile_image']);
+            ->with(['user:id,name,name_en,name_ar,name_kmr,email,profile_image']);
 
         if ($request->has('specialty') && $request->specialty) {
             $query->where('specialty', 'like', '%' . $request->specialty . '%');
@@ -283,10 +283,14 @@ class NurseApiController extends Controller
             'id' => $nurse->id,
             'name' => $selectedName ?: $nameKu,
             'name_ku' => $nameKu,
+            'name_ckb' => $nameKu,
+            'name_kmr' => $rawNameKu ?: $nameKu,
             'name_ar' => $nameAr,
             'name_en' => $nameEn,
             'specialty' => $selectedSpecialty ?: $specKu,
             'specialty_ku' => $specKu,
+            'specialty_ckb' => $specKu,
+            'specialty_kmr' => $specKu,
             'specialty_ar' => $specAr,
             'specialty_en' => $specEn,
             'bio' => $selectedBio ?: $bioKu,

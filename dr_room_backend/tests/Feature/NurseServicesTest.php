@@ -222,4 +222,39 @@ class NurseServicesTest extends TestCase
             ->assertSee('2026-11-16')
             ->assertDontSee('table-fixed');
     }
+
+    public function test_nurses_index_exposes_localized_names_and_specialties_across_languages(): void
+    {
+        $nurseUser = User::create([
+            'name' => 'پەرستار ئاسۆ',
+            'name_en' => 'Nurse Aso',
+            'name_ar' => 'الممرض آسو',
+            'name_kmr' => 'پەرستار ئاسۆ بادینی',
+            'phone' => '07505556677',
+            'role' => 'nurse',
+            'status' => 'approved',
+            'password' => Hash::make('nurse123456'),
+        ]);
+
+        Nurse::create([
+            'user_id' => $nurseUser->id,
+            'phone' => '07505556677',
+            'specialty' => 'General Care',
+            'city' => 'Erbil',
+            'is_approved' => true,
+            'is_available' => true,
+        ]);
+
+        $this->getJson('/api/nurses')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('nurses.0.name_ckb', 'پەرستار ئاسۆ بادینی')
+            ->assertJsonPath('nurses.0.name_kmr', 'پەرستار ئاسۆ بادینی')
+            ->assertJsonPath('nurses.0.name_ar', 'الممرض آسو')
+            ->assertJsonPath('nurses.0.name_en', 'Nurse Aso')
+            ->assertJsonPath('nurses.0.specialty_ckb', 'چاودێری گشتی')
+            ->assertJsonPath('nurses.0.specialty_kmr', 'چاودێری گشتی')
+            ->assertJsonPath('nurses.0.specialty_ar', 'رعاية عامة')
+            ->assertJsonPath('nurses.0.specialty_en', 'General Care');
+    }
 }

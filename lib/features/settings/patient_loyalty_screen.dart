@@ -11,6 +11,84 @@ import '../../core/utils/api_client.dart';
 class PatientLoyaltyScreen extends StatefulWidget {
   const PatientLoyaltyScreen({super.key});
 
+  /// Extracts coupon code strictly for point-redemption history rows (not earned points).
+  static String? extractRedemptionCouponCode(dynamic item) {
+    if (item is! Map) return null;
+    final pts = num.tryParse(item['points']?.toString() ?? '') ?? 0;
+    final type = (item['type'] ?? '').toString().toLowerCase();
+    final isRedemption =
+        type == 'redeemed_coupon' || type.contains('redeem') || pts < 0;
+    if (!isRedemption) return null;
+
+    final direct = (item['coupon_code'] ?? '').toString().trim();
+    if (direct.isNotEmpty) return direct;
+
+    final desc = (item['description'] ?? '').toString();
+    final match = RegExp(
+      r'\b(LOYAL-[A-Z0-9]+)\b',
+      caseSensitive: false,
+    ).firstMatch(desc);
+    return match?.group(1)?.toUpperCase();
+  }
+
+  /// Renders the compact copy chip used on redeemed coupon history entries.
+  static Widget buildRedemptionCopyBadge({
+    required String couponCode,
+    required bool isDark,
+    required VoidCallback onCopy,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onCopy,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: isDark
+                ? const Color(0xFF0F172A)
+                : const Color(0xFFF0FDF4),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: const Color(0xFF10B981).withValues(alpha: 0.45),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Iconsax.copy,
+                size: 14,
+                color: Color(0xFF059669),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                couponCode,
+                style: TextStyle(
+                  fontFamily: 'Rabar',
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.6,
+                  color: isDark ? Colors.white : const Color(0xFF065F46),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '· ${'copy_code'.tr()}',
+                style: const TextStyle(
+                  fontFamily: 'Rabar',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF059669),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   State<PatientLoyaltyScreen> createState() => _PatientLoyaltyScreenState();
 }
@@ -166,6 +244,39 @@ class _PatientLoyaltyScreenState extends State<PatientLoyaltyScreen> {
     }
   }
 
+  void _copyRedemptionCode(String code, {BuildContext? snackContext}) {
+    Clipboard.setData(ClipboardData(text: code));
+    HapticFeedback.lightImpact();
+    final targetContext = snackContext ?? context;
+    if (!targetContext.mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(targetContext);
+    if (messenger == null) return;
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF10B981),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        content: Row(
+          children: [
+            const Icon(Iconsax.tick_circle, color: Colors.white, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${'code_copied'.tr()}: $code',
+                style: const TextStyle(
+                  fontFamily: 'Rabar',
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showSuccessCouponDialog(String code, int value) {
     showDialog(
       context: context,
@@ -219,17 +330,8 @@ class _PatientLoyaltyScreenState extends State<PatientLoyaltyScreen> {
                   IconButton(
                     icon: const Icon(Iconsax.copy, color: Colors.blue),
                     tooltip: 'کۆپیکردنی کۆد',
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: code));
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'کۆدەکە کۆپیکرا!',
-                            style: TextStyle(fontFamily: 'Rabar'),
-                          ),
-                        ),
-                      );
-                    },
+                    onPressed: () =>
+                        _copyRedemptionCode(code, snackContext: ctx),
                   ),
                 ],
               ),
@@ -476,9 +578,13 @@ class _PatientLoyaltyScreenState extends State<PatientLoyaltyScreen> {
                     if (_history.isEmpty)
                       Container(
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: isDark ? const Color(0xFF1E293B) : Colors.white,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0),
+                          ),
                         ),
                         padding: const EdgeInsets.all(24),
                         child: const Center(
@@ -493,15 +599,23 @@ class _PatientLoyaltyScreenState extends State<PatientLoyaltyScreen> {
                       )
                     else
                       ..._history.map((h) {
-                        final pts = h['points'] ?? 0;
+                        final pts = num.tryParse(h['points']?.toString() ?? '') ?? 0;
                         final isPositive = pts > 0;
+                        final couponCode =
+                            PatientLoyaltyScreen.extractRedemptionCouponCode(h);
 
                         return Container(
                           margin: const EdgeInsets.only(bottom: 10),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: isDark
+                                ? const Color(0xFF1E293B)
+                                : Colors.white,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0),
+                            ),
                           ),
                           padding: const EdgeInsets.all(14),
                           child: Row(
@@ -526,10 +640,13 @@ class _PatientLoyaltyScreenState extends State<PatientLoyaltyScreen> {
                                   children: [
                                     Text(
                                       h['description'] ?? 'چالاکی خاڵەکان',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontFamily: 'Rabar',
                                         fontSize: 13,
                                         fontWeight: FontWeight.bold,
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A),
                                       ),
                                     ),
                                     const SizedBox(height: 2),
@@ -547,9 +664,20 @@ class _PatientLoyaltyScreenState extends State<PatientLoyaltyScreen> {
                                         color: Colors.grey,
                                       ),
                                     ),
+                                    if (couponCode != null) ...[
+                                      const SizedBox(height: 8),
+                                      PatientLoyaltyScreen
+                                          .buildRedemptionCopyBadge(
+                                        couponCode: couponCode,
+                                        isDark: isDark,
+                                        onCopy: () =>
+                                            _copyRedemptionCode(couponCode),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Text(
                                 '${isPositive ? '+' : ''}$pts',
                                 style: TextStyle(

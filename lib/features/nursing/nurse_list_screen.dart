@@ -9,7 +9,9 @@ import '../../core/utils/localization_extensions.dart';
 import 'nurse_details_screen.dart';
 
 class NurseListScreen extends StatefulWidget {
-  const NurseListScreen({super.key});
+  final String? title;
+
+  const NurseListScreen({super.key, this.title});
 
   @override
   State<NurseListScreen> createState() => _NurseListScreenState();
@@ -57,88 +59,109 @@ class _NurseListScreenState extends State<NurseListScreen> {
   }
 
   String _tr(String key, BuildContext context) {
-    final lang = context.locale.languageCode;
-    final isKurdish = lang == 'ckb' || lang == 'ku';
+    final lang = context.locale.languageCode.toLowerCase();
+    final isBadini = lang == 'kmr';
+    final isKurdish = lang == 'ckb' || lang == 'ku' || isBadini;
     final isArabic = lang == 'ar';
 
     switch (key) {
       case 'all_nurses':
+        if (isBadini) return 'هەمی پەرستار';
         if (isKurdish) return 'هەموو پەرستارەکان';
         if (isArabic) return 'جميع الممرضين';
         return 'All Nurses';
       case 'All':
+        if (isBadini) return 'هەمی';
         if (isKurdish) return 'هەمووی';
         if (isArabic) return 'الكل';
         return 'All';
       case 'wound_emergency':
+        if (isBadini) return 'فریاکەفتن و برینپێچی';
         if (isKurdish) return 'فریاکەوتن و برینپێچی';
         if (isArabic) return 'طوارئ وتضميد جروح';
         return 'Emergency & Wound';
       case 'injection_cannula':
+        if (isBadini) return 'دەرزی و کانیۆلا';
         if (isKurdish) return 'دەرزی و کانیۆلا';
         if (isArabic) return 'حقن وكانيولا';
         return 'Injections & IV';
       case 'elderly_care':
+        if (isBadini) return 'چاڤدێریا بەساڵاچوویان';
         if (isKurdish) return 'چاودێری بەساڵاچووان';
         if (isArabic) return 'رعاية كبار السن';
         return 'Elderly Care';
       case 'pediatric_care':
+        if (isBadini) return 'چاڤدێریا زارۆکان';
         if (isKurdish) return 'چاودێری منداڵان';
         if (isArabic) return 'تمريض الأطفال';
         return 'Pediatric Care';
       case 'icu_care':
+        if (isBadini) return 'چاڤدێریا چڕ';
         if (isKurdish) return 'چاودێری چڕ';
         if (isArabic) return 'العناية المركزة';
         return 'ICU Care';
       case 'search':
+        if (isBadini) return 'گەڕیان بۆ ناڤێ پەرستاری...';
         if (isKurdish) return 'گەڕان بۆ ناوی پەرستار...';
         if (isArabic) return 'البحث عن ممرض...';
         return 'Search nurses...';
       case 'no_nurses':
+        if (isBadini) return 'چ پەرستارەک نەهاتە دیتن';
         if (isKurdish) return 'هیچ پەرستارێک نەدۆزرایەوە';
         if (isArabic) return 'لم يتم العثور على ممرضين';
         return 'No nurses found';
       case 'request_service':
+        if (isBadini) return 'داخوازکرن';
         if (isKurdish) return 'داواکردن';
         if (isArabic) return 'طلب خدمة';
         return 'Request';
       case 'available':
+        if (isBadini) return 'ئامادەیە';
         if (isKurdish) return 'ئامادەیە';
         if (isArabic) return 'متاح';
         return 'Available';
       case 'unavailable':
+        if (isBadini) return 'ئامادە نینە';
         if (isKurdish) return 'ئامادە نییە';
         if (isArabic) return 'غير متاح';
         return 'Unavailable';
       case 'top_experience':
+        if (isBadini) return 'خودان ئەزموونترین';
         if (isKurdish) return 'بە ئەزموونترین';
         if (isArabic) return 'الأكثر خبرة';
         return 'Top Experienced';
       case 'nearest':
+        if (isBadini) return 'نێزیکترین';
         if (isKurdish) return 'نزیکترین';
         if (isArabic) return 'الأقرب';
         return 'Nearest';
       case 'available_now':
+        if (isBadini) return 'نوکە ئامادەیە';
         if (isKurdish) return 'ئامادەیە ئێستا';
         if (isArabic) return 'متاح الآن';
         return 'Available Now';
       case 'filter_nurses':
+        if (isBadini) return 'پاژکرنا پەرستاران';
         if (isKurdish) return 'فلتەرکردنی پەرستارەکان';
         if (isArabic) return 'تصفية الممرضين';
         return 'Filter Nurses';
       case 'reset_filter':
+        if (isBadini) return 'لابرن';
         if (isKurdish) return 'سڕینەوە';
         if (isArabic) return 'إعادة ضبط';
         return 'Reset';
       case 'filter_by_city':
+        if (isBadini) return 'ل دووڤ باژێری';
         if (isKurdish) return 'بەپێی شار';
         if (isArabic) return 'حسب المدينة';
         return 'By City';
       case 'filter_by_service_type':
+        if (isBadini) return 'ل دووڤ جۆرێ خزمەتێ';
         if (isKurdish) return 'بەپێی جۆری خزمەتگوزاری';
         if (isArabic) return 'حسب نوع الخدمة';
         return 'By Service Type';
       case 'city_all':
+        if (isBadini) return 'هەمی باژێر';
         if (isKurdish) return 'هەموو شارەکان';
         if (isArabic) return 'جميع المدن';
         return 'All Cities';
@@ -180,8 +203,8 @@ class _NurseListScreenState extends State<NurseListScreen> {
 
   String _getLocalizedServiceTypeName(Map<String, dynamic> type, BuildContext ctx) {
     if (type['id'] == 'all') return _tr('All', ctx);
-    final lang = ctx.locale.languageCode;
-    final isKurdish = lang == 'ckb' || lang == 'ku';
+    final lang = ctx.locale.languageCode.toLowerCase();
+    final isKurdish = lang == 'ckb' || lang == 'ku' || lang == 'kmr';
     final isArabic = lang == 'ar';
     if (isArabic) return type['name_ar'] ?? type['name'] ?? '';
     if (!isKurdish) return type['name_en'] ?? type['name'] ?? '';
@@ -239,9 +262,17 @@ class _NurseListScreenState extends State<NurseListScreen> {
     final query = _searchCtrl.text.toLowerCase().trim();
     setState(() {
       var list = _allNurses.where((n) {
-        final name = (n['name'] ?? '').toString().toLowerCase();
+        final name = [
+          n['name'],
+          n['name_ku'],
+          n['name_kmr'],
+          n['name_ar'],
+          n['name_en'],
+        ].map((v) => (v ?? '').toString().toLowerCase()).join(' ');
         final specialty = (n['specialty'] ?? '').toString().toLowerCase();
         final specialtyEn = (n['specialty_en'] ?? '').toString().toLowerCase();
+        final specialtyAr = (n['specialty_ar'] ?? '').toString().toLowerCase();
+        final specialtyKu = (n['specialty_ku'] ?? '').toString().toLowerCase();
         final city = (n['city'] ?? '').toString().toLowerCase();
         final serviceType = (n['service_type'] ?? '').toString().toLowerCase();
 
@@ -249,6 +280,8 @@ class _NurseListScreenState extends State<NurseListScreen> {
         final matchesQuery = query.isEmpty ||
             name.contains(query) ||
             specialty.contains(query) ||
+            specialtyKu.contains(query) ||
+            specialtyAr.contains(query) ||
             specialtyEn.contains(query);
 
         // Quick horizontal tab
@@ -604,9 +637,10 @@ class _NurseListScreenState extends State<NurseListScreen> {
   }
 
   Widget _buildSliverAppBar() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SliverAppBar(
       pinned: true,
-      backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0F172A) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: true,
@@ -620,27 +654,32 @@ class _NurseListScreenState extends State<NurseListScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
               ),
-              child: Icon(Icons.arrow_back_ios_new, color: Color(0xFF0F172A), size: 16),
+              child: Icon(
+                Icons.arrow_back_ios_new,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                size: 16,
+              ),
             ),
           ),
         ),
       ),
       title: Text(
-        _tr('all_nurses', context),
-        style: _kStyle(color: (Theme.of(context).brightness == Brightness.dark ? Colors.white : const Color(0xFF0F172A)), fontSize: 17, fontWeight: FontWeight.bold),
+        widget.title ?? _tr('all_nurses', context),
+        style: _kStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 17, fontWeight: FontWeight.bold),
       ),
       actions: const [SizedBox(width: 64)],
     );
   }
 
   Widget _buildSearchAndFilters() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-      color: Colors.white,
+      color: isDark ? const Color(0xFF0F172A) : Colors.white,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -651,20 +690,20 @@ class _NurseListScreenState extends State<NurseListScreen> {
                 child: Container(
                   height: 54,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                   ),
                   child: Row(
                     children: [
                       const SizedBox(width: 16),
-                      Icon(Iconsax.search_normal_1, color: Color(0xFF94A3B8), size: 20),
+                      const Icon(Iconsax.search_normal_1, color: Color(0xFF94A3B8), size: 20),
                       const SizedBox(width: 12),
                       Expanded(
                         child: TextField(
                           controller: _searchCtrl,
                           onChanged: (_) => _filterNurses(),
-                          style: _kStyle(color: (Theme.of(context).brightness == Brightness.dark ? Colors.white : const Color(0xFF0F172A)), fontSize: 14),
+                          style: _kStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 14),
                           decoration: InputDecoration(
                             hintText: _tr('search', context),
                             hintStyle: _kStyle(color: const Color(0xFF94A3B8), fontSize: 13),
@@ -720,10 +759,14 @@ class _NurseListScreenState extends State<NurseListScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: isSelected ? const Color(0xFF0D9488) : const Color(0xFFF8FAFC),
+                      color: isSelected
+                          ? const Color(0xFF0D9488)
+                          : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC)),
                       borderRadius: BorderRadius.circular(22),
                       border: Border.all(
-                        color: isSelected ? const Color(0xFF0D9488) : const Color(0xFFE2E8F0),
+                        color: isSelected
+                            ? const Color(0xFF0D9488)
+                            : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                         width: 1.2,
                       ),
                       boxShadow: isSelected
@@ -739,7 +782,9 @@ class _NurseListScreenState extends State<NurseListScreen> {
                     child: Text(
                       _tr(filter, context),
                       style: _kStyle(
-                        color: isSelected ? Colors.white : const Color(0xFF475569),
+                        color: isSelected
+                            ? Colors.white
+                            : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                         fontSize: 13,
                       ),
@@ -756,7 +801,8 @@ class _NurseListScreenState extends State<NurseListScreen> {
 
   Widget _buildPremiumNurseCard(Map<String, dynamic> nurse, int index) {
     final userObj = nurse['user'] is Map ? nurse['user'] as Map : nurse;
-    final name = context.localizedField(userObj, 'name', fallback: 'پەرستار'.tr());
+    final name = context.localizedField(userObj, 'name', fallback: 'nurse'.tr());
+    final specialty = context.localizedField(nurse, 'specialty', fallback: '');
 
     final fallbackImages = [
       'https://images.unsplash.com/photo-1594824813511-236b283d0cfa?w=400&h=300&fit=crop&crop=face,top&q=80',
@@ -849,9 +895,9 @@ class _NurseListScreenState extends State<NurseListScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 1. Nurse Name
+                  // 1. Nurse Name & Specialty
                   Text(
-                    name.isNotEmpty ? name : 'پەرستار',
+                    name.isNotEmpty ? name : 'nurse'.tr(),
                     style: _kStyle(
                       fontSize: 15.5,
                       fontWeight: FontWeight.bold,
@@ -860,7 +906,20 @@ class _NurseListScreenState extends State<NurseListScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 7),
+                  if (specialty.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      specialty,
+                      style: _kStyle(
+                        fontSize: 12,
+                        color: const Color(0xFF0D9488),
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  const SizedBox(height: 6),
 
                   // 2. Middle Row: Location Pin + City + Rating Badge beside it
                   Row(

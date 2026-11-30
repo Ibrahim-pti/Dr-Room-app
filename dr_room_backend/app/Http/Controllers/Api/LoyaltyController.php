@@ -47,6 +47,18 @@ class LoyaltyController extends Controller
             ->latest()
             ->paginate(20);
 
+        $transactions->through(function (LoyaltyTransaction $tx) {
+            $data = $tx->toArray();
+            $couponCode = null;
+            if ($tx->type === 'redeemed_coupon' || (int) $tx->points < 0) {
+                if (preg_match('/\b(LOYAL-[A-Z0-9]+)\b/i', (string) $tx->description, $matches)) {
+                    $couponCode = strtoupper($matches[1]);
+                }
+            }
+            $data['coupon_code'] = $couponCode;
+            return $data;
+        });
+
         return response()->json([
             'success' => true,
             'data' => $transactions,
