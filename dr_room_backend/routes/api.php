@@ -430,10 +430,11 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/commission/summary', [\App\Http\Controllers\Api\Admin\CommissionController::class, 'summary']);
 
             Route::get('/expenses', [\App\Http\Controllers\Api\Admin\AdminExpenseController::class, 'index']);
+            Route::get('/expenses/summary', [\App\Http\Controllers\Api\Admin\AdminExpenseController::class, 'summary']);
+            Route::get('/expenses/export', [\App\Http\Controllers\Api\Admin\AdminExpenseController::class, 'export']);
             Route::post('/expenses', [\App\Http\Controllers\Api\Admin\AdminExpenseController::class, 'store']);
             Route::put('/expenses/{id}', [\App\Http\Controllers\Api\Admin\AdminExpenseController::class, 'update']);
             Route::delete('/expenses/{id}', [\App\Http\Controllers\Api\Admin\AdminExpenseController::class, 'destroy']);
-            Route::get('/expenses/summary', [\App\Http\Controllers\Api\Admin\AdminExpenseController::class, 'summary']);
             Route::post('/expenses/budget', [\App\Http\Controllers\Api\Admin\AdminExpenseController::class, 'setBudget']);
 
             Route::get('/analytics/overview', [\App\Http\Controllers\Api\Admin\AdminAnalyticsController::class, 'overview']);

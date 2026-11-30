@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\AppSetting;
 use App\Models\Expense;
 use App\Models\Order;
+use App\Services\ReportBrandingService;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -18,26 +20,9 @@ class AdminExpenseController extends Controller
 
     public function index(Request $request)
     {
+        $window = $this->resolveWindow($request);
         $query = Expense::with('creator:id,name');
-
-        if ($request->filled('category') && $request->category !== 'all') {
-            $query->where('category', $request->category);
-        }
-
-        if ($request->filled('search')) {
-            $term = trim((string) $request->search);
-            if ($term !== '') {
-                $query->where(function ($q) use ($term) {
-                    $q->where('title', 'like', "%{$term}%")
-                      ->orWhere('notes', 'like', "%{$term}%");
-                });
-            }
-        }
-
-        if ($request->input('period') !== 'all' && $request->filled('month') && $request->filled('year')) {
-            $query->whereMonth('expense_date', (int) $request->month)
-                  ->whereYear('expense_date', (int) $request->year);
-        }
+        $this->applyExpenseFilters($query, $request, $window, includeSearch: true);
 
         $perPage = max(1, min(200, (int) $request->input('per_page', 20)));
         $expenses = $query
@@ -138,41 +123,205 @@ class AdminExpenseController extends Controller
 
     public function summary(Request $request)
     {
+        return response()->json([
+            'success' => true,
+            'data' => $this->buildSummaryData($request),
+        ]);
+    }
+
+    public function export(Request $request)
+    {
+        $window = $this->resolveWindow($request);
+        $summary = $this->buildSummaryData($request, $window);
+
+        $query = Expense::with('creator:id,name');
+        $this->applyExpenseFilters($query, $request, $window, includeSearch: true);
+
+        $limit = 1000;
+        $rows = $query
+            ->orderBy('expense_date', 'desc')
+            ->orderBy('id', 'desc')
+            ->limit($limit + 1)
+            ->get();
+
+        $truncated = $rows->count() > $limit;
+        if ($truncated) {
+            $rows = $rows->slice(0, $limit)->values();
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'summary' => $summary,
+                'expenses' => $rows,
+                'filters' => [
+                    'period_mode' => $summary['period_mode'],
+                    'year' => $summary['year'],
+                    'month' => $summary['month'],
+                    'from' => $summary['from'],
+                    'to' => $summary['to'],
+                    'category' => (string) $request->input('category', 'all'),
+                    'search' => trim((string) $request->input('search', '')),
+                ],
+                'truncated' => $truncated,
+                'branding' => ReportBrandingService::get(),
+                'generated_at' => now(self::TIMEZONE)->format('Y-m-d H:i'),
+            ],
+        ]);
+    }
+
+    private function parseDay(mixed $value): ?Carbon
+    {
+        if (!is_string($value) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return null;
+        }
+
+        try {
+            return Carbon::createFromFormat('Y-m-d', $value, self::TIMEZONE);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @return array{mode: string, year: int, month: int, from: ?Carbon, to: ?Carbon}
+     */
+    private function resolveWindow(Request $request): array
+    {
         $now = now(self::TIMEZONE);
-        $isAll = $request->input('period') === 'all';
-        $year = (int) $request->input('year', $now->year);
-        $month = (int) $request->input('month', $now->month);
+        if ($request->input('period') === 'all') {
+            return [
+                'mode' => 'all',
+                'year' => (int) $now->year,
+                'month' => (int) $now->month,
+                'from' => null,
+                'to' => null,
+            ];
+        }
 
-        $expensesQuery = Expense::query();
-        $ordersQuery = Order::where('status', 'completed');
+        $fromDay = $this->parseDay($request->input('from'));
+        $toDay = $this->parseDay($request->input('to'));
+        if (!$fromDay && !$toDay && $request->filled('date')) {
+            $single = $this->parseDay($request->input('date'));
+            $fromDay = $single;
+            $toDay = $single?->copy();
+        }
 
-        if (!$isAll) {
-            if ($request->filled('month') || !$request->filled('year')) {
-                $month = max(1, min(12, $month));
-                $expensesQuery->whereYear('expense_date', $year)
-                              ->whereMonth('expense_date', $month);
+        if ($fromDay || $toDay) {
+            $fromDay ??= $toDay->copy();
+            $toDay ??= $fromDay->copy();
+            if ($fromDay->greaterThan($toDay)) {
+                [$fromDay, $toDay] = [$toDay, $fromDay];
+            }
 
-                $startUtc = Carbon::create($year, $month, 1, 0, 0, 0, self::TIMEZONE)
-                    ->startOfMonth()
-                    ->utc();
-                $endUtc = Carbon::create($year, $month, 1, 0, 0, 0, self::TIMEZONE)
-                    ->endOfMonth()
-                    ->utc();
-                $ordersQuery->whereBetween('created_at', [$startUtc, $endUtc]);
-            } else {
-                $expensesQuery->whereYear('expense_date', $year);
-                $startUtc = Carbon::create($year, 1, 1, 0, 0, 0, self::TIMEZONE)
-                    ->startOfYear()
-                    ->utc();
-                $endUtc = Carbon::create($year, 12, 31, 23, 59, 59, self::TIMEZONE)
-                    ->endOfYear()
-                    ->utc();
-                $ordersQuery->whereBetween('created_at', [$startUtc, $endUtc]);
+            return [
+                'mode' => $fromDay->isSameDay($toDay) ? 'day' : 'range',
+                'year' => (int) $fromDay->year,
+                'month' => (int) $fromDay->month,
+                'from' => $fromDay,
+                'to' => $toDay,
+            ];
+        }
+
+        $rawYear = (int) $request->input('year', $now->year);
+        $year = ($rawYear >= 2000 && $rawYear <= 2100) ? $rawYear : (int) $now->year;
+
+        if ($request->filled('month') || !$request->filled('year')) {
+            $month = max(1, min(12, (int) $request->input('month', $now->month)));
+            return [
+                'mode' => 'month',
+                'year' => $year,
+                'month' => $month,
+                'from' => null,
+                'to' => null,
+            ];
+        }
+
+        return [
+            'mode' => 'year',
+            'year' => $year,
+            'month' => 1,
+            'from' => null,
+            'to' => null,
+        ];
+    }
+
+    /**
+     * @param array{mode: string, year: int, month: int, from: ?Carbon, to: ?Carbon} $window
+     */
+    private function applyExpenseFilters(Builder $query, Request $request, array $window, bool $includeSearch): void
+    {
+        if ($request->filled('category') && $request->category !== 'all') {
+            $query->where('category', $request->category);
+        }
+
+        if ($includeSearch && $request->filled('search')) {
+            $term = trim((string) $request->search);
+            if ($term !== '') {
+                $query->where(function ($q) use ($term) {
+                    $q->where('title', 'like', "%{$term}%")
+                      ->orWhere('notes', 'like', "%{$term}%");
+                });
             }
         }
 
-        if ($request->filled('category') && $request->category !== 'all') {
-            $expensesQuery->where('category', $request->category);
+        switch ($window['mode']) {
+            case 'day':
+            case 'range':
+                $query->whereDate('expense_date', '>=', $window['from']->format('Y-m-d'))
+                      ->whereDate('expense_date', '<=', $window['to']->format('Y-m-d'));
+                break;
+            case 'month':
+                $query->whereYear('expense_date', $window['year'])
+                      ->whereMonth('expense_date', $window['month']);
+                break;
+            case 'year':
+                $query->whereYear('expense_date', $window['year']);
+                break;
+            case 'all':
+            default:
+                break;
+        }
+    }
+
+    /**
+     * @param ?array{mode: string, year: int, month: int, from: ?Carbon, to: ?Carbon} $window
+     * @return array<string, mixed>
+     */
+    private function buildSummaryData(Request $request, ?array $window = null): array
+    {
+        $window ??= $this->resolveWindow($request);
+        $mode = $window['mode'];
+        $year = $window['year'];
+        $month = $window['month'];
+        $from = $window['from'];
+        $to = $window['to'];
+
+        $expensesQuery = Expense::query();
+        $this->applyExpenseFilters($expensesQuery, $request, $window, includeSearch: false);
+
+        $ordersQuery = Order::where('status', 'completed');
+        if ($mode === 'day' || $mode === 'range') {
+            $ordersQuery->whereBetween('created_at', [
+                $from->copy()->startOfDay()->utc(),
+                $to->copy()->endOfDay()->utc(),
+            ]);
+        } elseif ($mode === 'month') {
+            $startUtc = Carbon::create($year, $month, 1, 0, 0, 0, self::TIMEZONE)
+                ->startOfMonth()
+                ->utc();
+            $endUtc = Carbon::create($year, $month, 1, 0, 0, 0, self::TIMEZONE)
+                ->endOfMonth()
+                ->utc();
+            $ordersQuery->whereBetween('created_at', [$startUtc, $endUtc]);
+        } elseif ($mode === 'year') {
+            $startUtc = Carbon::create($year, 1, 1, 0, 0, 0, self::TIMEZONE)
+                ->startOfYear()
+                ->utc();
+            $endUtc = Carbon::create($year, 12, 31, 23, 59, 59, self::TIMEZONE)
+                ->endOfYear()
+                ->utc();
+            $ordersQuery->whereBetween('created_at', [$startUtc, $endUtc]);
         }
 
         $totalExpenses = (float) (clone $expensesQuery)->sum('amount');
@@ -200,35 +349,61 @@ class AdminExpenseController extends Controller
 
         $netProfit = $totalCommission - $totalExpenses;
 
-        // Monthly budget cap (stored in AppSetting as monthly_budget_YYYY_MM with global default fallback)
+        // Monthly budget cap applies to month, single day, or single-month date ranges.
+        $singleMonthRange = $mode === 'range' && $from && $to && $from->format('Y-m') === $to->format('Y-m');
+        $hasMonthlyBudgetContext = $mode === 'month' || $mode === 'day' || $singleMonthRange;
+
         $monthlyBudget = 0.0;
         $budgetIsCustom = false;
-        if (!$isAll) {
+        $monthExpenses = $totalExpenses;
+
+        if ($hasMonthlyBudgetContext) {
             [$monthlyBudget, $budgetIsCustom] = $this->budgetFor($year, $month);
+            if ($mode !== 'month') {
+                $monthQuery = Expense::query()
+                    ->whereYear('expense_date', $year)
+                    ->whereMonth('expense_date', $month);
+                if ($request->filled('category') && $request->category !== 'all') {
+                    $monthQuery->where('category', $request->category);
+                }
+                $monthExpenses = (float) $monthQuery->sum('amount');
+            }
         }
 
-        $budgetRemaining = $monthlyBudget > 0 ? ($monthlyBudget - $totalExpenses) : 0.0;
+        $budgetRemaining = $monthlyBudget > 0 ? ($monthlyBudget - $monthExpenses) : 0.0;
         $budgetUsedPercent = $monthlyBudget > 0
-            ? round(($totalExpenses / $monthlyBudget) * 100, 1)
+            ? round(($monthExpenses / $monthlyBudget) * 100, 1)
             : 0.0;
 
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'period' => $isAll ? 'all' : sprintf('%04d-%02d', $year, $month),
-                'total_expenses' => $totalExpenses,
-                'expenses_count' => $expensesCount,
-                'total_commission_revenue' => $totalCommission,
-                'total_gross_volume' => $totalRevenue,
-                'completed_orders_count' => $completedOrdersCount,
-                'net_profit' => (float) $netProfit,
-                'monthly_budget' => $monthlyBudget,
-                'budget_is_custom' => $budgetIsCustom,
-                'budget_remaining' => (float) $budgetRemaining,
-                'budget_used_percent' => $budgetUsedPercent,
-                'by_category' => $byCategory,
-            ],
-        ]);
+        $fromStr = $from?->format('Y-m-d');
+        $toStr = $to?->format('Y-m-d');
+        $periodLabel = match ($mode) {
+            'all' => 'all',
+            'day' => (string) $fromStr,
+            'range' => "{$fromStr}__{$toStr}",
+            default => sprintf('%04d-%02d', $year, $month),
+        };
+
+        return [
+            'period' => $periodLabel,
+            'period_mode' => $mode,
+            'year' => $year,
+            'month' => $month,
+            'from' => $fromStr,
+            'to' => $toStr,
+            'total_expenses' => $totalExpenses,
+            'month_expenses' => $monthExpenses,
+            'expenses_count' => $expensesCount,
+            'total_commission_revenue' => $totalCommission,
+            'total_gross_volume' => $totalRevenue,
+            'completed_orders_count' => $completedOrdersCount,
+            'net_profit' => (float) $netProfit,
+            'monthly_budget' => $monthlyBudget,
+            'budget_is_custom' => $budgetIsCustom,
+            'budget_remaining' => (float) $budgetRemaining,
+            'budget_used_percent' => $budgetUsedPercent,
+            'by_category' => $byCategory,
+        ];
     }
 
     public function setBudget(Request $request)

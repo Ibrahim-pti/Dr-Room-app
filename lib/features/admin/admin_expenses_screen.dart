@@ -17,6 +17,7 @@ import '../../core/theme/theme_provider.dart';
 import '../../core/utils/api_client.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
+import 'services/expenses_pdf_service.dart';
 
 class AdminExpensesScreen extends StatefulWidget {
   const AdminExpensesScreen({super.key});
@@ -48,10 +49,17 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
 
   bool _isLoading = true;
   bool _isLoadingMore = false;
+  bool _isExporting = false;
   String? _error;
 
-  bool _allTime = false;
+  String _periodMode = 'month'; // month | day | range | all
   late DateTime _period = DateTime(DateTime.now().year, DateTime.now().month);
+  late DateTime _selectedDay = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+  late DateTimeRange _dateRange = DateTimeRange(
+    start: DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day)
+        .subtract(const Duration(days: 6)),
+    end: DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day),
+  );
   String _selectedCategory = 'all';
 
   List<Map<String, dynamic>> _expenses = [];
@@ -61,13 +69,57 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
   int _totalExpensesCount = 0;
 
   bool get _isDark => ThemeProvider().isDarkMode;
+  bool get _allTime => _periodMode == 'all';
+  bool get _isSingleMonthRange =>
+      _periodMode == 'range' &&
+      _dateRange.start.year == _dateRange.end.year &&
+      _dateRange.start.month == _dateRange.end.month;
+  bool get _showBudgetCard => _periodMode == 'month' || _periodMode == 'day' || _isSingleMonthRange;
+
+  DateTime get _activeBudgetMonth => switch (_periodMode) {
+        'day' => DateTime(_selectedDay.year, _selectedDay.month),
+        'range' => DateTime(_dateRange.start.year, _dateRange.start.month),
+        _ => _period,
+      };
+
+  String _isoDay(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
+
   bool get _isCurrentMonth {
     final now = DateTime.now();
     return _period.year == now.year && _period.month == now.month;
   }
 
-  String get _periodLabel =>
-      '${_period.month.toString().padLeft(2, '0')} / ${_period.year}';
+  bool get _isToday {
+    final now = DateTime.now();
+    return _selectedDay.year == now.year &&
+        _selectedDay.month == now.month &&
+        _selectedDay.day == now.day;
+  }
+
+  bool get _isYesterday {
+    final y = DateTime.now().subtract(const Duration(days: 1));
+    return _selectedDay.year == y.year &&
+        _selectedDay.month == y.month &&
+        _selectedDay.day == y.day;
+  }
+
+  String get _budgetMonthLabel =>
+      '${_activeBudgetMonth.month.toString().padLeft(2, '0')} / ${_activeBudgetMonth.year}';
+
+  String get _periodLabel => switch (_periodMode) {
+        'all' => 'هەموو کاتەکان',
+        'day' => DateFormat('yyyy/MM/dd').format(_selectedDay),
+        'range' =>
+          '${DateFormat('yyyy/MM/dd').format(_dateRange.start)} - ${DateFormat('yyyy/MM/dd').format(_dateRange.end)}',
+        _ => '${_period.month.toString().padLeft(2, '0')} / ${_period.year}',
+      };
+
+  String get _periodContextLabel => switch (_periodMode) {
+        'all' => 'هەموو کاتەکان',
+        'day' => 'بەرواری $_periodLabel',
+        'range' => 'ماوەی $_periodLabel',
+        _ => 'مانگی $_periodLabel',
+      };
 
   ({String id, String label, IconData icon, Color color}) _categoryMeta(String? id) {
     return _categories.firstWhere(
@@ -109,10 +161,21 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
     super.dispose();
   }
 
-  String _buildQuery({int page = 1, bool forSummary = false}) {
+  String _buildQuery({int page = 1, bool forSummary = false, bool forExport = false}) {
     final params = <String, String>{};
-    if (_allTime) {
+    if (_periodMode == 'all') {
       params['period'] = 'all';
+    } else if (_periodMode == 'day') {
+      final d = _isoDay(_selectedDay);
+      params['from'] = d;
+      params['to'] = d;
+      params['year'] = _selectedDay.year.toString();
+      params['month'] = _selectedDay.month.toString();
+    } else if (_periodMode == 'range') {
+      params['from'] = _isoDay(_dateRange.start);
+      params['to'] = _isoDay(_dateRange.end);
+      params['year'] = _dateRange.start.year.toString();
+      params['month'] = _dateRange.start.month.toString();
     } else {
       params['year'] = _period.year.toString();
       params['month'] = _period.month.toString();
@@ -121,8 +184,10 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
       params['category'] = _selectedCategory;
     }
     if (!forSummary) {
-      params['page'] = page.toString();
-      params['per_page'] = '30';
+      if (!forExport) {
+        params['page'] = page.toString();
+        params['per_page'] = '30';
+      }
       final q = _searchCtrl.text.trim();
       if (q.isNotEmpty) {
         params['search'] = q;
@@ -206,11 +271,147 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
   }
 
   void _shiftMonth(int delta) {
+    final next = DateTime(_period.year, _period.month + delta);
+    final now = DateTime.now();
+    if (next.isAfter(DateTime(now.year, now.month))) return;
     setState(() {
-      _allTime = false;
-      _period = DateTime(_period.year, _period.month + delta);
+      _periodMode = 'month';
+      _period = next;
     });
     _load();
+  }
+
+  void _shiftDay(int delta) {
+    final next = _selectedDay.add(Duration(days: delta));
+    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    if (next.isAfter(today)) return;
+    setState(() {
+      _periodMode = 'day';
+      _selectedDay = next;
+    });
+    _load();
+  }
+
+  Future<void> _pickSingleDay() async {
+    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDay.isAfter(today) ? today : _selectedDay,
+      firstDate: DateTime(2024),
+      lastDate: today,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _periodMode = 'day';
+      _selectedDay = DateTime(picked.year, picked.month, picked.day);
+    });
+    _load();
+  }
+
+  Future<void> _pickDateRange() async {
+    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    final safeStart = _dateRange.start.isAfter(today) ? today : _dateRange.start;
+    final safeEnd = _dateRange.end.isAfter(today) ? today : _dateRange.end;
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2024),
+      lastDate: today,
+      initialDateRange: DateTimeRange(
+        start: safeStart.isAfter(safeEnd) ? safeEnd : safeStart,
+        end: safeEnd,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _periodMode = 'range';
+      _dateRange = picked;
+    });
+    _load();
+  }
+
+  Future<Map<String, dynamic>> _fetchExportPayload() async {
+    final res = await ApiClient.get('/admin/expenses/export?${_buildQuery(forExport: true)}');
+    if (res.statusCode == 200) {
+      final data = jsonDecode(res.body)['data'];
+      if (data is Map) return Map<String, dynamic>.from(data);
+    } else if (res.statusCode != 404 && res.statusCode != 405) {
+      throw Exception(AdminUi.readError(res));
+    }
+
+    // Fallback for older backend: collect paginated expense rows + branding.
+    final collected = <Map<String, dynamic>>[];
+    var truncated = false;
+    for (var page = 1; page <= 10; page++) {
+      final r = await ApiClient.get('/admin/expenses?${_buildQuery(page: page)}');
+      if (r.statusCode != 200) throw Exception(AdminUi.readError(r));
+      final listBody = jsonDecode(r.body)['data'];
+      final rawItems = listBody is Map ? (listBody['data'] ?? []) : (listBody ?? []);
+      collected.addAll(
+        (rawItems as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)),
+      );
+      final last = listBody is Map ? ((listBody['last_page'] as num?)?.toInt() ?? 1) : 1;
+      if (page >= last) break;
+      if (page == 10) truncated = true;
+    }
+
+    Map<String, dynamic> branding = {};
+    try {
+      final b = await ApiClient.get('/admin/report-settings');
+      if (b.statusCode == 200) {
+        final d = jsonDecode(b.body)['data'];
+        if (d is Map) branding = Map<String, dynamic>.from(d);
+      }
+    } catch (_) {}
+
+    return {
+      'summary': {
+        ..._summary,
+        'period_mode': _periodMode,
+        'year': _activeBudgetMonth.year,
+        'month': _activeBudgetMonth.month,
+        if (_periodMode == 'day') ...{
+          'from': _isoDay(_selectedDay),
+          'to': _isoDay(_selectedDay),
+        } else if (_periodMode == 'range') ...{
+          'from': _isoDay(_dateRange.start),
+          'to': _isoDay(_dateRange.end),
+        },
+      },
+      'expenses': collected,
+      'filters': {
+        'period_mode': _periodMode,
+        'year': _activeBudgetMonth.year,
+        'month': _activeBudgetMonth.month,
+        'from': _periodMode == 'day'
+            ? _isoDay(_selectedDay)
+            : (_periodMode == 'range' ? _isoDay(_dateRange.start) : null),
+        'to': _periodMode == 'day'
+            ? _isoDay(_selectedDay)
+            : (_periodMode == 'range' ? _isoDay(_dateRange.end) : null),
+        'category': _selectedCategory,
+        'search': _searchCtrl.text.trim(),
+      },
+      'truncated': truncated,
+      'branding': branding,
+      'generated_at': DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
+    };
+  }
+
+  Future<void> _exportPdf({required bool share}) async {
+    if (_isExporting || _isLoading) return;
+    setState(() => _isExporting = true);
+    try {
+      final payload = await _fetchExportPayload();
+      if (share) {
+        await ExpensesPdfService.share(payload);
+      } else {
+        await ExpensesPdfService.preview(payload);
+      }
+    } catch (e) {
+      if (mounted) AdminUi.toast(context, 'کێشە لە دروستکردنی PDF: $e', isError: true);
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
+    }
   }
 
   void _onSearchChanged(String _) {
@@ -249,7 +450,7 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
 
     await _showAdaptiveSheet(
       title: 'دیاریکردنی بودجەی مانگانە',
-      subtitle: 'سنووری خەرجی مانگانە بۆ $_periodLabel دیاری بکە',
+      subtitle: 'سنووری خەرجی مانگانە بۆ $_budgetMonthLabel دیاری بکە',
       submitLabel: 'پاشەکەوتکردنی بودجە',
       builder: (setSheetState, setError) => [
         TextField(
@@ -285,10 +486,11 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
           setError('تکایە بڕێکی دروست بنووسە (٠ یان زیاتر)');
           return false;
         }
+        final budgetMonth = _activeBudgetMonth;
         final res = await ApiClient.post('/admin/expenses/budget', body: {
           'amount': amount,
-          'year': _period.year,
-          'month': _period.month,
+          'year': budgetMonth.year,
+          'month': budgetMonth.month,
           'apply_default': applyDefault,
         });
         if (!mounted) return true;
@@ -320,7 +522,9 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
     DateTime selectedDate = DateTime.now();
     if (existing != null && existing['expense_date'] != null) {
       selectedDate = DateTime.tryParse(existing['expense_date'].toString())?.toLocal() ?? DateTime.now();
-    } else if (!_allTime && !_isCurrentMonth) {
+    } else if (_periodMode == 'day') {
+      selectedDate = _selectedDay;
+    } else if (!_allTime && _periodMode == 'month' && !_isCurrentMonth) {
       selectedDate = DateTime(_period.year, _period.month, 1);
     }
 
@@ -1020,6 +1224,17 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
         showBackButton: true,
         actions: [
           IconButton(
+            tooltip: 'ڕاپۆرتی PDF',
+            onPressed: _isLoading || _isExporting ? null : () => _exportPdf(share: true),
+            icon: _isExporting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: _red),
+                  )
+                : const Icon(Iconsax.document_download, color: _red, size: 22),
+          ),
+          IconButton(
             onPressed: () => _openExpenseForm(),
             icon: const Icon(Icons.add_circle_outline, color: _accent, size: 26),
             tooltip: 'تۆمارکردنی خەرجی',
@@ -1049,7 +1264,7 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
                           padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
                           children: [
                             _buildBalanceBanner(),
-                            if (!_allTime) ...[
+                            if (_showBudgetCard) ...[
                               const SizedBox(height: 12),
                               _buildBudgetCard(),
                             ],
@@ -1057,6 +1272,8 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
                               const SizedBox(height: 16),
                               _buildCategoryBreakdown(),
                             ],
+                            const SizedBox(height: 12),
+                            _buildPdfCard(),
                             const SizedBox(height: 18),
                             _buildSearchAndFilters(),
                             const SizedBox(height: 12),
@@ -1084,15 +1301,106 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
   }
 
   Widget _buildPeriodSelector() {
+    Widget modeTab(String mode, String label, IconData icon) {
+      final selected = _periodMode == mode;
+      return Expanded(
+        child: GestureDetector(
+          onTap: _isLoading
+              ? null
+              : () {
+                  if (mode == 'range' && _periodMode != 'range') {
+                    _pickDateRange();
+                    return;
+                  }
+                  if (_periodMode == mode) {
+                    if (mode == 'day') _pickSingleDay();
+                    return;
+                  }
+                  setState(() => _periodMode = mode);
+                  _load();
+                },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? _accent : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 13.5, color: selected ? Colors.white : AdminUi.subtitle.color),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: _font,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: selected ? Colors.white : AdminUi.subtitle.color,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget quickDayChip(String label, bool active, VoidCallback onTap) {
+      return GestureDetector(
+        onTap: _isLoading ? null : onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: active ? _accent.withValues(alpha: 0.14) : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: active ? _accent : AppColors.getBorder(context),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: _font,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: active ? _accent : AdminUi.subtitle.color,
+            ),
+          ),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              decoration: AdminUi.cardDecoration,
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: Container(
+        decoration: AdminUi.cardDecoration,
+        padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: _isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Row(
+                children: [
+                  modeTab('month', 'مانگانە', Iconsax.calendar_1),
+                  modeTab('day', 'ڕۆژانە', Iconsax.sun_1),
+                  modeTab('range', 'بەروار', Iconsax.calendar_edit),
+                  modeTab('all', 'هەموو کات', Iconsax.archive_tick),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            if (_periodMode == 'month')
+              Row(
                 children: [
                   IconButton(
                     onPressed: _isLoading ? null : () => _shiftMonth(-1),
@@ -1100,70 +1408,206 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
                     tooltip: 'مانگی پێشوو',
                   ),
                   Expanded(
+                    child: Column(
+                      children: [
+                        Directionality(
+                          textDirection: ui.TextDirection.ltr,
+                          child: Text(_periodLabel, style: AdminUi.title),
+                        ),
+                        Text(
+                          _isCurrentMonth ? 'مانگی ئێستا' : 'مانگی ڕابردوو',
+                          style: AdminUi.subtitle.copyWith(fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _isLoading || _isCurrentMonth ? null : () => _shiftMonth(1),
+                    icon: const Icon(Icons.chevron_left_rounded),
+                    tooltip: 'مانگی دواتر',
+                  ),
+                ],
+              )
+            else if (_periodMode == 'day') ...[
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: _isLoading ? null : () => _shiftDay(-1),
+                    icon: const Icon(Icons.chevron_right_rounded),
+                    tooltip: 'ڕۆژی پێشوو',
+                  ),
+                  Expanded(
                     child: GestureDetector(
-                      onTap: _allTime
-                          ? () {
-                              setState(() => _allTime = false);
-                              _load();
-                            }
-                          : null,
+                      onTap: _isLoading ? null : _pickSingleDay,
                       child: Column(
                         children: [
-                          Directionality(
-                            textDirection: ui.TextDirection.ltr,
-                            child: Text(
-                              _allTime ? 'هەموو کاتەکان' : _periodLabel,
-                              style: AdminUi.title.copyWith(fontSize: 13.5),
-                            ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Directionality(
+                                textDirection: ui.TextDirection.ltr,
+                                child: Text(_periodLabel, style: AdminUi.title),
+                              ),
+                              const SizedBox(width: 6),
+                              const Icon(Iconsax.calendar_search, size: 15, color: _accent),
+                            ],
                           ),
                           Text(
-                            _allTime
-                                ? 'کۆی گشتی مێژوو'
-                                : (_isCurrentMonth ? 'مانگی ئێستا' : 'مانگی ڕابردوو'),
-                            style: AdminUi.subtitle.copyWith(fontSize: 10.5),
+                            _isToday
+                                ? 'ئەمڕۆ • کلیک بکە بۆ گۆڕینی ڕۆژ'
+                                : (_isYesterday
+                                    ? 'دوێنێ • کلیک بکە بۆ گۆڕینی ڕۆژ'
+                                    : 'کلیک بکە بۆ گۆڕینی ڕۆژ'),
+                            style: AdminUi.subtitle.copyWith(fontSize: 11),
                           ),
                         ],
                       ),
                     ),
                   ),
                   IconButton(
-                    onPressed: _isLoading || (!_allTime && _isCurrentMonth) ? null : () => _shiftMonth(1),
+                    onPressed: _isLoading || _isToday ? null : () => _shiftDay(1),
                     icon: const Icon(Icons.chevron_left_rounded),
-                    tooltip: 'مانگی دواتر',
+                    tooltip: 'ڕۆژی دواتر',
                   ),
                 ],
               ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  quickDayChip('ئەمڕۆ', _isToday, () {
+                    final now = DateTime.now();
+                    setState(() => _selectedDay = DateTime(now.year, now.month, now.day));
+                    _load();
+                  }),
+                  const SizedBox(width: 8),
+                  quickDayChip('دوێنێ', _isYesterday, () {
+                    final y = DateTime.now().subtract(const Duration(days: 1));
+                    setState(() => _selectedDay = DateTime(y.year, y.month, y.day));
+                    _load();
+                  }),
+                  const SizedBox(width: 8),
+                  quickDayChip('هەڵبژاردنی ڕۆژ', !_isToday && !_isYesterday, _pickSingleDay),
+                ],
+              ),
+            ] else if (_periodMode == 'range')
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _isLoading ? null : _pickDateRange,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  child: Row(
+                    children: [
+                      const Icon(Iconsax.calendar_edit, size: 18, color: _accent),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Directionality(
+                              textDirection: ui.TextDirection.ltr,
+                              child: Text(_periodLabel, style: AdminUi.title),
+                            ),
+                            Text(
+                              'کلیک بکە بۆ دیاریکردنی نێوان دوو بەروار',
+                              style: AdminUi.subtitle.copyWith(fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: _accent.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'گۆڕین',
+                          style: TextStyle(
+                            fontFamily: _font,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: _accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  children: [
+                    Text('هەموو کاتەکان', style: AdminUi.title),
+                    Text(
+                      'کۆی گشتی داهات و خەرجییەکانی مێژوو',
+                      style: AdminUi.subtitle.copyWith(fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPdfCard() {
+    Widget action(String label, IconData icon, Color color, VoidCallback onTap) => Expanded(
+          child: Material(
+            color: color.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              onTap: _isExporting ? null : onTap,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, color: color, size: 19),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: _font, fontSize: 13, height: 1.4, color: color, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-          const SizedBox(width: 8),
-          InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: _isLoading
-                ? null
-                : () {
-                    setState(() => _allTime = !_allTime);
-                    _load();
-                  },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
-              decoration: BoxDecoration(
-                color: _allTime ? _accent : AppColors.getSurface(context),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: _allTime ? _accent : AppColors.getBorder(context),
-                ),
+        );
+
+    return Container(
+      decoration: AdminUi.cardDecoration,
+      padding: const EdgeInsets.all(15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Iconsax.document_download, color: _red, size: 19),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('ڕاپۆرتی PDF ی $_periodContextLabel', style: AdminUi.title.copyWith(fontSize: 13.5)),
               ),
-              child: Text(
-                'هەموو کات',
-                style: TextStyle(
-                  fontFamily: _font,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: _allTime ? Colors.white : AppColors.getTextTitle(context),
-                ),
-              ),
-            ),
+              if (_isExporting)
+                const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+            ],
+          ),
+          const SizedBox(height: 11),
+          Row(
+            children: [
+              action('پاشەکەوت / هاوبەشکردن', Iconsax.document_download, _red, () => _exportPdf(share: true)),
+              const SizedBox(width: 10),
+              action('پیشاندان / چاپ', Iconsax.printer, const Color(0xFF6366F1), () => _exportPdf(share: false)),
+            ],
           ),
         ],
       ),
@@ -1194,7 +1638,20 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
         children: [
           Text(
             'قازانجی پوخت (داهاتی کۆمیشن - کۆی خەرجی)',
+            textAlign: TextAlign.center,
             style: TextStyle(fontFamily: _font, fontSize: 12.5, color: Colors.white.withValues(alpha: 0.72)),
+          ),
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              _periodContextLabel,
+              style: TextStyle(fontFamily: _font, fontSize: 10.5, color: Colors.white.withValues(alpha: 0.85)),
+            ),
           ),
           const SizedBox(height: 6),
           Directionality(
@@ -1269,11 +1726,13 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
 
   Widget _buildBudgetCard() {
     final budget = _num(_summary['monthly_budget']);
-    final totalExpenses = _num(_summary['total_expenses']);
+    final monthExpenses = _summary.containsKey('month_expenses')
+        ? _num(_summary['month_expenses'])
+        : _num(_summary['total_expenses']);
     final remaining = _num(_summary['budget_remaining']);
     final pct = _num(_summary['budget_used_percent']);
 
-    final progress = budget > 0 ? (totalExpenses / budget).clamp(0.0, 1.0) : 0.0;
+    final progress = budget > 0 ? (monthExpenses / budget).clamp(0.0, 1.0) : 0.0;
     final barColor = pct >= 100
         ? _red
         : (pct >= 75 ? _amber : _green);
@@ -1296,7 +1755,7 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('بودجەی مانگانە ($_periodLabel)', style: AdminUi.title.copyWith(fontSize: 13.5)),
+                    Text('بودجەی مانگانە ($_budgetMonthLabel)', style: AdminUi.title.copyWith(fontSize: 13.5)),
                     Text(
                       budget > 0
                           ? 'سنووری دیاریکراو: ${_formatIqd(budget)}'
@@ -1331,18 +1790,30 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'بەکارهاتوو: ${pct.toStringAsFixed(0)}%',
-                  style: TextStyle(fontFamily: _font, fontSize: 11.5, fontWeight: FontWeight.bold, color: barColor),
+                Flexible(
+                  child: Text(
+                    _periodMode == 'month'
+                        ? 'بەکارهاتوو: ${pct.toStringAsFixed(0)}%'
+                        : 'خەرجی مانگ: ${_formatIqd(monthExpenses)} (${pct.toStringAsFixed(0)}%)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: _font, fontSize: 11.5, fontWeight: FontWeight.bold, color: barColor),
+                  ),
                 ),
-                Text(
-                  remaining >= 0
-                      ? 'ماوە: ${_formatIqd(remaining)}'
-                      : 'تێپەڕینی بودجە: ${_formatIqd(remaining.abs())}',
-                  style: AdminUi.subtitle.copyWith(
-                    fontSize: 11.5,
-                    color: remaining < 0 ? _red : null,
-                    fontWeight: remaining < 0 ? FontWeight.bold : FontWeight.normal,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    remaining >= 0
+                        ? 'ماوە: ${_formatIqd(remaining)}'
+                        : 'تێپەڕینی بودجە: ${_formatIqd(remaining.abs())}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: AdminUi.subtitle.copyWith(
+                      fontSize: 11.5,
+                      color: remaining < 0 ? _red : null,
+                      fontWeight: remaining < 0 ? FontWeight.bold : FontWeight.normal,
+                    ),
                   ),
                 ),
               ],
