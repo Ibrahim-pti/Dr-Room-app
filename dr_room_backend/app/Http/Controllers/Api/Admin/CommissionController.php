@@ -82,6 +82,56 @@ class CommissionController extends Controller
         ]);
     }
 
+    public function updateProviderRate(Request $request, int $providerId)
+    {
+        $validated = $request->validate([
+            'service_type' => 'required|in:nursing,lab',
+            'rate' => 'required|numeric|min:0|max:100',
+            'year' => 'nullable|integer|min:2000|max:2100',
+            'month' => 'nullable|integer|min:1|max:12',
+        ]);
+
+        $provider = User::findOrFail($providerId);
+        [$year, $month] = $this->period($request);
+
+        $result = CommissionService::saveProviderRate(
+            $validated['service_type'],
+            $provider->id,
+            $year,
+            $month,
+            (float) $validated['rate'],
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'ڕێژەی کۆمیشنی تایبەت بۆ ' . ($provider->name ?: 'پێشکەشکار') . ' پاشەکەوتکرا',
+            'data' => $result,
+        ]);
+    }
+
+    public function deleteProviderRate(Request $request, int $providerId)
+    {
+        $provider = User::findOrFail($providerId);
+        $rawType = (string) $request->input('service_type', $provider->role === 'lab' ? 'lab' : 'nursing');
+        if (!in_array($rawType, CommissionService::TYPES, true)) {
+            $rawType = $provider->role === 'lab' ? 'lab' : 'nursing';
+        }
+        [$year, $month] = $this->period($request);
+
+        $result = CommissionService::removeProviderRate(
+            $rawType,
+            $provider->id,
+            $year,
+            $month,
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'ڕێژەی تایبەت لادرا و گەڕایەوە سەر ڕێژەی گشتی بەشەکە',
+            'data' => $result,
+        ]);
+    }
+
     public function summary(Request $request)
     {
         $fromDay = $this->parseDay($request->input('from'));
@@ -149,13 +199,17 @@ class CommissionController extends Controller
         foreach ($allProviders as $u) {
             $type = $u->role === 'lab' ? 'lab' : 'nursing';
             $key = "{$type}_{$u->id}";
+            $rateInfo = CommissionService::providerRateInfo($type, (int) $u->id, $year, $month);
             $providers[$key] = [
                 'id' => $u->id,
                 'name' => $u->name ?: ($type === 'lab' ? 'تاقیگە' : 'پەرستار'),
                 'phone' => $u->phone ?? '',
                 'service_type' => $type,
                 'status' => $u->status ?? 'approved',
-                'rate' => (float) $rates["{$type}_rate"],
+                'rate' => $rateInfo['rate'],
+                'category_rate' => $rateInfo['category_rate'],
+                'has_custom_rate' => $rateInfo['is_custom'],
+                'custom_scope' => $rateInfo['custom_scope'],
                 'total_orders' => 0,
                 'total_amount' => 0.0,
                 'total_commission' => 0.0,
@@ -204,13 +258,17 @@ class CommissionController extends Controller
             if ($providerId) {
                 $key = "{$cat}_{$providerId}";
                 if (!isset($providers[$key])) {
+                    $rateInfo = CommissionService::providerRateInfo($cat, (int) $providerId, $year, $month);
                     $providers[$key] = [
                         'id' => (int) $providerId,
                         'name' => $providerUser?->name ?: ($cat === 'lab' ? 'تاقیگە' : 'پەرستار'),
                         'phone' => $providerUser?->phone ?? '',
                         'service_type' => $cat,
                         'status' => $providerUser?->status ?? 'approved',
-                        'rate' => (float) $rates["{$cat}_rate"],
+                        'rate' => $rateInfo['rate'],
+                        'category_rate' => $rateInfo['category_rate'],
+                        'has_custom_rate' => $rateInfo['is_custom'],
+                        'custom_scope' => $rateInfo['custom_scope'],
                         'total_orders' => 0,
                         'total_amount' => 0.0,
                         'total_commission' => 0.0,
@@ -228,6 +286,9 @@ class CommissionController extends Controller
                         'service_type' => $cat,
                         'status' => 'unassigned',
                         'rate' => (float) $rates["{$cat}_rate"],
+                        'category_rate' => (float) $rates["{$cat}_rate"],
+                        'has_custom_rate' => false,
+                        'custom_scope' => null,
                         'total_orders' => 0,
                         'total_amount' => 0.0,
                         'total_commission' => 0.0,
@@ -247,6 +308,7 @@ class CommissionController extends Controller
                 'id' => $order->id,
                 'patient_name' => $order->patient?->name ?? ($pDetails['name'] ?? 'نەخۆش'),
                 'total_price' => round($total, 2),
+                'commission_rate' => (float) ($order->commission_rate ?? $providers[$key]['rate']),
                 'commission_amount' => round($comm, 2),
                 'provider_net' => round($net, 2),
                 'created_at' => $order->created_at?->toIso8601String(),

@@ -425,6 +425,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::middleware('permission:view_payments')->group(function () {
             Route::get('/commission/settings', [\App\Http\Controllers\Api\Admin\CommissionController::class, 'settings']);
             Route::post('/commission/settings', [\App\Http\Controllers\Api\Admin\CommissionController::class, 'updateSettings']);
+            Route::post('/commission/providers/{providerId}/rate', [\App\Http\Controllers\Api\Admin\CommissionController::class, 'updateProviderRate']);
+            Route::delete('/commission/providers/{providerId}/rate', [\App\Http\Controllers\Api\Admin\CommissionController::class, 'deleteProviderRate']);
             Route::get('/commission/summary', [\App\Http\Controllers\Api\Admin\CommissionController::class, 'summary']);
 
             Route::get('/expenses', [\App\Http\Controllers\Api\Admin\AdminExpenseController::class, 'index']);

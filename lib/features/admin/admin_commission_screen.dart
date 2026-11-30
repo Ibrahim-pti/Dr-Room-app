@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/time_format_utils.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 import 'services/commission_pdf_service.dart';
@@ -505,6 +506,526 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
     }
   }
 
+  Future<void> _saveProviderRate({
+    required Map<String, dynamic> provider,
+    required double rate,
+  }) async {
+    final id = provider['id'];
+    if (id == null) return;
+    final res = await ApiClient.post(
+      '/admin/commission/providers/$id/rate',
+      body: {
+        'service_type': provider['service_type'] ?? 'nursing',
+        'rate': rate,
+        'year': _activeSettingsMonth.year,
+        'month': _activeSettingsMonth.month,
+      },
+    );
+    if (!mounted) return;
+    if (res.statusCode == 200) {
+      final count = jsonDecode(res.body)['data']?['recalculated_orders'] ?? 0;
+      AdminUi.toast(
+        context,
+        'ڕێژەی ${provider['name']} بووە ${_fmtRate(rate)}% ($count داواکاری نوێکرایەوە)',
+      );
+      await _load();
+    } else {
+      throw Exception(AdminUi.readError(res));
+    }
+  }
+
+  Future<void> _deleteProviderRate(Map<String, dynamic> provider) async {
+    final id = provider['id'];
+    if (id == null) return;
+    final type = (provider['service_type'] ?? 'nursing').toString();
+    try {
+      final res = await ApiClient.delete(
+        '/admin/commission/providers/$id/rate?service_type=$type&year=${_activeSettingsMonth.year}&month=${_activeSettingsMonth.month}',
+      );
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        final count = jsonDecode(res.body)['data']?['recalculated_orders'] ?? 0;
+        AdminUi.toast(
+          context,
+          'ڕێژەی تایبەتی ${provider['name']} لادرا ($count داواکاری گەڕێندرایەوە)',
+        );
+        await _load();
+      } else {
+        AdminUi.toast(context, AdminUi.readError(res), isError: true);
+      }
+    } catch (e) {
+      if (mounted) AdminUi.toast(context, '$e', isError: true);
+    }
+  }
+
+  Future<void> _confirmAndDeleteProviderRate(Map<String, dynamic> provider) async {
+    final fallbackRate = _fmtRate(provider['category_rate'] ??
+        (provider['service_type'] == 'lab' ? _labRateCtrl.text : _nursingRateCtrl.text));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text(
+          'لادانی ڕێژەی تایبەت',
+          style: TextStyle(fontFamily: 'Rabar', fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          'دڵنیایت لە لادانی ڕێژەی تایبەت بۆ ${provider['name']}؟\n\n'
+          'دوای لادان، داواکارییەکانی بە ڕێژەی بنەڕەتی بەشەکە ($fallbackRate%) حیساب دەکرێنەوە.',
+          style: const TextStyle(fontFamily: 'Rabar', fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx, false),
+            child: const Text('پاشگەزبوونەوە', style: TextStyle(fontFamily: 'Rabar')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dCtx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('بەڵێ، لایببە', style: TextStyle(fontFamily: 'Rabar', fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await _deleteProviderRate(provider);
+    }
+  }
+
+  Future<void> _openProviderRateSheet({Map<String, dynamic>? initialProvider}) async {
+    final selectableProviders = _providers.where((p) => p['id'] != null).toList();
+    if (selectableProviders.isEmpty) {
+      AdminUi.toast(context, 'هیچ پەرستار یان تاقیگەیەک بەردەست نییە', isError: true);
+      return;
+    }
+
+    Map<String, dynamic>? selected = initialProvider ?? selectableProviders.first;
+    final rateCtrl = TextEditingController(
+      text: selected['rate'] != null ? _fmtRate(selected['rate']) : '',
+    );
+    final searchCtrl = TextEditingController();
+    String typeFilter = 'all'; // all | nursing | lab
+    bool saving = false;
+    String? errText;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final isEditingExisting = initialProvider != null;
+          final filteredList = selectableProviders.where((p) {
+            if (typeFilter != 'all' && p['service_type'] != typeFilter) return false;
+            final q = searchCtrl.text.trim().toLowerCase();
+            if (q.isNotEmpty) {
+              final name = (p['name'] ?? '').toString().toLowerCase();
+              final phone = (p['phone'] ?? '').toString().toLowerCase();
+              if (!name.contains(q) && !phone.contains(q)) return false;
+            }
+            return true;
+          }).toList();
+
+          final typedRate = double.tryParse(rateCtrl.text.trim()) ?? 0.0;
+          final validPreviewRate = typedRate.clamp(0.0, 100.0);
+          final sampleComm = 100000.0 * validPreviewRate / 100.0;
+          final sampleNet = 100000.0 - sampleComm;
+
+          final isLab = selected?['service_type'] == 'lab';
+          final accentColor = isLab ? const Color(0xFF8B5CF6) : const Color(0xFFEC4899);
+
+          Widget typeChip(String id, String label) {
+            final active = typeFilter == id;
+            return GestureDetector(
+              onTap: () => setSheetState(() => typeFilter = id),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: active ? _green : AppColors.getBackground(ctx),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: active ? _green : AppColors.getBorder(ctx)),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: 'Rabar',
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: active ? Colors.white : AdminUi.subtitle.color,
+                  ),
+                ),
+              ),
+            );
+          }
+
+          return Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
+            decoration: BoxDecoration(
+              color: AppColors.getSurface(ctx),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            padding: EdgeInsets.fromLTRB(
+              18,
+              12,
+              18,
+              MediaQuery.of(ctx).viewInsets.bottom + MediaQuery.viewPaddingOf(ctx).bottom + 18,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.getBorder(ctx),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(9),
+                        decoration: BoxDecoration(
+                          color: _green.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Iconsax.percentage_square, color: _green, size: 20),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isEditingExisting
+                                  ? 'دەسکاریکردنی ڕێژەی تایبەت'
+                                  : 'زیادکردنی ڕێژەی تایبەت',
+                              style: AdminUi.title.copyWith(fontSize: 15),
+                            ),
+                            Text(
+                              'بۆ مانگی $_rateMonthLabel و مانگەکانی داهاتوو',
+                              style: AdminUi.subtitle.copyWith(fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  if (!isEditingExisting) ...[
+                    Row(
+                      children: [
+                        typeChip('all', 'هەمووی'),
+                        const SizedBox(width: 6),
+                        typeChip('nursing', 'پەرستار'),
+                        const SizedBox(width: 6),
+                        typeChip('lab', 'تاقیگە'),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: searchCtrl,
+                      onChanged: (_) => setSheetState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'گەڕان بە ناوی پەرستار یان تاقیگە...',
+                        hintStyle: AdminUi.subtitle.copyWith(fontSize: 11.5),
+                        prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                        isDense: true,
+                        filled: true,
+                        fillColor: AppColors.getBackground(ctx),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: AppColors.getBorder(ctx)),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: AppColors.getBorder(ctx)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      constraints: const BoxConstraints(maxHeight: 170),
+                      decoration: BoxDecoration(
+                        color: AppColors.getBackground(ctx),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.getBorder(ctx)),
+                      ),
+                      child: filteredList.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Center(
+                                child: Text('هیچ کەسێک نەدۆزرایەوە', style: AdminUi.subtitle),
+                              ),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: filteredList.length,
+                              separatorBuilder: (_, _) => Divider(height: 1, color: AppColors.getBorder(ctx)),
+                              itemBuilder: (_, idx) {
+                                final item = filteredList[idx];
+                                final isSelected = selected != null &&
+                                    selected!['id'] == item['id'] &&
+                                    selected!['service_type'] == item['service_type'];
+                                final itemIsLab = item['service_type'] == 'lab';
+                                final itemCustom = item['has_custom_rate'] == true;
+                                return ListTile(
+                                  dense: true,
+                                  selected: isSelected,
+                                  selectedTileColor: _green.withValues(alpha: 0.1),
+                                  leading: Icon(
+                                    itemIsLab ? Iconsax.microscope : Iconsax.health,
+                                    size: 18,
+                                    color: itemIsLab ? const Color(0xFF8B5CF6) : const Color(0xFFEC4899),
+                                  ),
+                                  title: Text(
+                                    item['name']?.toString() ?? '',
+                                    style: AdminUi.title.copyWith(fontSize: 12.5),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  subtitle: Text(
+                                    '${itemIsLab ? 'تاقیگە' : 'پەرستار'}${itemCustom ? ' • ڕێژەی تایبەت' : ''}',
+                                    style: AdminUi.subtitle.copyWith(fontSize: 10.5),
+                                  ),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        '${_fmtRate(item['rate'])}%',
+                                        style: TextStyle(
+                                          fontFamily: 'Rabar',
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: itemCustom ? _green : AdminUi.subtitle.color,
+                                        ),
+                                      ),
+                                      if (isSelected) ...[
+                                        const SizedBox(width: 6),
+                                        const Icon(Iconsax.tick_circle, color: _green, size: 17),
+                                      ],
+                                    ],
+                                  ),
+                                  onTap: () {
+                                    setSheetState(() {
+                                      selected = item;
+                                      rateCtrl.text = _fmtRate(item['rate']);
+                                      errText = null;
+                                    });
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  if (selected != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: accentColor.withValues(alpha: 0.25)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            isLab ? Iconsax.microscope : Iconsax.health,
+                            color: accentColor,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  selected!['name']?.toString() ?? '',
+                                  style: AdminUi.title.copyWith(fontSize: 13.5),
+                                ),
+                                Text(
+                                  '${isLab ? 'تاقیگە' : 'پەرستاری ماڵەوە'} • ڕێژەی بنەڕەتی بەش: ${_fmtRate(selected!['category_rate'] ?? selected!['rate'])}%',
+                                  style: AdminUi.subtitle.copyWith(fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  Text('ڕێژەی کۆمیشنی نوێ (%)', style: AdminUi.title.copyWith(fontSize: 13)),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: rateCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,3}(\.\d{0,2})?'))],
+                    textAlign: TextAlign.center,
+                    onChanged: (_) => setSheetState(() => errText = null),
+                    style: AdminUi.title.copyWith(fontSize: 20, color: _green),
+                    decoration: InputDecoration(
+                      suffixText: '%',
+                      suffixStyle: AdminUi.title.copyWith(color: _green),
+                      filled: true,
+                      fillColor: AppColors.getBackground(ctx),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: AppColors.getBorder(ctx)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: _green, width: 1.5),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [10, 15, 20, 25, 30, 40, 50].map((v) {
+                      final active = typedRate == v.toDouble();
+                      return GestureDetector(
+                        onTap: () => setSheetState(() {
+                          rateCtrl.text = '$v';
+                          errText = null;
+                        }),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: active ? _green : AppColors.getBackground(ctx),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: active ? _green : AppColors.getBorder(ctx)),
+                          ),
+                          child: Text(
+                            '$v%',
+                            style: TextStyle(
+                              fontFamily: 'Rabar',
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: active ? Colors.white : AdminUi.title.color,
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: _green.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      'نموونە لەسەر ١٠٠,٠٠٠ د.ع: قازانجی ئەپ ${_formatIqd(sampleComm)} • پشکی پێشکەشکار ${_formatIqd(sampleNet)}',
+                      style: AdminUi.subtitle.copyWith(fontSize: 11, color: _green, fontWeight: FontWeight.bold),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+
+                  if (errText != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      errText!,
+                      style: const TextStyle(fontFamily: 'Rabar', fontSize: 12, color: Color(0xFFEF4444)),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+
+                  const SizedBox(height: 14),
+                  ElevatedButton.icon(
+                    onPressed: saving || selected == null
+                        ? null
+                        : () async {
+                            final parsed = double.tryParse(rateCtrl.text.trim());
+                            if (parsed == null || parsed < 0 || parsed > 100) {
+                              setSheetState(() => errText = 'ڕێژەکە دەبێت لە نێوان ٠ بۆ ١٠٠ بێت');
+                              return;
+                            }
+                            setSheetState(() {
+                              saving = true;
+                              errText = null;
+                            });
+                            try {
+                              await _saveProviderRate(provider: selected!, rate: parsed);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            } catch (e) {
+                              if (ctx.mounted) {
+                                setSheetState(() {
+                                  saving = false;
+                                  errText = e.toString().replaceFirst('Exception: ', '');
+                                });
+                              }
+                            }
+                          },
+                    icon: saving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Icon(Iconsax.tick_circle, size: 18),
+                    label: const Text(
+                      'پاشەکەوتکردنی ڕێژە',
+                      style: TextStyle(fontFamily: 'Rabar', fontSize: 14, fontWeight: FontWeight.bold),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _green,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                  if (selected != null && selected!['has_custom_rate'] == true) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              final target = selected!;
+                              Navigator.pop(ctx);
+                              await _confirmAndDeleteProviderRate(target);
+                            },
+                      icon: const Icon(Iconsax.trash, size: 17),
+                      label: const Text(
+                        'لادانی ڕێژەی تایبەت (گەڕاندنەوە بۆ بنەڕەتی)',
+                        style: TextStyle(fontFamily: 'Rabar', fontSize: 12.5, fontWeight: FontWeight.bold),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFEF4444),
+                        side: const BorderSide(color: Color(0xFFEF4444)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _exportPdf({required bool share}) async {
     if (_summary.isEmpty || _isExporting) return;
     setState(() => _isExporting = true);
@@ -967,6 +1488,9 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
   }
 
   Widget _buildRatesCard() {
+    final customProviders =
+        _providers.where((p) => p['id'] != null && p['has_custom_rate'] == true).toList();
+
     return Container(
       decoration: AdminUi.cardDecoration,
       padding: const EdgeInsets.all(18),
@@ -1016,7 +1540,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'پاشەکەوتکردن هەموو داواکارییەکانی ئەم مانگە بە ڕێژەی نوێ دووبارە حیساب دەکاتەوە.',
+                    'پاشەکەوتکردن هەموو داواکارییەکانی ئەم مانگە بە ڕێژەی نوێ دووبارە حیساب دەکاتەوە (ڕێژەی تایبەتی تاکەکان دەپارێزرێن).',
                     style: AdminUi.subtitle.copyWith(fontSize: 11),
                   ),
                 ),
@@ -1051,6 +1575,134 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
               ),
             ),
           ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Divider(height: 1),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'ڕێژەی تایبەت بۆ پەرستار و تاقیگەکان',
+                      style: AdminUi.title.copyWith(fontSize: 13),
+                    ),
+                    Text(
+                      'دیاریکردنی ڕێژەی جیاواز بۆ هەر کەسێک (${customProviders.length})',
+                      style: AdminUi.subtitle.copyWith(fontSize: 10.5),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                onPressed: _providers.where((p) => p['id'] != null).isEmpty
+                    ? null
+                    : () => _openProviderRateSheet(),
+                icon: const Icon(Iconsax.add_circle, size: 16),
+                label: const Text(
+                  'زیادکردن',
+                  style: TextStyle(fontFamily: 'Rabar', fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _green.withValues(alpha: 0.14),
+                  foregroundColor: _green,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (customProviders.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.getBackground(context),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.getBorder(context)),
+              ),
+              child: Text(
+                'هێشتا هیچ ڕێژەیەکی تایبەت بۆ پەرستار یان تاقیگەیەک زیاد نەکراوە. کلیک لە "زیادکردن" بکە بۆ دیاریکردنی ڕێژەی تایبەت.',
+                style: AdminUi.subtitle.copyWith(fontSize: 11),
+              ),
+            )
+          else
+            ...customProviders.map((p) {
+              final isLab = p['service_type'] == 'lab';
+              final color = isLab ? const Color(0xFF8B5CF6) : const Color(0xFFEC4899);
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.getBackground(context),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _green.withValues(alpha: 0.25)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Icon(isLab ? Iconsax.microscope : Iconsax.health, color: color, size: 16),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            p['name']?.toString() ?? '',
+                            style: AdminUi.title.copyWith(fontSize: 12.5),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            '${isLab ? 'تاقیگە' : 'پەرستار'} • بنەڕەتی: ${_fmtRate(p['category_rate'] ?? 0)}%',
+                            style: AdminUi.subtitle.copyWith(fontSize: 10.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: _green.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        '${_fmtRate(p['rate'])}%',
+                        style: const TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: _green,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      tooltip: 'دەسکاریکردن',
+                      onPressed: () => _openProviderRateSheet(initialProvider: p),
+                      icon: const Icon(Iconsax.edit_2, size: 17, color: Color(0xFF2563EB)),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    IconButton(
+                      tooltip: 'لادان',
+                      onPressed: () => _confirmAndDeleteProviderRate(p),
+                      icon: const Icon(Iconsax.trash, size: 17, color: Color(0xFFEF4444)),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
+                ),
+              );
+            }),
         ],
       ),
     ).animate().fadeIn(duration: 300.ms);
@@ -1121,9 +1773,12 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
   Widget _buildProvidersSection() {
     final nursingCount = _providers.where((p) => p['service_type'] == 'nursing').length;
     final labCount = _providers.where((p) => p['service_type'] == 'lab').length;
+    final customCount = _providers.where((p) => p['id'] != null && p['has_custom_rate'] == true).length;
 
     final filtered = _providers.where((p) {
-      if (_providerFilter != 'all' && p['service_type'] != _providerFilter) {
+      if (_providerFilter == 'custom') {
+        if (p['has_custom_rate'] != true) return false;
+      } else if (_providerFilter != 'all' && p['service_type'] != _providerFilter) {
         return false;
       }
       if (_providerSearch.trim().isNotEmpty) {
@@ -1182,6 +1837,8 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
           child: Row(
             children: [
               filterPill('all', 'هەمووی (${_providers.length})'),
+              const SizedBox(width: 8),
+              filterPill('custom', 'ڕێژەی تایبەت ($customCount)'),
               const SizedBox(width: 8),
               filterPill('nursing', 'پەرستاری ماڵەوە ($nursingCount)'),
               const SizedBox(width: 8),
@@ -1302,19 +1959,35 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: _green.withValues(alpha: 0.12),
+                                color: (p['has_custom_rate'] == true
+                                        ? const Color(0xFF4F46E5)
+                                        : _green)
+                                    .withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
-                                '${_fmtRate(p['rate'])}%',
-                                style: const TextStyle(
+                                p['has_custom_rate'] == true
+                                    ? 'تایبەت: ${_fmtRate(p['rate'])}%'
+                                    : '${_fmtRate(p['rate'])}%',
+                                style: TextStyle(
                                   fontFamily: 'Rabar',
-                                  fontSize: 12,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.bold,
-                                  color: _green,
+                                  color: p['has_custom_rate'] == true
+                                      ? const Color(0xFF4F46E5)
+                                      : _green,
                                 ),
                               ),
                             ),
+                            if (p['id'] != null) ...[
+                              const SizedBox(width: 4),
+                              IconButton(
+                                tooltip: 'دەسکاریکردنی ڕێژە',
+                                onPressed: () => _openProviderRateSheet(initialProvider: p),
+                                icon: const Icon(Iconsax.edit_2, size: 17, color: Color(0xFF2563EB)),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 12),
@@ -1387,7 +2060,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                     children: [
                       Text(provider['name']?.toString() ?? '', style: AdminUi.title),
                       Text(
-                        '${isLab ? 'تاقیگە' : 'پەرستاری ماڵەوە'} • $_periodContextLabel • ${orders.length} داواکاری',
+                        '${isLab ? 'تاقیگە' : 'پەرستاری ماڵەوە'} • ڕێژە: ${_fmtRate(provider['rate'])}%${provider['has_custom_rate'] == true ? ' (تایبەت)' : ''} • ${orders.length} داواکاری',
                         style: AdminUi.subtitle.copyWith(fontSize: 11.5),
                       ),
                     ],
@@ -1395,6 +2068,54 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                 ),
               ],
             ),
+            if (provider['id'] != null) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _openProviderRateSheet(initialProvider: provider);
+                      },
+                      icon: const Icon(Iconsax.edit_2, size: 16),
+                      label: Text(
+                        provider['has_custom_rate'] == true
+                            ? 'دەسکاریکردنی ڕێژە (${_fmtRate(provider['rate'])}%)'
+                            : 'دیاریکردنی ڕێژەی تایبەت',
+                        style: const TextStyle(fontFamily: 'Rabar', fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF2563EB),
+                        side: const BorderSide(color: Color(0xFF2563EB)),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                  if (provider['has_custom_rate'] == true) ...[
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        await _confirmAndDeleteProviderRate(provider);
+                      },
+                      icon: const Icon(Iconsax.trash, size: 16),
+                      label: const Text(
+                        'لادان',
+                        style: TextStyle(fontFamily: 'Rabar', fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFEF4444),
+                        side: const BorderSide(color: Color(0xFFEF4444)),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
@@ -1430,7 +2151,10 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                   itemBuilder: (_, idx) {
                     final o = orders[idx];
                     final dt = DateTime.tryParse('${o['created_at'] ?? ''}')?.toLocal();
-                    final dateStr = dt != null ? DateFormat('yyyy/MM/dd • HH:mm').format(dt) : '-';
+                    final dateStr = dt != null
+                        ? TimeFormatUtils.format12DateTime(dt.toIso8601String())
+                        : '-';
+                    final orderRate = _fmtRate(o['commission_rate'] ?? provider['rate']);
                     return Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -1444,8 +2168,11 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('#${o['id']} • ${o['patient_name'] ?? 'نەخۆش'}',
-                                  style: AdminUi.title.copyWith(fontSize: 13)),
+                              Flexible(
+                                child: Text('#${o['id']} • ${o['patient_name'] ?? 'نەخۆش'}',
+                                    style: AdminUi.title.copyWith(fontSize: 13),
+                                    overflow: TextOverflow.ellipsis),
+                              ),
                               Text(dateStr, style: AdminUi.subtitle.copyWith(fontSize: 10.5)),
                             ],
                           ),
@@ -1453,7 +2180,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                           Row(
                             children: [
                               _breakdownCell('نرخ', _num(o['total_price']), AdminUi.title.color!),
-                              _breakdownCell('کۆمیشن', _num(o['commission_amount']), _green),
+                              _breakdownCell('کۆمیشن ($orderRate%)', _num(o['commission_amount']), _green),
                               _breakdownCell('پشکی پێشکەشکار', _num(o['provider_net']), const Color(0xFF3B82F6)),
                             ],
                           ),

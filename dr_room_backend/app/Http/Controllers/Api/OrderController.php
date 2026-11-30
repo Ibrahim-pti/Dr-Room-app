@@ -190,8 +190,27 @@ class OrderController extends Controller
                 }
             }
 
-            // Commission uses the current month's rate (nursing / lab only).
-            $commRate = \App\Services\CommissionService::rateForService($request->service_type);
+            // Commission uses the assigned provider's custom rate (or the current month's category rate).
+            $commCat = \App\Services\CommissionService::categoryFor($request->service_type);
+            $commProviderId = $commCat === 'lab'
+                ? $assignedLabId
+                : ($commCat === 'nursing' ? $assignedNurseId : null);
+            if ($commCat === 'lab' && !$commProviderId && is_array($request->items)) {
+                foreach ($request->items as $item) {
+                    $itemLabId = $item['extra_data']['lab_id'] ?? null;
+                    if ($itemLabId) {
+                        $commProviderId = \App\Models\Lab::where('id', (int) $itemLabId)->value('user_id');
+                        if ($commProviderId) {
+                            break;
+                        }
+                    }
+                }
+            }
+            $commRate = \App\Services\CommissionService::rateForService(
+                $request->service_type,
+                null,
+                $commProviderId ? (int) $commProviderId : null
+            );
             [$commAmount, $providerNetAmount] = \App\Services\CommissionService::split($effectiveTotal, $commRate);
 
             $orderData = [

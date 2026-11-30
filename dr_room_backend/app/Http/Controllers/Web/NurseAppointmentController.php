@@ -107,6 +107,7 @@ class NurseAppointmentController extends Controller
         }
 
         $appointment->refresh()->loadMissing('assignedNurse');
+        \App\Services\CommissionService::applyRateToOrder($appointment);
         \App\Services\OrderNotificationService::notifyStatusChanged($appointment, 'processing');
 
         return back()->with('success', 'داواکارییەکە بە سەرکەوتوویی وەرگیرا.');

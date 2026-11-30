@@ -376,8 +376,10 @@ class DriverController extends Controller
             }
 
             $order->assigned_driver_id = $user->id;
+            $newlyAssignedNurse = false;
             if ($isNursingPool && $order->assigned_nurse_id === null) {
                 $order->assigned_nurse_id = $user->id;
+                $newlyAssignedNurse = true;
             }
             $order->delivery_status = 'accepted';
             $order->driver_assigned_at = $order->driver_assigned_at ?? now();
@@ -388,6 +390,9 @@ class DriverController extends Controller
                 $order->status = 'processing';
             }
             $order->save();
+            if ($newlyAssignedNurse) {
+                \App\Services\CommissionService::applyRateToOrder($order);
+            }
 
             $driver->update(['duty_status' => 'busy']);
 

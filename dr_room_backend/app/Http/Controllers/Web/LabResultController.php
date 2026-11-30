@@ -100,13 +100,18 @@ class LabResultController extends Controller
             }
 
             if ($order) {
+                $newlyAssignedLab = false;
                 if ($order->assigned_lab_id === null && $order->isLabService()) {
                     $order->assigned_lab_id = $userId;
+                    $newlyAssignedLab = true;
                 }
                 if ($request->status === 'completed') {
                     $order->markCompletedWithFinancials();
                 } else {
                     $order->save();
+                }
+                if ($newlyAssignedLab) {
+                    \App\Services\CommissionService::applyRateToOrder($order);
                 }
             }
         });

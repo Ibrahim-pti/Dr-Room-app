@@ -222,23 +222,25 @@ class CommissionPdfService {
             pw.Table(
               border: pw.TableBorder.all(color: _border, width: 0.8),
               columnWidths: const {
-                0: pw.FlexColumnWidth(2.4),
-                1: pw.FlexColumnWidth(1.4),
-                2: pw.FlexColumnWidth(1.1),
-                3: pw.FlexColumnWidth(2),
-                4: pw.FlexColumnWidth(2),
-                5: pw.FlexColumnWidth(2),
+                0: pw.FlexColumnWidth(2.2),
+                1: pw.FlexColumnWidth(1.2),
+                2: pw.FlexColumnWidth(0.9),
+                3: pw.FlexColumnWidth(1),
+                4: pw.FlexColumnWidth(1.9),
+                5: pw.FlexColumnWidth(1.9),
+                6: pw.FlexColumnWidth(1.9),
               },
               children: [
                 pw.TableRow(
                   decoration: const pw.BoxDecoration(color: _primaryLight),
-                  children: ['پێشکەشکار', 'بەش', 'داواکاری', 'کۆی داهات', 'کۆمیشن', 'پشکی پێشکەشکار']
+                  children: ['پێشکەشکار', 'بەش', 'ڕێژە', 'داواکاری', 'کۆی داهات', 'کۆمیشن', 'پشکی پێشکەشکار']
                       .map((h) => _cell(h, bold: ttfBold))
                       .toList(),
                 ),
                 ...providers.map((p) => pw.TableRow(children: [
                       _cell(p['name']?.toString() ?? ''),
                       _cell(p['service_type'] == 'lab' ? 'تاقیگە' : 'پەرستاری'),
+                      _cell(_rate(p['rate']), bold: p['has_custom_rate'] == true ? ttfBold : null),
                       _cell('${p['total_orders'] ?? 0}'),
                       _cell(_iqd(p['total_amount'])),
                       _cell(_iqd(p['total_commission']), color: _primary),

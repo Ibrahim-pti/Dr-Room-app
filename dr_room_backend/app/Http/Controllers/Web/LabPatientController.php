@@ -52,8 +52,10 @@ class LabPatientController extends Controller
             'estimated_duration_minutes' => 'nullable|integer|min:1|max:43200',
         ]);
 
+        $newlyAssignedLab = false;
         if ($order->assigned_lab_id === null) {
             $order->assigned_lab_id = $userId;
+            $newlyAssignedLab = true;
         }
 
         $previousStatus = $order->status;
@@ -78,6 +80,9 @@ class LabPatientController extends Controller
         } else {
             $order->status = $request->status;
             $order->save();
+        }
+        if ($newlyAssignedLab) {
+            \App\Services\CommissionService::applyRateToOrder($order);
         }
 
         if ($order->assigned_driver_id && $isTerminal) {

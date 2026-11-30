@@ -46,6 +46,7 @@ class AdminOrderController extends Controller
         $order->assigned_nurse_id = $nurse->id;
         $order->status = 'processing';
         $order->save();
+        \App\Services\CommissionService::applyRateToOrder($order);
 
         OrderNotificationService::notifyStatusChanged($order, 'processing');
 
