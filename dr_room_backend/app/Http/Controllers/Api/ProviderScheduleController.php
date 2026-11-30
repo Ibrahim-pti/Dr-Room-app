@@ -63,7 +63,9 @@ class ProviderScheduleController extends Controller
                 $profile = [
                     'name' => $u->name,
                     'phone' => $u->phone,
+                    'avatar_url' => $fp['profile_photo_url'] ?? $u->avatar_url,
                     'city' => $u->driver?->city ?? 'هەولێر',
+                    'neighborhood' => $fp['neighborhood'] ?? null,
                     'duty_status' => $u->driver?->duty_status ?? 'offline',
                     'is_on_shift_now' => ProviderSlotService::isOnShift($resolvedId),
                     'applicant_role' => $fp['applicant_role'] ?? 'phlebotomist',

@@ -217,6 +217,7 @@ class StaffScheduleAndDispatchTest extends TestCase
     public function test_mobile_nurse_claim_appears_in_upcoming_schedule(): void
     {
         Carbon::setTestNow(Carbon::create(2026, 11, 26, 10, 0, 0, 'Asia/Baghdad')->utc());
+        $admin = $this->createAdmin();
         $patient = $this->createPatient();
         $mobileNurse = $this->createApprovedStaff('Mobile Nurse', '07505550001', 'mobile_nurse', 'full_flex', 'daily', 'available', 'both');
 
@@ -227,7 +228,7 @@ class StaffScheduleAndDispatchTest extends TestCase
             'total_price' => 15000,
             'status' => 'pending',
             'scheduled_at' => ProviderSlotService::parseWallClock('2026-11-26 16:00'),
-            'patient_details' => ['lat' => 36.1911, 'lng' => 44.0092],
+            'patient_details' => ['name' => 'سارا ئەحمەد', 'phone' => '07508889999', 'lat' => 36.1911, 'lng' => 44.0092],
             'location_details' => ['address' => 'Ankawa'],
         ]);
 
@@ -237,6 +238,21 @@ class StaffScheduleAndDispatchTest extends TestCase
 
         $sched = $this->actingAs($mobileNurse)->getJson('/api/driver/schedule')->assertOk();
         $upcoming = collect($sched->json('data.upcoming'));
-        $this->assertTrue($upcoming->contains(fn ($u) => $u['id'] === $order->id && $u['scheduled_at'] === '2026-11-26 16:00'));
+        $this->assertTrue($upcoming->contains(
+            fn ($u) => $u['id'] === $order->id
+                && $u['scheduled_at'] === '2026-11-26 16:00'
+                && $u['patient_name'] === 'سارا ئەحمەد'
+                && $u['patient_phone'] === '07508889999'
+        ));
+
+        $summaryRes = $this->actingAs($admin)->getJson('/api/admin/schedules/providers?type=driver')->assertOk();
+        $summaryRow = collect($summaryRes->json('data'))->firstWhere('id', $mobileNurse->id);
+        $this->assertNotNull($summaryRow);
+        $this->assertTrue($summaryRow['today_is_available']);
+        $this->assertEquals('08:00', $summaryRow['today_start_time']);
+        $this->assertEquals('22:00', $summaryRow['today_end_time']);
+        $this->assertEquals(1, $summaryRow['upcoming_count']);
+        $this->assertEquals('سارا ئەحمەد', $summaryRow['upcoming_orders'][0]['patient_name']);
+        $this->assertEquals('2026-11-26 16:00', $summaryRow['upcoming_orders'][0]['scheduled_at']);
     }
 }

@@ -14,6 +14,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/erbil_map_service.dart';
 import '../../core/utils/live_route_service.dart';
+import '../../core/utils/time_format_utils.dart';
 import '../../main.dart';
 
 class DriverDashboardShell extends StatefulWidget {
@@ -4521,6 +4522,9 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                         final taken = s['taken'] == true;
                         final booked = (s['booked'] as num?)?.toInt() ?? 0;
                         final cap = (s['capacity'] as num?)?.toInt() ?? 1;
+                        final time12 = TimeFormatUtils.format12TimeString(
+                          s['time']?.toString(),
+                        );
                         return Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                           decoration: BoxDecoration(
@@ -4528,18 +4532,15 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                                 .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: Text(
-                              taken
-                                  ? '${s['time']} • گیراوە'
-                                  : '${s['time']} ($booked/$cap)',
-                              style: TextStyle(
-                                fontFamily: 'Rabar',
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: taken ? const Color(0xFFDC2626) : const Color(0xFF059669),
-                              ),
+                          child: Text(
+                            taken
+                                ? '$time12 • گیراوە'
+                                : '$time12 ($booked/$cap)',
+                            style: TextStyle(
+                              fontFamily: 'Rabar',
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: taken ? const Color(0xFFDC2626) : const Color(0xFF059669),
                             ),
                           ),
                         );
@@ -4614,7 +4615,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              'کات: ${u['scheduled_at'] ?? ''}',
+                              'کات: ${TimeFormatUtils.format12DateTime(u['scheduled_at']?.toString())}',
                               style: const TextStyle(
                                 fontFamily: 'Rabar',
                                 fontSize: 12,
@@ -4699,16 +4700,16 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                       ),
                     ),
                     if (isAvail)
-                      Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: Text(
-                          '${row['start_time']} - ${row['end_time']}',
-                          style: const TextStyle(
-                            fontFamily: 'Rabar',
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF2563EB),
-                          ),
+                      Text(
+                        TimeFormatUtils.format12Range(
+                          row['start_time']?.toString(),
+                          row['end_time']?.toString(),
+                        ),
+                        style: const TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF2563EB),
                         ),
                       )
                     else
@@ -4779,7 +4780,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                     context: context,
                     initialTime: val,
                     builder: (c, child) => MediaQuery(
-                      data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true),
+                      data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: false),
                       child: child ?? const SizedBox.shrink(),
                     ),
                   );
@@ -4797,12 +4798,9 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                     children: [
                       Text(label, style: TextStyle(fontFamily: 'Rabar', fontSize: 11, color: AppColors.getTextSubtitle(context))),
                       const SizedBox(height: 4),
-                      Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: Text(
-                          fmtTime(val),
-                          style: const TextStyle(fontFamily: 'Rabar', fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
-                        ),
+                      Text(
+                        TimeFormatUtils.formatTimeOfDay12(val),
+                        style: const TextStyle(fontFamily: 'Rabar', fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
                       ),
                     ],
                   ),

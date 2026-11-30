@@ -209,8 +209,12 @@ class ProviderSlotService
         $cutoff = self::nowLocal()->subHours(1)->format('Y-m-d H:i:s');
         $col = self::orderColumn($type);
 
+        $nowLocal = self::nowLocal();
+        $todayName = $nowLocal->format('l');
+
         if ($type === 'driver') {
             $upcomingByDriver = [];
+            $upcomingListByDriver = [];
             $upcomingOrders = Order::where(function ($q) use ($ids) {
                 $q->whereIn('assigned_driver_id', $ids)
                   ->orWhereIn('assigned_nurse_id', $ids);
@@ -218,7 +222,19 @@ class ProviderSlotService
                 ->whereNotNull('scheduled_at')
                 ->where('scheduled_at', '>=', $cutoff)
                 ->whereNotIn('status', array_merge(self::RELEASED_STATUSES, ['completed']))
-                ->get(['id', 'assigned_driver_id', 'assigned_nurse_id']);
+                ->with('patient:id,name,phone')
+                ->orderBy('scheduled_at')
+                ->get([
+                    'id',
+                    'patient_id',
+                    'assigned_driver_id',
+                    'assigned_nurse_id',
+                    'service_type',
+                    'status',
+                    'scheduled_at',
+                    'patient_details',
+                    'location_details',
+                ]);
 
             foreach ($upcomingOrders as $o) {
                 $matched = [];
@@ -228,12 +244,18 @@ class ProviderSlotService
                 if ($o->assigned_nurse_id && in_array((int) $o->assigned_nurse_id, $ids, true)) {
                     $matched[(int) $o->assigned_nurse_id] = true;
                 }
+                $formattedOrder = self::formatUpcomingOrder($o);
                 foreach (array_keys($matched) as $uid) {
                     $upcomingByDriver[$uid] = ($upcomingByDriver[$uid] ?? 0) + 1;
+                    $upcomingListByDriver[$uid] ??= [];
+                    if (count($upcomingListByDriver[$uid]) < 6) {
+                        $upcomingListByDriver[$uid][] = $formattedOrder;
+                    }
                 }
             }
             $upcomingCounts = collect($upcomingByDriver);
         } else {
+            $upcomingListByDriver = [];
             $upcomingCounts = Order::whereIn($col, $ids)
                 ->whereNotNull('scheduled_at')
                 ->where('scheduled_at', '>=', $cutoff)
@@ -243,9 +265,7 @@ class ProviderSlotService
                 ->pluck('cnt', 'provider_id');
         }
 
-        $nowLocal = self::nowLocal();
-
-        return $providers->map(function ($u) use ($savedRows, $upcomingCounts, $type, $nowLocal) {
+        return $providers->map(function ($u) use ($savedRows, $upcomingCounts, $upcomingListByDriver, $type, $nowLocal, $todayName) {
             $rows = $savedRows->get($u->id);
             $hasCustom = $rows !== null && $rows->isNotEmpty();
 
@@ -260,6 +280,7 @@ class ProviderSlotService
                 $week = self::week($u->id, 'driver', $u->driver);
                 $openRows = array_values(array_filter($week, fn ($r) => $r['is_available']));
                 $firstOpen = $openRows[0] ?? ($week[0] ?? null);
+                $todayRow = collect($week)->firstWhere('day_of_week', $todayName);
 
                 // Detect if admin/driver customized hours or active days away from website template
                 $matchesWebsite = true;
@@ -294,9 +315,13 @@ class ProviderSlotService
                     'service_areas' => $profile['service_areas'] ?? null,
                     'start_time' => $firstOpen['start_time'] ?? '08:00',
                     'end_time' => $firstOpen['end_time'] ?? '22:00',
-                    'slot_minutes' => $firstOpen['slot_minutes'] ?? 60,
-                    'slot_capacity' => $firstOpen['slot_capacity'] ?? 2,
-                    'max_daily_orders' => $firstOpen['max_daily_orders'] ?? 20,
+                    'today_day_of_week' => $todayName,
+                    'today_is_available' => (bool) ($todayRow['is_available'] ?? true),
+                    'today_start_time' => $todayRow['start_time'] ?? ($firstOpen['start_time'] ?? '08:00'),
+                    'today_end_time' => $todayRow['end_time'] ?? ($firstOpen['end_time'] ?? '22:00'),
+                    'slot_minutes' => $todayRow['slot_minutes'] ?? ($firstOpen['slot_minutes'] ?? 60),
+                    'slot_capacity' => $todayRow['slot_capacity'] ?? ($firstOpen['slot_capacity'] ?? 2),
+                    'max_daily_orders' => $todayRow['max_daily_orders'] ?? ($firstOpen['max_daily_orders'] ?? 20),
                     'active_days' => count($openRows),
                     'days_summary' => array_map(fn ($r) => [
                         'day_of_week' => $r['day_of_week'],
@@ -306,6 +331,7 @@ class ProviderSlotService
                     ], $week),
                     'has_custom_schedule' => $hasCustom,
                     'upcoming_count' => (int) ($upcomingCounts->get($u->id) ?? 0),
+                    'upcoming_orders' => $upcomingListByDriver[$u->id] ?? [],
                 ];
             }
 
@@ -678,6 +704,36 @@ class ProviderSlotService
         return [$slot, $day, $pool];
     }
 
+    /** Format a scheduled order with accurate patient name (checking patient_details first). */
+    private static function formatUpcomingOrder(Order $o): array
+    {
+        $pd = is_array($o->patient_details)
+            ? $o->patient_details
+            : (json_decode((string) $o->patient_details, true) ?: []);
+
+        $patientName = trim((string) ($pd['name'] ?? ''));
+        if ($patientName === '') {
+            $patientName = trim((string) ($o->patient?->name ?? ''));
+        }
+
+        $patientPhone = trim((string) ($pd['phone'] ?? ''));
+        if ($patientPhone === '') {
+            $patientPhone = trim((string) ($o->patient?->phone ?? ''));
+        }
+
+        return [
+            'id' => $o->id,
+            'service_type' => $o->service_type,
+            'is_lab' => $o->isLabService(),
+            'is_nursing' => $o->isNursingService(),
+            'status' => $o->status,
+            'scheduled_at' => self::parseLocal($o->scheduled_at)->format('Y-m-d H:i'),
+            'patient_name' => $patientName !== '' ? $patientName : 'نەخۆش',
+            'patient_phone' => $patientPhone !== '' ? $patientPhone : null,
+            'address' => $o->resolvePatientLocation()['address'] ?: null,
+        ];
+    }
+
     /** Upcoming scheduled orders of a provider (for admin + driver views). */
     public static function upcoming(int $userId, string $type, int $days = 7): Collection
     {
@@ -699,13 +755,6 @@ class ProviderSlotService
             ->with('patient:id,name,phone')
             ->orderBy('scheduled_at')
             ->get()
-            ->map(fn (Order $o) => [
-                'id' => $o->id,
-                'service_type' => $o->service_type,
-                'status' => $o->status,
-                'scheduled_at' => self::parseLocal($o->scheduled_at)->format('Y-m-d H:i'),
-                'patient_name' => $o->patient->name ?? null,
-                'address' => $o->resolvePatientLocation()['address'] ?: null,
-            ]);
+            ->map(fn (Order $o) => self::formatUpcomingOrder($o));
     }
 }
