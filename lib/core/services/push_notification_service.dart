@@ -289,15 +289,9 @@ class _TopBannerWidgetState extends State<_TopBannerWidget>
                     Container(
                       width: 44,
                       height: 44,
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         color: Colors.white,
                         shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF3B82F6).withValues(alpha: 0.3),
-                            blurRadius: 8,
-                          ),
-                        ],
                       ),
                       child: ClipOval(
                         child: Image.asset(

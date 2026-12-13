@@ -285,13 +285,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         height: 38,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(11),
-                          boxShadow: [
-                            BoxShadow(
-                              color: activeColor.withValues(alpha: 0.25),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(11),

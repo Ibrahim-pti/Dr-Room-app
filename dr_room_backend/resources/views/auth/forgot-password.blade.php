@@ -155,7 +155,7 @@
     <div class="card-box">
         <div class="logo-wrapper">
             <div class="logo-icon">
-                <img src="{{ asset('images/logo.png') }}" alt="DrRoom" style="width: 44px; height: 44px; border-radius: 12px; object-fit: contain; box-shadow: 0 8px 16px rgba(37, 99, 235, 0.2);">
+                <img src="{{ asset('images/logo.png') }}" alt="DrRoom" style="width: 44px; height: 44px; border-radius: 12px; object-fit: contain;">
             </div>
             <div class="logo-text">
                 <h2>DrRoom</h2>

@@ -211,7 +211,7 @@
             <div class="left-content">
                 <div class="logo-wrapper">
                     <div class="logo-icon" style="background: transparent; box-shadow: none;">
-                        <img src="{{ asset('images/logo.png') }}" alt="DrRoom" style="width: 48px; height: 48px; border-radius: 14px; object-fit: contain; box-shadow: 0 8px 16px rgba(37, 99, 235, 0.2);">
+                        <img src="{{ asset('images/logo.png') }}" alt="DrRoom" style="width: 48px; height: 48px; border-radius: 14px; object-fit: contain;">
                     </div>
                     <div class="logo-text">
                         <h2>DrRoom</h2>
