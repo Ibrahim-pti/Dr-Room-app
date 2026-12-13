@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/services/medical_report_pdf_service.dart';
+import '../../../core/utils/commission_helper.dart';
 
 /// Monthly commission report (app profit vs provider share) as an A4 PDF.
 class CommissionPdfService {
@@ -17,12 +18,9 @@ class CommissionPdfService {
   static const _border = PdfColor.fromInt(0xFFE2E8F0);
   static const _bg = PdfColor.fromInt(0xFFF8FAFC);
 
-  static double _num(dynamic v) => double.tryParse(v?.toString() ?? '') ?? 0.0;
-  static String _iqd(dynamic v) => '${intl.NumberFormat('#,##0').format(_num(v).round())} د.ع';
-  static String _rate(dynamic v) {
-    final d = _num(v);
-    return d == d.roundToDouble() ? '${d.toInt()}%' : '$d%';
-  }
+  static double _num(dynamic v) => CommissionHelper.parseNum(v);
+  static String _iqd(dynamic v) => CommissionHelper.formatIqd(_num(v));
+  static String _perOrder(dynamic v) => '${_iqd(v)} / داواکاری';
 
   static String _periodBadge(Map data) {
     final from = (data['from'] ?? '').toString().trim();
@@ -86,7 +84,8 @@ class CommissionPdfService {
     final revenue = _num(data['total_revenue']);
     final commission = _num(data['total_commission']);
     final payout = _num(data['total_provider_payout']);
-    final share = revenue > 0 ? commission / revenue * 100 : 0.0;
+    final totalOrders = (data['total_orders'] as num?)?.toInt() ?? 0;
+    final avgCommission = totalOrders > 0 ? commission / totalOrders : 0.0;
     final generatedAt = data['generated_at']?.toString() ??
         intl.DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now());
 
@@ -163,11 +162,11 @@ class CommissionPdfService {
           // KPIs
           pw.Row(
             children: [
-              _kpi('کۆی داهات', _iqd(revenue), '${data['total_orders'] ?? 0} داواکاری', _indigo, ttfBold),
+              _kpi('کۆی داهات', _iqd(revenue), '$totalOrders داواکاری', _indigo, ttfBold),
               pw.SizedBox(width: 10),
-              _kpi('قازانجی ئەپ (کۆمیشن)', _iqd(commission), '${share.toStringAsFixed(1)}%', _primary, ttfBold),
+              _kpi('قازانجی ئەپ (کۆمیشن)', _iqd(commission), 'تێکڕا ${_perOrder(avgCommission)}', _primary, ttfBold),
               pw.SizedBox(width: 10),
-              _kpi('پشکی پێشکەشکاران', _iqd(payout), '${(revenue > 0 ? 100 - share : 0).toStringAsFixed(1)}%',
+              _kpi('پشکی پێشکەشکاران', _iqd(payout), '$totalOrders داواکاری تەواوکراو',
                   _blue, ttfBold),
             ],
           ),
@@ -190,13 +189,13 @@ class CommissionPdfService {
             children: [
               pw.TableRow(
                 decoration: const pw.BoxDecoration(color: _primaryLight),
-                children: ['بەش', 'ڕێژە', 'داواکاری', 'کۆی داهات', 'کۆمیشن', 'پشکی پێشکەشکار']
+                children: ['بەش', 'بڕی هەر داواکاری', 'داواکاری', 'کۆی داهات', 'کۆمیشن', 'پشکی پێشکەشکار']
                     .map((h) => _cell(h, bold: ttfBold))
                     .toList(),
               ),
               ...breakdown.map((b) => pw.TableRow(children: [
                     _cell(b['label']?.toString() ?? ''),
-                    _cell(_rate(b['rate'])),
+                    _cell(_iqd(b['rate'])),
                     _cell('${b['total_orders'] ?? 0}'),
                     _cell(_iqd(b['total_amount'])),
                     _cell(_iqd(b['total_commission']), color: _primary),
@@ -233,14 +232,14 @@ class CommissionPdfService {
               children: [
                 pw.TableRow(
                   decoration: const pw.BoxDecoration(color: _primaryLight),
-                  children: ['پێشکەشکار', 'بەش', 'ڕێژە', 'داواکاری', 'کۆی داهات', 'کۆمیشن', 'پشکی پێشکەشکار']
+                  children: ['پێشکەشکار', 'بەش', 'بڕ / داواکاری', 'داواکاری', 'کۆی داهات', 'کۆمیشن', 'پشکی پێشکەشکار']
                       .map((h) => _cell(h, bold: ttfBold))
                       .toList(),
                 ),
                 ...providers.map((p) => pw.TableRow(children: [
                       _cell(p['name']?.toString() ?? ''),
                       _cell(p['service_type'] == 'lab' ? 'تاقیگە' : 'پەرستاری'),
-                      _cell(_rate(p['rate']), bold: p['has_custom_rate'] == true ? ttfBold : null),
+                      _cell(_iqd(p['rate']), bold: p['has_custom_rate'] == true ? ttfBold : null),
                       _cell('${p['total_orders'] ?? 0}'),
                       _cell(_iqd(p['total_amount'])),
                       _cell(_iqd(p['total_commission']), color: _primary),

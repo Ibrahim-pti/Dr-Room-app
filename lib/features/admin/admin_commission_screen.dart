@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/commission_helper.dart';
 import '../../core/utils/date_format_utils.dart';
 import '../../core/utils/time_format_utils.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
@@ -126,12 +127,12 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
     super.dispose();
   }
 
-  double _num(dynamic v) => double.tryParse(v?.toString() ?? '') ?? 0.0;
+  double _num(dynamic v) => CommissionHelper.parseNum(v);
 
-  String _fmtRate(dynamic v) {
-    final d = _num(v);
-    return d == d.roundToDouble() ? d.toInt().toString() : d.toString();
-  }
+  String _fmtRate(dynamic v) => CommissionHelper.formatInputNumber(v);
+
+  String _fmtPerOrder(dynamic v) =>
+      'commission_per_order_short'.tr(args: [_formatIqd(_num(v))]);
 
   Future<void> _load() async {
     setState(() {
@@ -149,8 +150,8 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
       if (results[0].statusCode == 200 && results[1].statusCode == 200) {
         final s = Map<String, dynamic>.from(jsonDecode(results[0].body)['data'] as Map);
         final r = jsonDecode(results[1].body)['data'];
-        final nursingRate = _num(r['nursing_rate'] ?? 10);
-        final labRate = _num(r['lab_rate'] ?? 15);
+        final nursingRate = _num(r['nursing_rate'] ?? 2000);
+        final labRate = _num(r['lab_rate'] ?? 3000);
         final needsClientDayRangeAggregation =
             _periodMode != 'month' && s['from'] == null;
         final rawProviders = s['providers'];
@@ -343,16 +344,19 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
           final total = _num(raw['total_price']).clamp(0.0, double.infinity);
           final storedRate = _num(raw['commission_rate']);
           final storedComm = _num(raw['commission_amount']);
+          final commType = (raw['commission_type'] ?? 'fixed').toString();
           final rate = cat == 'nursing' ? nursingRate : labRate;
-          double comm;
-          if (storedComm > 0) {
-            comm = storedComm > total ? total : storedComm;
-          } else if (storedRate > 0) {
-            comm = double.parse((total * storedRate / 100.0).toStringAsFixed(2));
-          } else {
-            comm = double.parse((total * rate / 100.0).toStringAsFixed(2));
-          }
-          final net = double.parse((total - comm).toStringAsFixed(2));
+          final comm = CommissionHelper.calculateOrderCommission(
+            totalPrice: total,
+            storedAmount: storedComm,
+            rateOrFee: storedRate,
+            fallbackCategoryFee: rate,
+            commissionType: commType,
+          );
+          final net = CommissionHelper.calculateProviderNet(
+            totalPrice: total,
+            commissionAmount: comm,
+          );
 
           final bucket = buckets[cat]!;
           bucket['total_orders'] = (bucket['total_orders'] as int) + 1;
@@ -445,6 +449,8 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
             'id': raw['id'],
             'patient_name': pName,
             'total_price': total,
+            'commission_rate': storedRate > 0 ? storedRate : rate,
+            'commission_type': commType,
             'commission_amount': comm,
             'provider_net': net,
             'created_at': raw['created_at'],
@@ -483,8 +489,13 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
   Future<void> _saveSettings() async {
     final nursing = double.tryParse(_nursingRateCtrl.text.trim());
     final lab = double.tryParse(_labRateCtrl.text.trim());
-    if (nursing == null || lab == null || nursing < 0 || nursing > 100 || lab < 0 || lab > 100) {
-      AdminUi.toast(context, 'ڕێژەکان دەبێت ژمارە بن لە نێوان ٠ بۆ ١٠٠', isError: true);
+    if (nursing == null ||
+        lab == null ||
+        nursing < 0 ||
+        nursing > 10000000 ||
+        lab < 0 ||
+        lab > 10000000) {
+      AdminUi.toast(context, 'commission_invalid_amount'.tr(), isError: true);
       return;
     }
 
@@ -500,7 +511,10 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
       if (!mounted) return;
       if (res.statusCode == 200) {
         final count = jsonDecode(res.body)['data']?['recalculated_orders'] ?? 0;
-        AdminUi.toast(context, 'ڕێژەکانی $_rateMonthLabel نوێکرانەوە ($count داواکاری دووبارە حیسابکرایەوە)');
+        AdminUi.toast(
+          context,
+          'commission_saved_recalc'.tr(args: [_rateMonthLabel, '$count']),
+        );
         await _load();
       } else {
         AdminUi.toast(context, AdminUi.readError(res), isError: true);
@@ -532,7 +546,9 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
       final count = jsonDecode(res.body)['data']?['recalculated_orders'] ?? 0;
       AdminUi.toast(
         context,
-        'ڕێژەی ${provider['name']} بووە ${_fmtRate(rate)}% ($count داواکاری نوێکرایەوە)',
+        'commission_provider_saved'.tr(
+          args: ['${provider['name']}', _formatIqd(rate), '$count'],
+        ),
       );
       await _load();
     } else {
@@ -553,7 +569,9 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
         final count = jsonDecode(res.body)['data']?['recalculated_orders'] ?? 0;
         AdminUi.toast(
           context,
-          'ڕێژەی تایبەتی ${provider['name']} لادرا ($count داواکاری گەڕێندرایەوە)',
+          'commission_provider_removed'.tr(
+            args: ['${provider['name']}', '$count'],
+          ),
         );
         await _load();
       } else {
@@ -565,19 +583,18 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
   }
 
   Future<void> _confirmAndDeleteProviderRate(Map<String, dynamic> provider) async {
-    final fallbackRate = _fmtRate(provider['category_rate'] ??
-        (provider['service_type'] == 'lab' ? _labRateCtrl.text : _nursingRateCtrl.text));
+    final fallbackFee = _formatIqd(_num(provider['category_rate'] ??
+        (provider['service_type'] == 'lab' ? _labRateCtrl.text : _nursingRateCtrl.text)));
     final ok = await showDialog<bool>(
       context: context,
       builder: (dCtx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text(
-          'لادانی ڕێژەی تایبەت',
-          style: TextStyle(fontFamily: 'Rabar', fontWeight: FontWeight.bold),
+        title: Text(
+          'commission_remove_dialog_title'.tr(),
+          style: const TextStyle(fontFamily: 'Rabar', fontWeight: FontWeight.bold),
         ),
         content: Text(
-          'دڵنیایت لە لادانی ڕێژەی تایبەت بۆ ${provider['name']}؟\n\n'
-          'دوای لادان، داواکارییەکانی بە ڕێژەی بنەڕەتی بەشەکە ($fallbackRate%) حیساب دەکرێنەوە.',
+          'commission_remove_dialog_body'.tr(args: ['${provider['name']}', fallbackFee]),
           style: const TextStyle(fontFamily: 'Rabar', fontSize: 13),
         ),
         actions: [
@@ -590,6 +607,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFEF4444),
               foregroundColor: Colors.white,
+              elevation: 0,
             ),
             child: const Text('بەڵێ، لایببە', style: TextStyle(fontFamily: 'Rabar', fontWeight: FontWeight.bold)),
           ),
@@ -633,10 +651,10 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
             return true;
           }).toList();
 
-          final typedRate = double.tryParse(rateCtrl.text.trim()) ?? 0.0;
-          final validPreviewRate = typedRate.clamp(0.0, 100.0);
-          final sampleComm = 100000.0 * validPreviewRate / 100.0;
-          final sampleNet = 100000.0 - sampleComm;
+          final typedFee = double.tryParse(rateCtrl.text.trim()) ?? 0.0;
+          final validPreviewFee = typedFee < 0 ? 0.0 : typedFee;
+          final sampleComm1 = validPreviewFee;
+          final sampleComm3 = validPreviewFee * 3;
 
           final isLab = selected?['service_type'] == 'lab';
           final accentColor = isLab ? const Color(0xFF8B5CF6) : const Color(0xFFEC4899);
@@ -703,7 +721,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                           color: _green.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Iconsax.percentage_square, color: _green, size: 20),
+                        child: const Icon(Iconsax.wallet_money, color: _green, size: 20),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -712,8 +730,8 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                           children: [
                             Text(
                               isEditingExisting
-                                  ? 'دەسکاریکردنی ڕێژەی تایبەت'
-                                  : 'زیادکردنی ڕێژەی تایبەت',
+                                  ? 'commission_sheet_edit_title'.tr()
+                                  : 'commission_sheet_add_title'.tr(),
                               style: AdminUi.title.copyWith(fontSize: 15),
                             ),
                             Text(
@@ -804,14 +822,14 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   subtitle: Text(
-                                    '${itemIsLab ? 'تاقیگە' : 'پەرستار'}${itemCustom ? ' • ڕێژەی تایبەت' : ''}',
+                                    '${itemIsLab ? 'تاقیگە' : 'پەرستار'}${itemCustom ? ' • ${'commission_custom_badge'.tr(args: [_formatIqd(_num(item['rate']))])}' : ''}',
                                     style: AdminUi.subtitle.copyWith(fontSize: 10.5),
                                   ),
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        '${_fmtRate(item['rate'])}%',
+                                        _formatIqd(_num(item['rate'])),
                                         style: TextStyle(
                                           fontFamily: 'Rabar',
                                           fontSize: 12,
@@ -864,7 +882,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                                   style: AdminUi.title.copyWith(fontSize: 13.5),
                                 ),
                                 Text(
-                                  '${isLab ? 'تاقیگە' : 'پەرستاری ماڵەوە'} • ڕێژەی بنەڕەتی بەش: ${_fmtRate(selected!['category_rate'] ?? selected!['rate'])}%',
+                                  '${isLab ? 'تاقیگە' : 'پەرستاری ماڵەوە'} • ${'commission_default_badge'.tr(args: [_fmtPerOrder(selected!['category_rate'] ?? selected!['rate'])])}',
                                   style: AdminUi.subtitle.copyWith(fontSize: 11),
                                 ),
                               ],
@@ -876,17 +894,17 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                     const SizedBox(height: 12),
                   ],
 
-                  Text('ڕێژەی کۆمیشنی نوێ (%)', style: AdminUi.title.copyWith(fontSize: 13)),
+                  Text('commission_sheet_input_label'.tr(), style: AdminUi.title.copyWith(fontSize: 13)),
                   const SizedBox(height: 8),
                   TextField(
                     controller: rateCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,3}(\.\d{0,2})?'))],
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,8}(\.\d{0,2})?'))],
                     textAlign: TextAlign.center,
                     onChanged: (_) => setSheetState(() => errText = null),
                     style: AdminUi.title.copyWith(fontSize: 20, color: _green),
                     decoration: InputDecoration(
-                      suffixText: '%',
+                      suffixText: 'currency_iqd'.tr(),
                       suffixStyle: AdminUi.title.copyWith(color: _green),
                       filled: true,
                       fillColor: AppColors.getBackground(ctx),
@@ -905,8 +923,8 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: [10, 15, 20, 25, 30, 40, 50].map((v) {
-                      final active = typedRate == v.toDouble();
+                    children: [1000, 2000, 3000, 5000, 7500, 10000, 15000].map((v) {
+                      final active = typedFee == v.toDouble();
                       return GestureDetector(
                         onTap: () => setSheetState(() {
                           rateCtrl.text = '$v';
@@ -920,7 +938,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                             border: Border.all(color: active ? _green : AppColors.getBorder(ctx)),
                           ),
                           child: Text(
-                            '$v%',
+                            _formatIqd(v.toDouble()),
                             style: TextStyle(
                               fontFamily: 'Rabar',
                               fontSize: 11.5,
@@ -941,7 +959,9 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
-                      'نموونە لەسەر ١٠٠,٠٠٠ د.ع: قازانجی ئەپ ${_formatIqd(sampleComm)} • پشکی پێشکەشکار ${_formatIqd(sampleNet)}',
+                      'commission_sheet_preview_orders'.tr(
+                        args: [_formatIqd(sampleComm1), _formatIqd(sampleComm3)],
+                      ),
                       style: AdminUi.subtitle.copyWith(fontSize: 11, color: _green, fontWeight: FontWeight.bold),
                       textAlign: TextAlign.center,
                     ),
@@ -962,8 +982,8 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                         ? null
                         : () async {
                             final parsed = double.tryParse(rateCtrl.text.trim());
-                            if (parsed == null || parsed < 0 || parsed > 100) {
-                              setSheetState(() => errText = 'ڕێژەکە دەبێت لە نێوان ٠ بۆ ١٠٠ بێت');
+                            if (parsed == null || parsed < 0 || parsed > 10000000) {
+                              setSheetState(() => errText = 'commission_sheet_invalid_single'.tr());
                               return;
                             }
                             setSheetState(() {
@@ -989,13 +1009,14 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                           )
                         : const Icon(Iconsax.tick_circle, size: 18),
-                    label: const Text(
-                      'پاشەکەوتکردنی ڕێژە',
-                      style: TextStyle(fontFamily: 'Rabar', fontSize: 14, fontWeight: FontWeight.bold),
+                    label: Text(
+                      'commission_sheet_save_btn'.tr(),
+                      style: const TextStyle(fontFamily: 'Rabar', fontSize: 14, fontWeight: FontWeight.bold),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _green,
                       foregroundColor: Colors.white,
+                      elevation: 0,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
@@ -1011,9 +1032,9 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                               await _confirmAndDeleteProviderRate(target);
                             },
                       icon: const Icon(Iconsax.trash, size: 17),
-                      label: const Text(
-                        'لادانی ڕێژەی تایبەت (گەڕاندنەوە بۆ بنەڕەتی)',
-                        style: TextStyle(fontFamily: 'Rabar', fontSize: 12.5, fontWeight: FontWeight.bold),
+                      label: Text(
+                        'commission_sheet_remove_btn'.tr(),
+                        style: const TextStyle(fontFamily: 'Rabar', fontSize: 12.5, fontWeight: FontWeight.bold),
                       ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFFEF4444),
@@ -1158,9 +1179,9 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
     return Scaffold(
       backgroundColor: AppColors.getBackground(context),
       appBar: AdminAppBar(
-        title: 'سیستەمی کۆمیشن',
-        subtitle: 'حیسابکردنی قازانجی سیستم و پشکی ستاف',
-        icon: Iconsax.percentage_square,
+        title: 'commission_system_title'.tr(),
+        subtitle: 'commission_system_subtitle'.tr(),
+        icon: Iconsax.wallet_money,
         iconColor: _green,
         iconBackgroundColor: _green.withValues(alpha: 0.1),
         showBackButton: true,
@@ -1183,7 +1204,12 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                     : RefreshIndicator(
                         onRefresh: _load,
                         child: ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            4,
+                            16,
+                            AppInsets.scrollableBottomClearance(context, extra: 24),
+                          ),
                           children: [
                             _buildOverview(),
                             const SizedBox(height: 16),
@@ -1453,14 +1479,14 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
   }
 
   Widget _buildOverview() {
-    final share = _totalRevenue > 0 ? (_totalCommission / _totalRevenue) : 0.0;
+    final avgPerOrder = _totalOrders > 0 ? (_totalCommission / _totalOrders) : 0.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildMetricCard(
           title: 'کۆی گشتی داهاتی داواکارییەکان',
           amount: _formatIqd(_totalRevenue),
-          caption: '$_totalOrders داواکاری تەواوکراو',
+          caption: 'commission_completed_orders'.tr(args: ['$_totalOrders']),
           color: const Color(0xFF6366F1),
           icon: Iconsax.moneys,
         ),
@@ -1473,7 +1499,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                 child: _buildMetricCard(
                   title: 'قازانجی ئەپ (کۆمیشن)',
                   amount: _formatIqd(_totalCommission),
-                  caption: '${(share * 100).toStringAsFixed(1)}% ی داهات',
+                  caption: 'commission_avg_per_order'.tr(args: [_formatIqd(avgPerOrder)]),
                   color: _green,
                   icon: Iconsax.wallet_check,
                 ),
@@ -1483,7 +1509,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                 child: _buildMetricCard(
                   title: 'پشکی پێشکەشکاران',
                   amount: _formatIqd(_totalProviderPayout),
-                  caption: '${((1 - share) * 100).toStringAsFixed(1)}% ی داهات',
+                  caption: 'commission_completed_orders'.tr(args: ['$_totalOrders']),
                   color: const Color(0xFF3B82F6),
                   icon: Iconsax.card_receive,
                 ),
@@ -1517,12 +1543,12 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('ڕێژەی کۆمیشنی مانگانە', style: AdminUi.title),
+                    Text('commission_fixed_settings_title'.tr(), style: AdminUi.title),
                     const SizedBox(height: 2),
                     Text(
                       _isCustomMonth
-                          ? 'ڕێژەی تایبەت بۆ $_rateMonthLabel'
-                          : 'ڕێژەی بنەڕەتی (هێشتا بۆ $_rateMonthLabel نەگۆڕدراوە)',
+                          ? 'commission_fixed_custom_month'.tr(args: [_rateMonthLabel])
+                          : 'commission_fixed_default_month'.tr(args: [_rateMonthLabel]),
                       style: AdminUi.subtitle.copyWith(fontSize: 11),
                     ),
                   ],
@@ -1548,7 +1574,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'پاشەکەوتکردن هەموو داواکارییەکانی ئەم مانگە بە ڕێژەی نوێ دووبارە حیساب دەکاتەوە (ڕێژەی تایبەتی تاکەکان دەپارێزرێن).',
+                    'commission_fixed_info'.tr(),
                     style: AdminUi.subtitle.copyWith(fontSize: 11),
                   ),
                 ),
@@ -1571,11 +1597,11 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                         : const Icon(Iconsax.tick_circle, size: 20, color: Colors.white),
                     const SizedBox(width: 8),
-                    const Flexible(
+                    Flexible(
                       child: Text(
-                        'پاشەکەوتکردنی ڕێژەکان',
+                        'commission_save_amounts'.tr(),
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontFamily: 'Rabar', fontSize: 15, height: 1.5, color: Colors.white),
+                        style: const TextStyle(fontFamily: 'Rabar', fontSize: 15, height: 1.5, color: Colors.white),
                       ),
                     ),
                   ],
@@ -1594,11 +1620,11 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'ڕێژەی تایبەت بۆ پەرستار و تاقیگەکان',
+                      'commission_custom_providers_title'.tr(),
                       style: AdminUi.title.copyWith(fontSize: 13),
                     ),
                     Text(
-                      'دیاریکردنی ڕێژەی جیاواز بۆ هەر کەسێک (${customProviders.length})',
+                      'commission_custom_providers_sub'.tr(args: ['${customProviders.length}']),
                       style: AdminUi.subtitle.copyWith(fontSize: 10.5),
                     ),
                   ],
@@ -1634,7 +1660,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                 border: Border.all(color: AppColors.getBorder(context)),
               ),
               child: Text(
-                'هێشتا هیچ ڕێژەیەکی تایبەت بۆ پەرستار یان تاقیگەیەک زیاد نەکراوە. کلیک لە "زیادکردن" بکە بۆ دیاریکردنی ڕێژەی تایبەت.',
+                'commission_custom_providers_empty'.tr(),
                 style: AdminUi.subtitle.copyWith(fontSize: 11),
               ),
             )
@@ -1672,7 +1698,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           Text(
-                            '${isLab ? 'تاقیگە' : 'پەرستار'} • بنەڕەتی: ${_fmtRate(p['category_rate'] ?? 0)}%',
+                            '${isLab ? 'تاقیگە' : 'پەرستار'} • ${'commission_default_badge'.tr(args: [_fmtPerOrder(p['category_rate'] ?? 0)])}',
                             style: AdminUi.subtitle.copyWith(fontSize: 10.5),
                           ),
                         ],
@@ -1685,7 +1711,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Text(
-                        '${_fmtRate(p['rate'])}%',
+                        _fmtPerOrder(p['rate']),
                         style: const TextStyle(
                           fontFamily: 'Rabar',
                           fontSize: 12,
@@ -1757,8 +1783,8 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(color: _green.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-                      child: Text('${_fmtRate(b['rate'])}%',
-                          style: const TextStyle(fontFamily: 'Rabar', fontSize: 12, fontWeight: FontWeight.bold, color: _green)),
+                      child: Text(_fmtPerOrder(b['rate']),
+                          style: const TextStyle(fontFamily: 'Rabar', fontSize: 11.5, fontWeight: FontWeight.bold, color: _green)),
                     ),
                   ],
                 ),
@@ -1846,7 +1872,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
             children: [
               filterPill('all', 'هەمووی (${_providers.length})'),
               const SizedBox(width: 8),
-              filterPill('custom', 'ڕێژەی تایبەت ($customCount)'),
+              filterPill('custom', 'commission_filter_custom'.tr(args: ['$customCount'])),
               const SizedBox(width: 8),
               filterPill('nursing', 'پەرستاری ماڵەوە ($nursingCount)'),
               const SizedBox(width: 8),
@@ -1973,41 +1999,73 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                                     .withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(20),
                               ),
-                              child: Text(
-                                p['has_custom_rate'] == true
-                                    ? 'تایبەت: ${_fmtRate(p['rate'])}%'
-                                    : '${_fmtRate(p['rate'])}%',
-                                style: TextStyle(
-                                  fontFamily: 'Rabar',
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: p['has_custom_rate'] == true
-                                      ? const Color(0xFF4F46E5)
-                                      : _green,
+                                child: Text(
+                                  p['has_custom_rate'] == true
+                                      ? 'commission_custom_badge'.tr(args: [_fmtPerOrder(p['rate'])])
+                                      : _fmtPerOrder(p['rate']),
+                                  style: TextStyle(
+                                    fontFamily: 'Rabar',
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: p['has_custom_rate'] == true
+                                        ? const Color(0xFF4F46E5)
+                                        : _green,
+                                  ),
                                 ),
                               ),
-                            ),
-                            if (p['id'] != null) ...[
-                              const SizedBox(width: 4),
-                              IconButton(
-                                tooltip: 'دەسکاریکردنی ڕێژە',
-                                onPressed: () => _openProviderRateSheet(initialProvider: p),
-                                icon: const Icon(Iconsax.edit_2, size: 17, color: Color(0xFF2563EB)),
-                                visualDensity: VisualDensity.compact,
-                              ),
+                              if (p['id'] != null) ...[
+                                const SizedBox(width: 4),
+                                IconButton(
+                                  tooltip: 'commission_edit_tooltip'.tr(),
+                                  onPressed: () => _openProviderRateSheet(initialProvider: p),
+                                  icon: const Icon(Iconsax.edit_2, size: 17, color: Color(0xFF2563EB)),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ],
                             ],
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            _breakdownCell('کۆی داهات', total, AdminUi.title.color!),
-                            _breakdownCell('کۆمیشن', comm, _green),
-                            _breakdownCell('پشکی پێشکەشکار', net, const Color(0xFF3B82F6)),
-                          ],
-                        ),
-                      ],
-                    ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              _breakdownCell('کۆی داهات', total, AdminUi.title.color!),
+                              _breakdownCell('کۆمیشن', comm, _green),
+                              _breakdownCell('پشکی پێشکەشکار', net, const Color(0xFF3B82F6)),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: AppColors.getBackground(context),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: AppColors.getBorder(context)),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    'commission_work_formula'.tr(
+                                      args: ['$orders', _formatIqd(_num(p['rate']))],
+                                    ),
+                                    style: AdminUi.subtitle.copyWith(fontSize: 11),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                Text(
+                                  _formatIqd(comm),
+                                  style: const TextStyle(
+                                    fontFamily: 'Rabar',
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: _green,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                   ),
                 ),
               ),
@@ -2073,7 +2131,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                     children: [
                       Text(provider['name']?.toString() ?? '', style: AdminUi.title),
                       Text(
-                        '${isLab ? 'تاقیگە' : 'پەرستاری ماڵەوە'} • ڕێژە: ${_fmtRate(provider['rate'])}%${provider['has_custom_rate'] == true ? ' (تایبەت)' : ''} • ${orders.length} داواکاری',
+                        '${isLab ? 'تاقیگە' : 'پەرستاری ماڵەوە'} • ${_fmtPerOrder(provider['rate'])}${provider['has_custom_rate'] == true ? ' (${'commission_filter_custom'.tr(args: ['']).replaceAll(' ()', '')})' : ''} • ${'commission_work_count'.tr(args: ['${orders.length}'])}',
                         style: AdminUi.subtitle.copyWith(fontSize: 11.5),
                       ),
                     ],
@@ -2094,8 +2152,8 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                       icon: const Icon(Iconsax.edit_2, size: 16),
                       label: Text(
                         provider['has_custom_rate'] == true
-                            ? 'دەسکاریکردنی ڕێژە (${_fmtRate(provider['rate'])}%)'
-                            : 'دیاریکردنی ڕێژەی تایبەت',
+                            ? 'commission_edit_custom_btn'.tr(args: [_formatIqd(_num(provider['rate']))])
+                            : 'commission_set_custom_btn'.tr(),
                         style: const TextStyle(fontFamily: 'Rabar', fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                       style: OutlinedButton.styleFrom(
@@ -2167,7 +2225,11 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                     final dateStr = dt != null
                         ? TimeFormatUtils.format12DateTime(dt.toIso8601String())
                         : '-';
-                    final orderRate = _fmtRate(o['commission_rate'] ?? provider['rate']);
+                    final orderFee = _num(o['commission_rate'] ?? provider['rate']);
+                    final isLegacyPercent = (o['commission_type']?.toString() ?? 'fixed') == 'percent';
+                    final orderCommLabel = isLegacyPercent
+                        ? 'commission_order_fee_label'.tr(args: ['${_fmtRate(orderFee)}%'])
+                        : 'commission_order_fee_label'.tr(args: [_formatIqd(orderFee)]);
                     return Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -2193,7 +2255,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                           Row(
                             children: [
                               _breakdownCell('نرخ', _num(o['total_price']), AdminUi.title.color!),
-                              _breakdownCell('کۆمیشن ($orderRate%)', _num(o['commission_amount']), _green),
+                              _breakdownCell(orderCommLabel, _num(o['commission_amount']), _green),
                               _breakdownCell('پشکی پێشکەشکار', _num(o['provider_net']), const Color(0xFF3B82F6)),
                             ],
                           ),
@@ -2266,19 +2328,19 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
         const SizedBox(width: 8),
         Expanded(child: Text(title, style: AdminUi.title.copyWith(fontSize: 13.5, fontWeight: FontWeight.w600))),
         SizedBox(
-          width: 96,
+          width: 132,
           child: TextField(
             controller: ctrl,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,3}(\.\d{0,2})?'))],
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,8}(\.\d{0,2})?'))],
             textAlign: TextAlign.center,
             style: AdminUi.title.copyWith(fontSize: 15),
             decoration: InputDecoration(
               isDense: true,
               filled: true,
               fillColor: fill,
-              suffixText: '%',
-              suffixStyle: AdminUi.subtitle,
+              suffixText: 'currency_iqd'.tr(),
+              suffixStyle: AdminUi.subtitle.copyWith(fontSize: 11),
               contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
               focusedBorder: OutlineInputBorder(
