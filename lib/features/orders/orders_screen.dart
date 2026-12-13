@@ -6,6 +6,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../core/utils/currency.dart';
+import '../../core/utils/date_format_utils.dart';
 import '../../core/providers/order_provider.dart';
 import '../../core/widgets/shimmer_loading_list.dart';
 import 'order_details_screen.dart';
@@ -584,7 +585,10 @@ class OrdersScreenState extends State<OrdersScreen> {
                             ),
                           ),
                         Text(
-                          '${order.date.day}/${order.date.month}/${order.date.year} • ${DateFormat('hh:mm a', 'en').format(order.date)}',
+                          DateFormatUtils.formatDateTime12(
+                            order.date,
+                            localeCode: context.locale.languageCode,
+                          ),
                           style: _kStyle(
                             color: const Color(0xFF94A3B8),
                             fontSize: 11.5,

@@ -74,6 +74,71 @@ class AppTheme {
           thickness: 1,
           space: 0,
         ),
+        datePickerTheme: DatePickerThemeData(
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          backgroundColor: AppColors.surfaceLight,
+          rangePickerElevation: 0,
+          rangePickerShadowColor: Colors.transparent,
+          rangePickerSurfaceTintColor: Colors.transparent,
+          rangePickerBackgroundColor: AppColors.surfaceLight,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: const BorderSide(color: AppColors.cardBorderLight),
+          ),
+          headerHeadlineStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+          ),
+          headerHelpStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+          weekdayStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textMedium,
+          ),
+          dayStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+          yearStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        timePickerTheme: TimePickerThemeData(
+          elevation: 0,
+          backgroundColor: AppColors.surfaceLight,
+          dialBackgroundColor: AppColors.surfaceLightSecondary,
+          hourMinuteColor: AppColors.surfaceLightSecondary,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: const BorderSide(color: AppColors.cardBorderLight),
+          ),
+          helpTextStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+          hourMinuteTextStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 36,
+            fontWeight: FontWeight.bold,
+          ),
+          dayPeriodTextStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
       );
 
   static ThemeData get dark => ThemeData(
@@ -144,6 +209,71 @@ class AppTheme {
           color: AppColors.dividerDark,
           thickness: 1,
           space: 0,
+        ),
+        datePickerTheme: DatePickerThemeData(
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          backgroundColor: AppColors.surfaceDark,
+          rangePickerElevation: 0,
+          rangePickerShadowColor: Colors.transparent,
+          rangePickerSurfaceTintColor: Colors.transparent,
+          rangePickerBackgroundColor: AppColors.surfaceDark,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: const BorderSide(color: AppColors.cardBorderDark),
+          ),
+          headerHeadlineStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+          ),
+          headerHelpStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+          weekdayStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textMediumDarkBg,
+          ),
+          dayStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+          yearStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        timePickerTheme: TimePickerThemeData(
+          elevation: 0,
+          backgroundColor: AppColors.surfaceDark,
+          dialBackgroundColor: AppColors.surfaceDarkSecondary,
+          hourMinuteColor: AppColors.surfaceDarkSecondary,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: const BorderSide(color: AppColors.cardBorderDark),
+          ),
+          helpTextStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+          hourMinuteTextStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 36,
+            fontWeight: FontWeight.bold,
+          ),
+          dayPeriodTextStyle: const TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       );
 }

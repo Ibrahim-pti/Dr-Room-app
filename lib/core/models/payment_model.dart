@@ -1,5 +1,6 @@
-import 'package:intl/intl.dart';
 import '../utils/currency.dart';
+import '../utils/date_format_utils.dart';
+import '../utils/time_format_utils.dart';
 
 class PaymentMethod {
   final String id;
@@ -127,8 +128,22 @@ class Transaction {
   };
 
   String get formattedAmount => Currency.format(amount);
-  String get formattedDate => DateFormat('MMM dd, yyyy').format(createdAt);
-  String get formattedTime => DateFormat('hh:mm a').format(createdAt);
+
+  String formattedDateFor(String localeCode) =>
+      DateFormatUtils.formatShortDate(createdAt, localeCode: localeCode);
+
+  String formattedTimeFor(String localeCode) =>
+      TimeFormatUtils.format12HourMinute(
+        createdAt.hour,
+        createdAt.minute,
+        localeCode: localeCode,
+      );
+
+  String formattedDateTimeFor(String localeCode) =>
+      '${formattedDateFor(localeCode)} • ${formattedTimeFor(localeCode)}';
+
+  String get formattedDate => formattedDateFor('ckb');
+  String get formattedTime => formattedTimeFor('ckb');
 }
 
 enum TransactionStatus {

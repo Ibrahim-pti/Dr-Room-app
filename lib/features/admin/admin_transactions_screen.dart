@@ -6,6 +6,7 @@ import 'package:intl/intl.dart' as intl;
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/date_format_utils.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 import 'services/statement_pdf_service.dart';
@@ -695,7 +696,10 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
     final providerName = _providerName(order);
     final dt = _recordDate(tx);
     final dateStr = dt != null
-        ? '${intl.DateFormat('yyyy-MM-dd').format(dt)}  •  ${intl.DateFormat('hh:mm a').format(dt)}'
+        ? DateFormatUtils.formatDateTime12(
+            dt,
+            localeCode: Localizations.localeOf(context).languageCode,
+          )
         : '';
 
     final sColor = switch (status) {
@@ -2116,7 +2120,10 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
 
     final dt = _recordDate(tx);
     final dateStr = dt != null
-        ? '${intl.DateFormat('yyyy-MM-dd').format(dt)} • ${intl.DateFormat('hh:mm a').format(dt)}'
+        ? DateFormatUtils.formatDateTime12(
+            dt,
+            localeCode: Localizations.localeOf(context).languageCode,
+          )
         : '';
 
     final metaParts = <String>[

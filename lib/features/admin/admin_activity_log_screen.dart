@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -58,13 +59,13 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
     (value: 'hid_review', label: 'شاردنەوەی کۆمێنت'),
   ];
 
-  static const _periodFilters = [
-    (value: 'all', label: 'هەموو کات'),
-    (value: 'today', label: 'ئەمڕۆ'),
-    (value: '7d', label: '٧ ڕۆژ'),
-    (value: 'month', label: 'ئەم مانگە'),
-    (value: 'last_month', label: 'مانگی ڕابردوو'),
-    (value: 'custom', label: 'بەرواری دیاریکراو'),
+  static const _periodFilterKeys = [
+    (value: 'all', key: 'period_all_time'),
+    (value: 'today', key: 'period_today'),
+    (value: '7d', key: 'period_7_days_short'),
+    (value: 'month', key: 'period_this_month'),
+    (value: 'last_month', key: 'period_last_month'),
+    (value: 'custom', key: 'period_custom_date'),
   ];
 
   /// Model class → Kurdish noun, so a row says *what kind* of thing changed.
@@ -374,10 +375,10 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
                 _buildSearch(isDark),
                 const SizedBox(height: 8),
                 _chipRow(
-                  _periodFilters.map((f) {
+                  _periodFilterKeys.map((f) {
                     final label = f.value == 'custom' && _customRange != null && _period == 'custom'
                         ? '${intl.DateFormat('MM/dd').format(_customRange!.start)} - ${intl.DateFormat('MM/dd').format(_customRange!.end)}'
-                        : f.label;
+                        : f.key.tr();
                     return (
                       label: label,
                       selected: _period == f.value,
@@ -753,8 +754,8 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
               const Divider(height: 1),
               line('ستاف', (log['user_name'] ?? 'سیستەم').toString()),
               line('ڕۆڵ', _roleName(log['user_role'])),
-              line('بەروار', created == null ? '' : intl.DateFormat('yyyy/MM/dd').format(created)),
-              line('کاتژمێر', created == null ? '' : intl.DateFormat('HH:mm:ss').format(created)),
+              line('period_date'.tr(), created == null ? '' : intl.DateFormat('yyyy/MM/dd').format(created)),
+              line('period_time'.tr(), created == null ? '' : intl.DateFormat('HH:mm:ss').format(created)),
               line('جۆری بابەت', _subjectName(log['subject_type'])),
               line('ناسنامەی تۆمار', (log['subject_id'] ?? '').toString()),
               line('IP', (log['ip_address'] ?? '').toString()),

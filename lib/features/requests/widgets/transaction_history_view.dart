@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../core/utils/currency.dart';
 import '../../../core/utils/api_client.dart';
+import '../../../core/utils/date_format_utils.dart';
 import '../../../core/providers/order_provider.dart';
 import '../../../core/providers/appointment_provider.dart';
 import '../../../core/models/appointment_model.dart';
@@ -425,7 +426,10 @@ class TransactionHistoryViewState extends State<TransactionHistoryView> {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          DateFormat('yyyy/MM/dd • hh:mm a').format(order.date),
+                          DateFormatUtils.formatDateTime12(
+                            order.date,
+                            localeCode: context.locale.languageCode,
+                          ),
                           style: _kStyle(
                             color: isDark
                                 ? const Color(0xFF94A3B8)
@@ -605,7 +609,9 @@ class TransactionHistoryViewState extends State<TransactionHistoryView> {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          appointment.formattedDateTime,
+                          appointment.formattedDateTimeFor(
+                            context.locale.languageCode,
+                          ),
                           style: _kStyle(
                             color: isDark
                                 ? const Color(0xFF94A3B8)

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -431,8 +432,8 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen>
                 Expanded(
                   child: Text(
                     expiresAt != null
-                        ? 'بەرواری بەسەرچوون: ${intl.DateFormat('yyyy/MM/dd').format(expiresAt!)}'
-                        : 'بەرواری بەسەرچوون (ئارەزوومەندانە)',
+                        ? 'coupon_expiry_date'.tr(args: [intl.DateFormat('yyyy/MM/dd').format(expiresAt!)])
+                        : 'coupon_expiry_date_optional'.tr(),
                     style: TextStyle(
                       fontFamily: 'Rabar',
                       fontSize: 13,
@@ -1333,19 +1334,19 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen>
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _dateChip('all', 'هەموو کاتەکان'),
+                _dateChip('all', 'period_all_periods'.tr()),
                 const SizedBox(width: 8),
-                _dateChip('today', 'ئەمڕۆ'),
+                _dateChip('today', 'period_today'.tr()),
                 const SizedBox(width: 8),
-                _dateChip('7d', '٧ ڕۆژی ڕابردوو'),
+                _dateChip('7d', 'period_last_7_days'.tr()),
                 const SizedBox(width: 8),
-                _dateChip('month', 'ئەم مانگە'),
+                _dateChip('month', 'period_this_month'.tr()),
                 const SizedBox(width: 8),
                 _dateChip(
                   'custom',
                   _datePreset == 'custom' && _customDateRange != null
                       ? '${intl.DateFormat('MM/dd').format(_customDateRange!.start)} - ${intl.DateFormat('MM/dd').format(_customDateRange!.end)}'
-                      : 'بەرواری دیاریکراو',
+                      : 'period_custom_date'.tr(),
                   onTap: _pickCustomDateRange,
                 ),
               ],

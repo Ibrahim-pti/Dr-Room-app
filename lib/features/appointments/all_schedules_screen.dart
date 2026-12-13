@@ -274,7 +274,9 @@ class AllSchedulesScreenState extends State<AllSchedulesScreen> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          appointment.formattedDate,
+                          appointment.formattedDateFor(
+                            context.locale.languageCode,
+                          ),
                           style: _kStyle(
                             color: isDark
                                 ? Colors.white70
@@ -294,7 +296,9 @@ class AllSchedulesScreenState extends State<AllSchedulesScreen> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          appointment.formattedTime,
+                          appointment.formattedTimeFor(
+                            context.locale.languageCode,
+                          ),
                           style: _kStyle(
                             color: isDark
                                 ? Colors.white70

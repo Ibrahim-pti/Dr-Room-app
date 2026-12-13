@@ -10,7 +10,9 @@ import 'package:provider/provider.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/date_format_utils.dart';
 import '../../core/utils/live_route_service.dart';
+import '../../core/utils/time_format_utils.dart';
 import '../../core/providers/order_provider.dart';
 import 'widgets/order_progress_timeline.dart';
 
@@ -1401,7 +1403,11 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                     _buildDetailRow(
                       context,
                       'order_time'.tr(),
-                      DateFormat('hh:mm a', 'en').format(_currentOrder.date),
+                      TimeFormatUtils.format12HourMinute(
+                        _currentOrder.date.hour,
+                        _currentOrder.date.minute,
+                        localeCode: context.locale.languageCode,
+                      ),
                       isDark: isDark,
                     ),
                     if (_currentOrder.scheduledAt != null) ...[
@@ -1412,8 +1418,11 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                       ),
                       _buildDetailRow(
                         context,
-                        'کاتی سەردانی دیاریکراو',
-                        DateFormat('yyyy-MM-dd • HH:mm', 'en').format(_currentOrder.scheduledAt!),
+                        'scheduled_visit_time'.tr(),
+                        DateFormatUtils.formatDateTime12(
+                          _currentOrder.scheduledAt!,
+                          localeCode: context.locale.languageCode,
+                        ),
                         isDark: isDark,
                       ),
                     ],

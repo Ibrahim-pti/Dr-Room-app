@@ -7,6 +7,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:easy_localization/easy_localization.dart';
 
+import '../../core/utils/date_format_utils.dart';
 import 'services/ai_clinical_service.dart';
 
 class AiSymptomCheckerScreen extends StatefulWidget {
@@ -492,9 +493,10 @@ class _AiSymptomCheckerScreenState extends State<AiSymptomCheckerScreen>
           );
           return;
         }
-        realResult['date'] = DateFormat(
-          'yyyy-MM-dd hh:mm a',
-        ).format(DateTime.now());
+        realResult['date'] = DateFormatUtils.formatDateTime12(
+          DateTime.now(),
+          localeCode: context.locale.languageCode,
+        );
 
         setState(() {
           _analysisStep = 3;
@@ -564,9 +566,10 @@ class _AiSymptomCheckerScreenState extends State<AiSymptomCheckerScreen>
           );
           return;
         }
-        realResult['date'] = DateFormat(
-          'yyyy-MM-dd hh:mm a',
-        ).format(DateTime.now());
+        realResult['date'] = DateFormatUtils.formatDateTime12(
+          DateTime.now(),
+          localeCode: currentLang,
+        );
 
         setState(() {
           _analysisStep = 3;

@@ -2128,7 +2128,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
         (period['label'] ??
                 finance['selected_day_label'] ??
                 finance['selected_month_label'] ??
-                'هەموو مانگەکان')
+                'period_all_months'.tr())
             .toString();
     final periodDeliveries =
         int.tryParse(

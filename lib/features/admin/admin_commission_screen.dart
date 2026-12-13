@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection, DateFormat, NumberFormat;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -8,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/date_format_utils.dart';
 import '../../core/utils/time_format_utils.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
@@ -78,13 +80,16 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
         'day' => DateFormat('yyyy/MM/dd').format(_selectedDay),
         'range' =>
           '${DateFormat('yyyy/MM/dd').format(_dateRange.start)} - ${DateFormat('yyyy/MM/dd').format(_dateRange.end)}',
-        _ => '${_period.month.toString().padLeft(2, '0')} / ${_period.year}',
+        _ => DateFormatUtils.formatMonthYear(
+            _period,
+            localeCode: context.locale.languageCode,
+          ),
       };
 
   String get _periodContextLabel => switch (_periodMode) {
-        'day' => 'بەرواری $_periodLabel',
-        'range' => 'ماوەی $_periodLabel',
-        _ => 'مانگی $_periodLabel',
+        'day' => 'period_day_prefix'.tr(args: [_periodLabel]),
+        'range' => 'period_range_prefix'.tr(args: [_periodLabel]),
+        _ => 'period_month_prefix'.tr(args: [_periodLabel]),
       };
 
   bool get _isCurrentMonth {
@@ -1286,9 +1291,9 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
               ),
               child: Row(
                 children: [
-                  modeTab('month', 'مانگانە', Iconsax.calendar_1),
-                  modeTab('day', 'ڕۆژانە', Iconsax.sun_1),
-                  modeTab('range', 'بەروار', Iconsax.calendar_edit),
+                  modeTab('month', 'period_monthly'.tr(), Iconsax.calendar_1),
+                  modeTab('day', 'period_daily'.tr(), Iconsax.sun_1),
+                  modeTab('range', 'period_date'.tr(), Iconsax.calendar_edit),
                 ],
               ),
             ),
@@ -1299,14 +1304,16 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                   IconButton(
                     onPressed: _isLoading ? null : () => _shiftMonth(-1),
                     icon: const Icon(Icons.chevron_right_rounded),
-                    tooltip: 'مانگی پێشوو',
+                    tooltip: 'period_prev_month'.tr(),
                   ),
                   Expanded(
                     child: Column(
                       children: [
                         Text(_periodLabel, style: AdminUi.title),
                         Text(
-                          _isCurrentMonth ? 'مانگی ئێستا' : 'مانگی ڕابردوو',
+                          _isCurrentMonth
+                              ? 'period_current_month'.tr()
+                              : 'period_last_month'.tr(),
                           style: AdminUi.subtitle.copyWith(fontSize: 11),
                         ),
                       ],
@@ -1315,7 +1322,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                   IconButton(
                     onPressed: _isLoading || _isCurrentMonth ? null : () => _shiftMonth(1),
                     icon: const Icon(Icons.chevron_left_rounded),
-                    tooltip: 'مانگی دواتر',
+                    tooltip: 'period_next_month'.tr(),
                   ),
                 ],
               )
@@ -1325,7 +1332,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                   IconButton(
                     onPressed: _isLoading ? null : () => _shiftDay(-1),
                     icon: const Icon(Icons.chevron_right_rounded),
-                    tooltip: 'ڕۆژی پێشوو',
+                    tooltip: 'period_prev_day'.tr(),
                   ),
                   Expanded(
                     child: GestureDetector(
@@ -1342,10 +1349,10 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                           ),
                           Text(
                             _isToday
-                                ? 'ئەمڕۆ • کلیک بکە بۆ گۆڕینی ڕۆژ'
+                                ? 'period_today_tap_change_day'.tr()
                                 : (_isYesterday
-                                    ? 'دوێنێ • کلیک بکە بۆ گۆڕینی ڕۆژ'
-                                    : 'کلیک بکە بۆ گۆڕینی ڕۆژ'),
+                                    ? 'period_yesterday_tap_change_day'.tr()
+                                    : 'period_tap_change_day'.tr()),
                             style: AdminUi.subtitle.copyWith(fontSize: 11),
                           ),
                         ],
@@ -1355,7 +1362,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                   IconButton(
                     onPressed: _isLoading || _isToday ? null : () => _shiftDay(1),
                     icon: const Icon(Icons.chevron_left_rounded),
-                    tooltip: 'ڕۆژی دواتر',
+                    tooltip: 'period_next_day'.tr(),
                   ),
                 ],
               ),
@@ -1363,19 +1370,19 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  quickDayChip('ئەمڕۆ', _isToday, () {
+                  quickDayChip('period_today'.tr(), _isToday, () {
                     final now = DateTime.now();
                     setState(() => _selectedDay = DateTime(now.year, now.month, now.day));
                     _load();
                   }),
                   const SizedBox(width: 8),
-                  quickDayChip('دوێنێ', _isYesterday, () {
+                  quickDayChip('period_yesterday'.tr(), _isYesterday, () {
                     final y = DateTime.now().subtract(const Duration(days: 1));
                     setState(() => _selectedDay = DateTime(y.year, y.month, y.day));
                     _load();
                   }),
                   const SizedBox(width: 8),
-                  quickDayChip('هەڵبژاردنی ڕۆژ', !_isToday && !_isYesterday, _pickSingleDay),
+                  quickDayChip('period_pick_day'.tr(), !_isToday && !_isYesterday, _pickSingleDay),
                 ],
               ),
             ] else
@@ -1394,7 +1401,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                           children: [
                             Text(_periodLabel, style: AdminUi.title),
                             Text(
-                              'کلیک بکە بۆ دیاریکردنی نێوان دوو بەروار',
+                              'period_pick_date_range'.tr(),
                               style: AdminUi.subtitle.copyWith(fontSize: 11),
                             ),
                           ],
@@ -1406,9 +1413,9 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
                           color: _green.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Text(
-                          'گۆڕین',
-                          style: TextStyle(
+                        child: Text(
+                          'period_change'.tr(),
+                          style: const TextStyle(
                             fontFamily: 'Rabar',
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,

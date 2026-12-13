@@ -1,8 +1,9 @@
 import 'package:dr_room/core/utils/api_client.dart';
-import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 
 import '../utils/currency.dart';
+import '../utils/date_format_utils.dart';
+import '../utils/time_format_utils.dart';
 
 /// Mirrors the `doctors` table as returned by `GET /api/doctors`.
 ///
@@ -205,10 +206,22 @@ class Appointment {
       ? null
       : ApiClient.getImageUrl(doctorImagePath!);
 
-  String get formattedDate =>
-      DateFormat('MMM dd, yyyy').format(appointmentDate);
-  String get formattedTime => DateFormat('hh:mm a').format(appointmentDate);
-  String get formattedDateTime => '$formattedDate • $formattedTime';
+  String formattedDateFor(String localeCode) =>
+      DateFormatUtils.formatShortDate(appointmentDate, localeCode: localeCode);
+
+  String formattedTimeFor(String localeCode) =>
+      TimeFormatUtils.format12HourMinute(
+        appointmentDate.hour,
+        appointmentDate.minute,
+        localeCode: localeCode,
+      );
+
+  String formattedDateTimeFor(String localeCode) =>
+      '${formattedDateFor(localeCode)} • ${formattedTimeFor(localeCode)}';
+
+  String get formattedDate => formattedDateFor('ckb');
+  String get formattedTime => formattedTimeFor('ckb');
+  String get formattedDateTime => formattedDateTimeFor('ckb');
   String get formattedFee => Currency.format(fee);
 
   bool get isUpcoming => appointmentDate.isAfter(DateTime.now());

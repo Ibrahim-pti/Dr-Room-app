@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/driver_earnings_pdf_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/date_format_utils.dart';
 import '../../core/utils/erbil_map_service.dart';
 import '../../core/utils/live_route_service.dart';
 import '../../core/utils/time_format_utils.dart';
@@ -2794,27 +2795,18 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     return intl.DateFormat('yyyy-MM-dd').format(today.subtract(const Duration(days: 1)));
   }
 
-  String _kurdishWeekday(DateTime dt) {
-    return switch (dt.weekday) {
-      DateTime.monday => 'دووشەممە',
-      DateTime.tuesday => 'سێشەممە',
-      DateTime.wednesday => 'چوارشەممە',
-      DateTime.thursday => 'پێنجشەممە',
-      DateTime.friday => 'هەینی',
-      DateTime.saturday => 'شەممە',
-      DateTime.sunday => 'یەکشەممە',
-      _ => '',
-    };
-  }
+  String _localeCode() =>
+      mounted ? Localizations.localeOf(context).languageCode : 'ckb';
 
-  String _formatKurdishDayLabel(String ymd) {
-    final dt = DateTime.tryParse(ymd);
-    if (dt == null) return ymd;
-    final base = '${_kurdishWeekday(dt)} · $ymd';
-    if (ymd == _baghdadTodayYmd()) return '$base (ئەمڕۆ)';
-    if (ymd == _baghdadYesterdayYmd()) return '$base (دوێنێ)';
-    return base;
-  }
+  String _kurdishWeekday(DateTime dt) =>
+      DateFormatUtils.weekdayName(dt.weekday, localeCode: _localeCode());
+
+  String _formatKurdishDayLabel(String ymd) => DateFormatUtils.formatDayLabel(
+        ymd,
+        localeCode: _localeCode(),
+        todayYmd: _baghdadTodayYmd(),
+        yesterdayYmd: _baghdadYesterdayYmd(),
+      );
 
   String? _orderDateYmd(dynamic order) {
     if (order is! Map) return null;
@@ -3415,7 +3407,14 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                     _stats['selected_day_label'] ??
                     _formatKurdishDayLabel(activeDay))
                 .toString())
-        : (period['label'] ?? _stats['selected_month_label'] ?? 'هەموو مانگەکان')
+        : (period['label'] ??
+                _stats['selected_month_label'] ??
+                switch (_localeCode()) {
+                  'kmr' => 'هەموو مەهان',
+                  'ar' => 'جميع الأشهر',
+                  'en' => 'All months',
+                  _ => 'هەموو مانگەکان',
+                })
             .toString();
 
     final periodDeliveries = useLocalDaySlice
@@ -3805,7 +3804,12 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'دواین سفرکردنەوەی پارەی کاش: ${intl.DateFormat('yyyy-MM-dd HH:mm').format(resetAt)}',
+                      '${switch (_localeCode()) {
+                        'kmr' => 'دوماهی سفرکرنا پارێ کاش:',
+                        'ar' => 'آخر تصفير للنقد:',
+                        'en' => 'Last cash reset:',
+                        _ => 'دواین سفرکردنەوەی پارەی کاش:',
+                      }} ${DateFormatUtils.formatDateTime12(resetAt, localeCode: _localeCode())}',
                       style: const TextStyle(
                         fontFamily: 'Rabar',
                         fontSize: 11.5,
@@ -4309,6 +4313,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                   (order['patient'] is Map) ? order['patient'] as Map : {};
               final orderNum =
                   (order['order_number'] ?? '#${order['id']}').toString();
+              final localeCode = Localizations.localeOf(context).languageCode;
               final deliveredAt = (order['delivered_at_display'] ?? '')
                   .toString()
                   .trim();
@@ -4322,7 +4327,10 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                       final parsed =
                           raw != null ? DateTime.tryParse(raw)?.toLocal() : null;
                       return parsed != null
-                          ? intl.DateFormat('yyyy-MM-dd HH:mm').format(parsed)
+                          ? DateFormatUtils.formatDateTime12(
+                              parsed,
+                              localeCode: localeCode,
+                            )
                           : '';
                     })();
               final weekday = weekdayRaw.isNotEmpty

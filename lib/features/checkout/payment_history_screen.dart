@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:provider/provider.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -197,7 +198,9 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${transaction.formattedDate} • ${transaction.formattedTime}',
+                  transaction.formattedDateTimeFor(
+                    context.locale.languageCode,
+                  ),
                   style: _kStyle(
                     color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                     fontSize: 11.5,
