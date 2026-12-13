@@ -23,16 +23,16 @@ use App\Http\Middleware\IsNurse;
 // Unified Staff Auth Routes
 Route::prefix('staff')->group(function () {
     Route::get('/login', [StaffAuthController::class, 'showLogin'])->name('staff.login');
-    Route::post('/login', [StaffAuthController::class, 'login']);
+    Route::post('/login', [StaffAuthController::class, 'login'])->middleware('throttle:20,1');
     
     Route::get('/register', [StaffAuthController::class, 'showRegister'])->name('staff.register');
-    Route::post('/register', [StaffAuthController::class, 'register']);
+    Route::post('/register', [StaffAuthController::class, 'register'])->middleware('throttle:20,1');
 
     // Password reset with Phone OTP
     Route::get('/forgot-password', [StaffPasswordResetController::class, 'showForgotForm'])->name('password.request');
-    Route::post('/forgot-password', [StaffPasswordResetController::class, 'sendOtp'])->name('password.email');
+    Route::post('/forgot-password', [StaffPasswordResetController::class, 'sendOtp'])->name('password.email')->middleware('throttle:20,1');
     Route::get('/reset-password', [StaffPasswordResetController::class, 'showForgotForm'])->name('password.reset');
-    Route::post('/reset-password', [StaffPasswordResetController::class, 'resetPassword'])->name('password.update');
+    Route::post('/reset-password', [StaffPasswordResetController::class, 'resetPassword'])->name('password.update')->middleware('throttle:10,1');
 
     Route::post('/logout', [StaffAuthController::class, 'logout'])->name('staff.logout')->middleware('auth');
     

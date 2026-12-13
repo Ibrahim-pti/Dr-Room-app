@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 
 class AuthController extends Controller
 {
@@ -81,7 +82,7 @@ class AuthController extends Controller
             return true;
         }
 
-        $apiKey = config('services.otpiq.key') ?: env('OTPIQ_API_KEY');
+        $apiKey = config('services.otpiq.key');
 
         $validProviders = ['auto', 'sms', 'whatsapp', 'telegram'];
         $chosenProvider = in_array(strtolower($provider), $validProviders)
@@ -410,15 +411,25 @@ class AuthController extends Controller
         ]);
 
         $normalizedPhone = $this->toLocalPhone($request->phone);
+        $rateKey = 'otp-verify:' . $normalizedPhone . '|' . $request->ip();
+        if (RateLimiter::tooManyAttempts($rateKey, 5)) {
+            return response()->json([
+                'message' => 'هەوڵی هەڵەت زۆرە، تکایە دوای چەند خولەکێک دووبارە هەوڵبدەرەوە.'
+            ], 429);
+        }
+
         $user = User::where('phone', $normalizedPhone)
             ->orWhere('phone', $request->phone)
             ->first();
 
-        if (!$user || $user->otp_code !== $request->otp_code || now()->gt($user->otp_expires_at)) {
+        if (!$user || !$user->otp_code || !hash_equals((string) $user->otp_code, (string) $request->otp_code) || ($user->otp_expires_at && now()->gt($user->otp_expires_at))) {
+            RateLimiter::hit($rateKey, 600);
             return response()->json([
                 'message' => 'کۆدەکە هەڵەیە یان بەسەرچووە'
             ], 400);
         }
+
+        RateLimiter::clear($rateKey);
 
         if ($user->status === 'pending') {
             return response()->json([
@@ -625,6 +636,14 @@ class AuthController extends Controller
         ]);
 
         $phone = $request->phone;
+        $normalizedPhone = $this->toLocalPhone($phone);
+        $rateKey = 'otp-reset:' . $normalizedPhone . '|' . $request->ip();
+        if (RateLimiter::tooManyAttempts($rateKey, 5)) {
+            return response()->json([
+                'message' => 'هەوڵی هەڵەت زۆرە، تکایە دوای چەند خولەکێک دووبارە هەوڵبدەرەوە.'
+            ], 429);
+        }
+
         $cleanPhone = preg_replace('/[^0-9]/', '', $phone);
         $user = User::where('phone', $phone)
             ->orWhere('phone', $cleanPhone)
@@ -633,6 +652,7 @@ class AuthController extends Controller
             ->first();
 
         if (!$user) {
+            RateLimiter::hit($rateKey, 600);
             return response()->json([
                 'message' => 'بەکارهێنەر نەدۆزرایەوە'
             ], 404);
@@ -644,12 +664,15 @@ class AuthController extends Controller
             && !app()->environment('production');
 
         if (!$isTest) {
-            if (!$user->otp_code || $user->otp_code !== $request->otp_code || now()->gt($user->otp_expires_at)) {
+            if (!$user->otp_code || !hash_equals((string) $user->otp_code, (string) $request->otp_code) || ($user->otp_expires_at && now()->gt($user->otp_expires_at))) {
+                RateLimiter::hit($rateKey, 600);
                 return response()->json([
                     'message' => 'کۆدەکە هەڵەیە یان بەسەرچووە'
                 ], 400);
             }
         }
+
+        RateLimiter::clear($rateKey);
 
         $user->password = Hash::make($request->password);
         $user->otp_code = null;

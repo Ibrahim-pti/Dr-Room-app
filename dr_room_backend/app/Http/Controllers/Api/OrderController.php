@@ -146,25 +146,86 @@ class OrderController extends Controller
                 $patientDetails['service_fee'] = $serviceFee;
             }
 
+            // Authoritative server-side item pricing whenever items reference catalog entities
+            $serviceTypeLower = strtolower(trim((string) $request->service_type));
+            $resolvedItems = [];
+            $computedSubtotal = 0.0;
+
+            foreach ($request->items as $item) {
+                $qty = max(1, (int) ($item['quantity'] ?? 1));
+                $extra = is_array($item['extra_data'] ?? null) ? $item['extra_data'] : [];
+                $resolvedPrice = max(0.0, (float) $item['price']);
+
+                if ($serviceTypeLower === 'pharmacy' && is_numeric($item['id'] ?? null)) {
+                    $med = \App\Models\Medication::find((int) $item['id']);
+                    if ($med) {
+                        if ($assignedPharmacyId && (int) $med->user_id !== (int) $assignedPharmacyId) {
+                            DB::rollBack();
+                            return response()->json(['message' => 'دەرمانێکی هەڵبژێردراو سەر بەم دەرمانخانەیە نییە'], 422);
+                        }
+                        $boxPrice = max(0.0, (float) $med->price);
+                        $unit = (string) ($extra['unit'] ?? 'پاکەت');
+                        if ($unit !== 'پاکەت' && $boxPrice > 0) {
+                            $divisor = $boxPrice > 2500 ? 3.0 : 2.0;
+                            $piece = round(($boxPrice / $divisor) / 250.0) * 250.0;
+                            $resolvedPrice = max(min(500.0, $boxPrice), min($piece, $boxPrice));
+                        } else {
+                            $resolvedPrice = $boxPrice;
+                        }
+                    }
+                } elseif (str_contains($serviceTypeLower, 'lab')) {
+                    $itemKind = strtolower((string) ($extra['type'] ?? ''));
+                    if ($itemKind === 'package') {
+                        $pkgId = $extra['package_id'] ?? (is_numeric($item['id'] ?? null) ? (int) $item['id'] : null);
+                        if ($pkgId && ($pkg = \App\Models\LabPackage::find((int) $pkgId))) {
+                            $resolvedPrice = max(0.0, (float) $pkg->price);
+                        }
+                    } else {
+                        $testId = $extra['test_id'] ?? (is_numeric($item['id'] ?? null) ? (int) $item['id'] : null);
+                        if ($testId && ($test = \App\Models\LabTest::find((int) $testId))) {
+                            $resolvedPrice = max(0.0, (float) $test->price);
+                        }
+                    }
+                }
+
+                $computedSubtotal += ($resolvedPrice * $qty);
+                $resolvedItems[] = [
+                    'id' => $item['id'] ?? null,
+                    'name' => $item['name'],
+                    'price' => $resolvedPrice,
+                    'quantity' => $qty,
+                    'extra_data' => $extra,
+                ];
+            }
+
+            $computedSubtotal = round($computedSubtotal, 2);
+            $extraFee = max(0.0, (float) $request->extra_fee);
+            if ($serviceTypeLower === 'pharmacy' && $assignedPharmacyId) {
+                $pharmacyDeliveryFee = \App\Models\Pharmacy::where('user_id', $assignedPharmacyId)->value('delivery_fee');
+                if ($pharmacyDeliveryFee !== null && (float) $pharmacyDeliveryFee > 0) {
+                    $extraFee = max($extraFee, (float) $pharmacyDeliveryFee);
+                }
+            }
+
             // Coupon & Commission Calculations (with row lock to prevent usage_limit race)
             $couponCode = $request->coupon_code ? strtoupper(trim($request->coupon_code)) : null;
-            $discountAmount = max(0.0, (float) ($request->discount_amount ?? 0));
-            $effectiveTotal = max(0.0, round((float) $request->total_price, 2));
+            $discountAmount = 0.0;
             if ($couponCode) {
                 $coupon = \App\Models\Coupon::where('code', $couponCode)->lockForUpdate()->first();
                 if (!$coupon) {
                     DB::rollBack();
                     return response()->json(['message' => 'کۆدی داشکاندن نادروستە یان بوونی نییە'], 422);
                 }
-                $couponCheck = $coupon->isValidFor((float) $request->subtotal);
+                $couponCheck = $coupon->isValidFor($computedSubtotal);
                 if (!$couponCheck['valid']) {
                     DB::rollBack();
                     return response()->json(['message' => $couponCheck['message']], 422);
                 }
                 $discountAmount = (float) $couponCheck['discount'];
-                $effectiveTotal = max(0.0, round((float) $request->subtotal + (float) $request->extra_fee + $serviceFee - $discountAmount, 2));
                 $coupon->increment('used_count');
             }
+
+            $effectiveTotal = max(0.0, round($computedSubtotal + $extraFee + $serviceFee - $discountAmount, 2));
 
             // Scheduled slot check (lab & nursing). Rejects when the slot is already full.
             $scheduledAt = null;
@@ -216,8 +277,8 @@ class OrderController extends Controller
             $orderData = [
                 'patient_id' => Auth::id(),
                 'service_type' => $request->service_type,
-                'subtotal' => $request->subtotal,
-                'extra_fee' => $request->extra_fee,
+                'subtotal' => $computedSubtotal,
+                'extra_fee' => $extraFee,
                 'total_price' => $effectiveTotal,
                 'coupon_code' => $couponCode,
                 'discount_amount' => $discountAmount,
@@ -267,7 +328,7 @@ class OrderController extends Controller
 
             $order = Order::create($orderData);
 
-            foreach ($request->items as $item) {
+            foreach ($resolvedItems as $item) {
                 OrderItem::create([
                     'order_id' => $order->id,
                     'item_id' => $item['id'] ?? null,

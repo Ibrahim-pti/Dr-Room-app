@@ -157,7 +157,7 @@ class _LoginScreenState extends State<LoginScreen> {
         final data = jsonDecode(res.body);
         if (data is Map && data['direct_login'] == true && data['access_token'] != null) {
           final user = data['user'] is Map ? data['user'] as Map : {};
-          final role = (user['role'] ?? 'driver').toString();
+          final role = (user['role'] ?? 'patient').toString();
 
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString('auth_token', data['access_token'].toString());

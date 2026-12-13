@@ -19,7 +19,16 @@ class HasPermission
             return response()->json(['message' => 'دەسەڵاتت نییە بۆ ئەم بەشە.'], 403);
         }
 
-        if (!$user->hasPermission($permission)) {
+        $required = array_filter(array_map('trim', explode('|', $permission)));
+        $hasAny = false;
+        foreach ($required as $perm) {
+            if ($user->hasPermission($perm)) {
+                $hasAny = true;
+                break;
+            }
+        }
+
+        if (!$hasAny) {
             return response()->json([
                 'message' => 'دەسەڵاتی پێویستت نییە بۆ ئەم کارە.',
                 'required_permission' => $permission,

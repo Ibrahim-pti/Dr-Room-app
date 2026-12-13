@@ -10,15 +10,21 @@ use Illuminate\Http\Request;
 
 class AdminPatientController extends Controller
 {
+    private const NON_PATIENT_ROLES = ['admin', 'staff', 'moderator', 'doctor', 'nurse', 'lab', 'pharmacy', 'xray', 'driver'];
+
+    private function patientQuery()
+    {
+        return User::where(function ($q) {
+            $q->whereNull('role')->orWhereNotIn('role', self::NON_PATIENT_ROLES);
+        });
+    }
+
     /**
      * List all registered patients with search, filter, and quick stats
      */
     public function index(Request $request)
     {
-        $nonPatientRoles = ['admin', 'staff', 'moderator', 'doctor', 'nurse', 'lab', 'pharmacy', 'xray', 'driver'];
-        $baseQuery = User::where(function ($q) use ($nonPatientRoles) {
-            $q->whereNull('role')->orWhereNotIn('role', $nonPatientRoles);
-        });
+        $baseQuery = $this->patientQuery();
         $query = clone $baseQuery;
 
         // Search by name, phone or email
@@ -85,7 +91,7 @@ class AdminPatientController extends Controller
      */
     public function show($id)
     {
-        $patient = User::with([
+        $patient = $this->patientQuery()->with([
             'emrRecord',
             'orders' => function ($q) {
                 $q->with('items')->latest();
@@ -192,7 +198,7 @@ class AdminPatientController extends Controller
             'message' => 'required|string|max:1000',
         ]);
 
-        $patient = User::findOrFail($id);
+        $patient = $this->patientQuery()->findOrFail($id);
 
         // 1. Create in-app notification
         AppNotification::create([
@@ -228,7 +234,7 @@ class AdminPatientController extends Controller
      */
     public function toggleBlock($id)
     {
-        $patient = User::findOrFail($id);
+        $patient = $this->patientQuery()->findOrFail($id);
         $isBlocked = ($patient->status === 'blocked');
         $newStatus = $isBlocked ? 'approved' : 'blocked';
 

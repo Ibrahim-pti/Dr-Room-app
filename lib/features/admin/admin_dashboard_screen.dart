@@ -37,7 +37,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   void initState() {
     super.initState();
+    AdminPermissions.version.addListener(_onPermissionsChanged);
     _fetchStats();
+  }
+
+  @override
+  void dispose() {
+    AdminPermissions.version.removeListener(_onPermissionsChanged);
+    super.dispose();
+  }
+
+  void _onPermissionsChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _fetchStats() async {
@@ -241,17 +252,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _buildPendingBanner() {
     return GestureDetector(
       onTap: () {
-        if ((_stats?['open_tickets'] ?? 0) > 0) {
+        if ((_stats?['open_tickets'] ?? 0) > 0 && AdminPermissions.can(AdminPermissions.manageContent)) {
           _openScreen(const AdminTicketsScreen());
-        } else if ((_stats?['pending_orders'] ?? 0) > 0) {
+        } else if ((_stats?['pending_orders'] ?? 0) > 0 && AdminPermissions.can(AdminPermissions.manageOrders)) {
           _openScreen(const AdminOrdersScreen());
-        } else if ((_stats?['pending_nurses'] ?? 0) > 0) {
+        } else if ((_stats?['pending_nurses'] ?? 0) > 0 && AdminPermissions.can(AdminPermissions.manageProviders)) {
           _openScreen(const AdminNursesScreen());
-        } else if ((_stats?['pending_drivers'] ?? 0) > 0) {
+        } else if ((_stats?['pending_drivers'] ?? 0) > 0 && AdminPermissions.can(AdminPermissions.manageProviders)) {
           _openScreen(const AdminDriversScreen());
-        } else if ((_stats?['pending_labs'] ?? 0) > 0) {
+        } else if ((_stats?['pending_labs'] ?? 0) > 0 && AdminPermissions.can(AdminPermissions.manageProviders)) {
           _openScreen(const AdminLabsScreen());
-        } else {
+        } else if (AdminPermissions.can(AdminPermissions.manageProviders)) {
           _openScreen(const AdminPharmaciesScreen());
         }
       },

@@ -23,8 +23,7 @@ class LabResultController extends Controller
     {
         $lab = Auth::user()->lab;
         $tests = LabTest::where('lab_id', $lab->id)->where('is_active', true)->get();
-        $patients = User::where('role', 'patient')->get();
-        
+
         $selectedOrderId = $request->get('order_id');
         $selectedPatientId = $request->get('patient_id');
         $selectedTestId = $request->get('test_id');
@@ -32,10 +31,25 @@ class LabResultController extends Controller
 
         if ($selectedOrderId) {
             $order = Order::with(['items', 'patient'])->find($selectedOrderId);
+            if ($order && $order->assigned_lab_id !== null && (int) $order->assigned_lab_id !== (int) Auth::id()) {
+                abort(403);
+            }
             if ($order && !$selectedPatientId) {
                 $selectedPatientId = $order->patient_id ?? $order->user_id;
             }
         }
+
+        // Only expose patients who actually have orders with this lab (or the selected order's patient)
+        $orderPatientIds = Order::where('assigned_lab_id', Auth::id())
+            ->whereNotNull('patient_id')
+            ->distinct()
+            ->pluck('patient_id');
+        if ($selectedPatientId && !$orderPatientIds->contains((int) $selectedPatientId)) {
+            $orderPatientIds->push((int) $selectedPatientId);
+        }
+        $patients = User::where('role', 'patient')
+            ->whereIn('id', $orderPatientIds)
+            ->get();
 
         return view('lab.results.create', compact('tests', 'patients', 'selectedPatientId', 'selectedOrderId', 'selectedTestId', 'order'));
     }
@@ -60,6 +74,23 @@ class LabResultController extends Controller
 
         if ($order && $order->assigned_lab_id !== null && (int) $order->assigned_lab_id !== $userId) {
             abort(403);
+        }
+
+        if ($order && (int) $order->patient_id !== (int) $request->patient_id) {
+            abort(403);
+        }
+
+        // Validate submitted test_id(s) belong to this lab
+        $validLabTestIds = LabTest::where('lab_id', $lab->id)->pluck('id')->all();
+        if ($request->filled('test_id') && !in_array((int) $request->test_id, $validLabTestIds, true)) {
+            abort(403);
+        }
+        if ($request->has('test_results') && is_array($request->test_results)) {
+            foreach (array_keys($request->test_results) as $testId) {
+                if (!in_array((int) $testId, $validLabTestIds, true)) {
+                    abort(403);
+                }
+            }
         }
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($request, $lab, $filePath, $order, $userId) {

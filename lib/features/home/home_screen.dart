@@ -39,10 +39,13 @@ class HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadCachedUser();
     _fetchHomeData();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      AppVersionService.checkAppVersion(context);
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('auth_token');
+      if (token != null && token.isNotEmpty && mounted) {
         context.read<AppointmentProvider>().fetchAppointments();
-        AppVersionService.checkAppVersion(context);
         FeedbackSurveyService.checkAndShow(context);
       }
     });
@@ -76,9 +79,13 @@ class HomeScreenState extends State<HomeScreen> {
     setState(() => _isLoading = true);
     try {
       final prefs = await SharedPreferences.getInstance();
-      final un = prefs.getString('user_name') ?? '';
+      final token = prefs.getString('auth_token');
+      final isGuest = token == null || token.isEmpty;
+      final un = isGuest ? '' : (prefs.getString('user_name') ?? '');
       final userName = un.isNotEmpty ? un : 'guest_user'.tr();
-      final profileImg = prefs.getString('user_profile_image') ?? prefs.getString('profile_image');
+      final profileImg = isGuest
+          ? null
+          : (prefs.getString('user_profile_image') ?? prefs.getString('profile_image'));
 
       final response = await ApiClient.get('/home');
       if (response.statusCode == 200) {

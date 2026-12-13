@@ -21,13 +21,17 @@ use App\Http\Controllers\Api\Admin\AdminLabController;
 use App\Http\Controllers\Api\Admin\AdminPharmacyController;
 use App\Http\Controllers\Api\Admin\AdminXRayController;
 
-Route::post('/login', [AuthController::class, 'login']);
-Route::post('/login-otp', [AuthController::class, 'loginWithOtp']);
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/verify-otp', [AuthController::class, 'verifyOtp']);
-Route::post('/resend-otp', [AuthController::class, 'resendOtp']);
-Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
-Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+Route::middleware('throttle:20,1')->group(function () {
+    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/login-otp', [AuthController::class, 'loginWithOtp']);
+    Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/resend-otp', [AuthController::class, 'resendOtp']);
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+});
+Route::middleware('throttle:10,1')->group(function () {
+    Route::post('/verify-otp', [AuthController::class, 'verifyOtp']);
+    Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+});
 Route::post('/translate', [\App\Http\Controllers\Api\TranslateController::class, 'translate'])->name('api.translate');
 Route::get('/report-branding', [\App\Http\Controllers\Api\Admin\ReportSettingsController::class, 'publicBranding']);
 
@@ -146,8 +150,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/lab-results', [\App\Http\Controllers\Api\PatientRecordController::class, 'labResults']);
     Route::get('/nurse-cares', [\App\Http\Controllers\Api\PatientRecordController::class, 'nurseCares']);
 
-    // ─── Patient: AI Pill Scanner ───────────────────────────────────────────
+    // ─── Patient: AI Pill Scanner & Clinical Vision Proxy ──────────────────
     Route::post('/pills/identify', [\App\Http\Controllers\Api\PillIdentifierController::class, 'identify']);
+    Route::post('/ai/clinical-generate', [\App\Http\Controllers\Api\AiClinicalProxyController::class, 'generate'])
+        ->middleware('throttle:30,1');
 
     // ─── Patient: Payments ─────────────────────────────────────────────────
     Route::post('/payments/wayl/create-link', [\App\Http\Controllers\Api\PaymentController::class, 'waylCreateLink']);
@@ -300,11 +306,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::middleware('permission:manage_orders')
             ->get('/appointments', [AppointmentController::class, 'index']);
 
-        // Read access for dashboard, live fleet map, and order-dispatch driver picker
-        Route::get('/drivers', [\App\Http\Controllers\Api\Admin\AdminDriverController::class, 'index']);
-        Route::get('/drivers/live-map', [\App\Http\Controllers\Api\Admin\AdminDriverController::class, 'liveMap']);
-        Route::get('/drivers/{id}/profile', [\App\Http\Controllers\Api\Admin\AdminDriverController::class, 'show']);
-        Route::get('/recruitment-options', [\App\Http\Controllers\Api\Admin\RecruitmentOptionController::class, 'index']);
+        // Read access for fleet map, order-dispatch driver picker, and recruitment options
+        Route::middleware('permission:manage_providers|manage_orders')->group(function () {
+            Route::get('/drivers', [\App\Http\Controllers\Api\Admin\AdminDriverController::class, 'index']);
+            Route::get('/drivers/live-map', [\App\Http\Controllers\Api\Admin\AdminDriverController::class, 'liveMap']);
+            Route::get('/drivers/{id}/profile', [\App\Http\Controllers\Api\Admin\AdminDriverController::class, 'show']);
+            Route::get('/recruitment-options', [\App\Http\Controllers\Api\Admin\RecruitmentOptionController::class, 'index']);
+        });
 
         // Orders
         Route::middleware('permission:manage_orders')->group(function () {

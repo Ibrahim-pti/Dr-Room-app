@@ -14,7 +14,14 @@ class StaffAuthController extends Controller
     public function showLogin()
     {
         if (Auth::check()) {
-            return $this->redirectBasedOnRole(Auth::user()->role);
+            $user = Auth::user();
+            if ($user && $user->status === 'approved' && in_array($user->role, ['doctor', 'nurse', 'lab', 'pharmacy'], true)) {
+                return $this->redirectBasedOnRole($user->role);
+            }
+            if ($user && $user->status === 'pending') {
+                return redirect()->route('staff.waiting');
+            }
+            Auth::guard('web')->logout();
         }
         return view('auth.login');
     }
@@ -43,13 +50,21 @@ class StaffAuthController extends Controller
             return redirect()->route('staff.waiting');
         }
 
-        if ($user->status === 'blocked') {
+        if (in_array($user->status, ['blocked', 'rejected'], true)) {
             return back()->withErrors([
-                'phone' => 'هەژمارەکەت بلۆک کراوە.',
+                'phone' => $user->status === 'rejected'
+                    ? 'داواکاری هەژمارەکەت پەسەند نەکراوە.'
+                    : 'هەژمارەکەت بلۆک کراوە.',
             ])->withInput($request->except('password'));
         }
 
-        if (in_array($user->role, ['doctor', 'nurse', 'lab', 'pharmacy', 'admin'])) {
+        if ($user->role === 'admin') {
+            return back()->withErrors([
+                'phone' => 'بەڕێوەبەر (Admin) پێویستە لە ڕێگەی ئەپی مۆبایلی DrRoom Admin بچێتە ژوورەوە.',
+            ])->withInput($request->except('password'));
+        }
+
+        if (in_array($user->role, ['doctor', 'nurse', 'lab', 'pharmacy'])) {
             // Default remember to true so session never expires prematurely
             $remember = $request->boolean('remember', true);
             Auth::guard('web')->login($user, $remember);
@@ -65,7 +80,14 @@ class StaffAuthController extends Controller
     public function showRegister()
     {
         if (Auth::check()) {
-            return $this->redirectBasedOnRole(Auth::user()->role);
+            $user = Auth::user();
+            if ($user && $user->status === 'approved' && in_array($user->role, ['doctor', 'nurse', 'lab', 'pharmacy'], true)) {
+                return $this->redirectBasedOnRole($user->role);
+            }
+            if ($user && $user->status === 'pending') {
+                return redirect()->route('staff.waiting');
+            }
+            Auth::guard('web')->logout();
         }
         return view('auth.register');
     }
@@ -136,8 +158,6 @@ class StaffAuthController extends Controller
             return redirect('/lab/dashboard');
         } elseif ($role === 'pharmacy') {
             return redirect('/pharmacy/dashboard');
-        } elseif ($role === 'admin') {
-            return redirect('/admin/dashboard');
         }
         return redirect()->route('staff.login');
     }

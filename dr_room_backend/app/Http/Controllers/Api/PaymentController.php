@@ -20,10 +20,20 @@ class PaymentController extends Controller
     public function createIntent(Request $request)
     {
         $request->validate([
-            'amount' => 'required|numeric',
-            'currency' => 'nullable|string',
-            'description' => 'nullable|string',
+            'amount' => 'required|numeric|min:1',
+            'currency' => 'nullable|string|max:8',
+            'title' => 'nullable|string|max:120',
+            'description' => 'nullable|string|max:255',
+            'payable_type' => 'nullable|string|in:' . Order::class . ',' . Appointment::class,
+            'payable_id' => 'nullable|integer',
         ]);
+
+        if ($request->input('payable_type') === Order::class && $request->filled('payable_id')) {
+            $order = Order::findOrFail((int) $request->input('payable_id'));
+            if ((int) $order->patient_id !== (int) Auth::id()) {
+                return response()->json(['message' => 'دەسەڵاتت نییە بۆ پارەدانی ئەم داواکارییە'], 403);
+            }
+        }
 
         $id = 'pi_' . Str::random(20);
         $clientSecret = 'seti_' . Str::random(24);
@@ -103,6 +113,12 @@ class PaymentController extends Controller
                 }
             }
         } else {
+            $actorRole = (string) (Auth::user()?->role ?? '');
+            if (!in_array($actorRole, ['admin', 'staff', 'driver'], true)) {
+                return response()->json([
+                    'message' => 'تەنها ئەدمین یان شۆفێر دەتوانێت پارەدانی کاش پشتڕاست بکاتەوە.',
+                ], 403);
+            }
             $record->update([
                 'status'  => 'completed',
                 'method'  => $request->input('method', $record->method),
@@ -394,12 +410,29 @@ class PaymentController extends Controller
         }
 
         $user = Auth::user();
+        $totalIqd = max(1, (int) round((float) $validated['amount']));
+
+        if (! empty($validated['order_id'])) {
+            $order = Order::findOrFail((int) $validated['order_id']);
+            if ((int) $order->patient_id !== (int) $user?->id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'دەسەڵاتت نییە بۆ پارەدانی ئەم داواکارییە',
+                ], 403);
+            }
+            if ($totalIqd < (int) round((float) $order->total_price)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'بڕی پارەی دیاریکراو کەمترە لە کۆی گشتی داواکارییەکە',
+                ], 422);
+            }
+        }
+
         $referenceId = 'drroom_' . ($user?->id ?? 0) . '_' . now()->format('YmdHis') . '_' . Str::lower(Str::random(6));
         $method = Transaction::normalizeMethod($validated['payment_method'] ?? 'wayl', 'wayl');
         if ($method === 'cash') {
             $method = 'wayl';
         }
-        $totalIqd = max(1, (int) round((float) $validated['amount']));
         $title = trim((string) ($validated['title'] ?? $validated['description'] ?? 'DrRoom Medical Service'));
         $webhookSecret = $wayl->webhookSecret();
 

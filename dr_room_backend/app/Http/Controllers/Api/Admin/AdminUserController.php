@@ -22,8 +22,8 @@ class AdminUserController extends Controller
         $actor = $request->user();
         $user = User::findOrFail($id);
 
-        if ($user->role === 'admin' && ($actor?->role !== 'admin')) {
-            return response()->json(['message' => 'تەنها ئەدمینی سەرەکی دەتوانێت ئەکاونتی ئەدمین بگۆڕێت'], 403);
+        if (in_array($user->role, \App\Support\Permissions::STAFF_ROLES, true) && ($actor?->role !== 'admin') && !$actor?->hasPermission(\App\Support\Permissions::MANAGE_STAFF)) {
+            return response()->json(['message' => 'تەنها ئەدمینی سەرەکی یان خاوەن دەسەڵاتی ستاف دەتوانێت ئەکاونتی ستاف بگۆڕێت'], 403);
         }
 
         $request->validate([
@@ -34,8 +34,13 @@ class AdminUserController extends Controller
             'password' => 'nullable|string|min:6',
         ]);
 
-        if ($request->filled('role') && $request->role === 'admin' && ($actor?->role !== 'admin')) {
-            return response()->json(['message' => 'ناتوانیت پلەی ئەدمین بدەیت بە بەکارهێنەر'], 403);
+        if ($request->filled('role')) {
+            if ($request->role === 'admin' && ($actor?->role !== 'admin')) {
+                return response()->json(['message' => 'ناتوانیت پلەی ئەدمین بدەیت بە بەکارهێنەر'], 403);
+            }
+            if (in_array($request->role, \App\Support\Permissions::STAFF_ROLES, true) && ($actor?->role !== 'admin') && !$actor?->hasPermission(\App\Support\Permissions::MANAGE_STAFF)) {
+                return response()->json(['message' => 'دەسەڵاتت نییە بۆ دیاریکردنی ڕۆڵی ستاف یان چاودێر'], 403);
+            }
         }
 
         $user->name = $request->name;
@@ -98,7 +103,13 @@ class AdminUserController extends Controller
 
     public function unblock($id)
     {
+        $actor = request()->user();
         $user = User::findOrFail($id);
+
+        if ($user->phone === '07500000000' || (int) $user->id === (int) $actor?->id || (in_array($user->role, \App\Support\Permissions::STAFF_ROLES, true) && $actor?->role !== 'admin')) {
+            return response()->json(['message' => 'ناتوانیت دۆخی ئەم ئەکاونتە بگۆڕیت'], 403);
+        }
+
         $user->update(['status' => 'approved']);
 
         return response()->json(['message' => 'User unblocked successfully', 'user' => $user]);

@@ -10,7 +10,6 @@ import 'core/providers/checkout_provider.dart';
 import 'core/providers/favorite_provider.dart';
 import 'core/utils/ckb_localizations.dart';
 import 'core/utils/api_client.dart';
-import 'core/providers/health_provider.dart';
 import 'core/providers/cart_provider.dart';
 import 'core/providers/admin_order_provider.dart';
 import 'core/providers/payment_provider.dart';
@@ -96,7 +95,6 @@ class DrRoomApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => OrderProvider()),
         ChangeNotifierProvider(create: (_) => CheckoutProvider()),
         ChangeNotifierProvider(create: (_) => FavoriteProvider()),
-        ChangeNotifierProvider(create: (_) => HealthProvider()),
         ChangeNotifierProvider(create: (_) => CartProvider()),
         ChangeNotifierProvider(create: (_) => AdminOrderProvider()),
         ChangeNotifierProvider(create: (_) => PaymentProvider()),

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use App\Models\User;
 use App\Services\OtpService;
 
@@ -70,19 +71,30 @@ class StaffPasswordResetController extends Controller
             'password.confirmed' => 'دووبارەکردنەوەی وشەی تێپەڕ وەک یەک نییە.',
         ]);
 
+        $rateKey = 'staff-otp-reset:' . OtpService::toLocalPhone($request->phone) . '|' . $request->ip();
+        if (RateLimiter::tooManyAttempts($rateKey, 5)) {
+            return back()->withErrors([
+                'otp_code' => 'هەوڵی هەڵەت زۆرە، تکایە دوای ١٠ خولەک دووبارە هەوڵبدەرەوە.',
+            ])->withInput();
+        }
+
         $user = OtpService::findUserByPhoneOrEmail($request->phone);
 
         if (!$user) {
+            RateLimiter::hit($rateKey, 600);
             return back()->withErrors([
                 'otp_code' => 'بەکارهێنەر نەدۆزرایەوە.',
             ])->withInput();
         }
 
         if (!OtpService::verifyOtp($user, $request->otp_code)) {
+            RateLimiter::hit($rateKey, 600);
             return back()->withErrors([
                 'otp_code' => 'کۆدەکە هەڵەیە یان بەسەرچووە.',
             ])->withInput();
         }
+
+        RateLimiter::clear($rateKey);
 
         $user->password = Hash::make($request->password);
         $user->otp_code = null;

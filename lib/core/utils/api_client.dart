@@ -153,13 +153,30 @@ class ApiClient {
 
   static Future<void> _clearSession() async {
     final prefs = await _getPrefs();
-    await prefs.remove('auth_token');
-    await prefs.remove('user_role');
-    await prefs.remove('user_name');
-    await prefs.remove('user_phone');
-    await prefs.remove('user_profile_image');
-    await prefs.remove('profile_image');
-    await prefs.remove('is_admin');
+    for (final key in const [
+      'auth_token',
+      'user_role',
+      'user_name',
+      'user_phone',
+      'user_profile_image',
+      'profile_image',
+      'user_dob',
+      'saved_user_addresses',
+      'submitted_feedback_survey_ids_v1',
+      'dr_room_pharmacy_cart_v1',
+      'dr_room_core_cart_items_v1',
+      'dr_room_core_cart_service_type_v1',
+      'dr_room_core_cart_extra_fee_v1',
+      'user_health_gender',
+      'user_health_blood_type',
+      'user_health_age',
+      'payment_methods',
+      'transactions',
+      'is_admin',
+      'ai_medicine_scans',
+    ]) {
+      await prefs.remove(key);
+    }
   }
 
   static Uri _uri(String endpoint) => Uri.parse('$baseUrl$endpoint');
@@ -217,13 +234,17 @@ class ApiClient {
   }) async {
     final prefs = await _getPrefs();
     final token = prefs.getString('auth_token');
+    final hadAuth = token != null && token.isNotEmpty;
+    final localeStr = prefs.getString('locale') ?? prefs.getString('easy_localization') ?? 'ckb';
+    final lang = localeStr.contains('_') ? localeStr.split('_')[0] : localeStr;
 
     final uri = _uri(endpoint);
     final request = http.MultipartRequest(method, uri);
 
     request.headers.addAll({
       'Accept': 'application/json',
-      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+      'Accept-Language': lang,
+      if (hadAuth) 'Authorization': 'Bearer $token',
     });
 
     if (fields != null) {
@@ -254,8 +275,13 @@ class ApiClient {
     final response = await http.Response.fromStream(streamedResponse);
 
     if (response.statusCode == 401 && !_isPublicAuthEndpoint(endpoint)) {
-      await _clearSession();
-      onUnauthorized?.call();
+      if (hadAuth) {
+        final currentToken = prefs.getString('auth_token');
+        if (currentToken != null && currentToken == token) {
+          await _clearSession();
+          onUnauthorized?.call();
+        }
+      }
       throw const UnauthorizedException();
     }
 

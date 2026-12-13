@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 
 import 'api_client.dart';
 
@@ -20,6 +21,7 @@ class AdminPermissions {
   static String? role;
   static String? roleLabel;
   static bool _loaded = false;
+  static final ValueNotifier<int> version = ValueNotifier<int>(0);
 
   static bool get isLoaded => _loaded;
 
@@ -34,8 +36,9 @@ class AdminPermissions {
       role = data['role']?.toString();
       roleLabel = data['role_label']?.toString();
       _loaded = true;
+      version.value++;
     } catch (_) {
-      // Leave the cache as-is; `can` falls back to permissive below.
+      // Fail-closed: leave _granted empty and _loaded false on failure.
     }
   }
 
@@ -44,9 +47,9 @@ class AdminPermissions {
     role = null;
     roleLabel = null;
     _loaded = false;
+    version.value++;
   }
 
-  /// Permissive until the roster has loaded, so a slow network never blanks
-  /// out the menu — every request is still checked server-side.
-  static bool can(String permission) => !_loaded || _granted.contains(permission);
+  /// Fail-closed: only grant UI access once permissions have loaded from `/admin/me`.
+  static bool can(String permission) => _loaded && _granted.contains(permission);
 }

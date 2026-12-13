@@ -106,9 +106,7 @@ class ServiceFeeService extends ChangeNotifier {
   ServiceFeeModel _feeModel = const ServiceFeeModel();
   bool _isInitialized = false;
 
-  ServiceFeeService._() {
-    init();
-  }
+  ServiceFeeService._();
 
   bool get isInitialized => _isInitialized;
   ServiceFeeModel get feeModel => _feeModel;

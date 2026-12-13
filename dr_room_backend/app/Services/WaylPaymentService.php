@@ -36,9 +36,12 @@ class WaylPaymentService
             return $candidate;
         }
 
-        $appKey = (string) config('app.key', 'drroom-default-wayl-key');
+        $appKey = (string) config('app.key', '');
+        if ($appKey === '') {
+            throw new \RuntimeException('WAYL_WEBHOOK_SECRET or APP_KEY must be configured.');
+        }
 
-        return substr(hash('sha256', 'drroom-wayl:' . $appKey), 0, 32);
+        return substr(hash_hmac('sha256', 'drroom-wayl', $appKey), 0, 32);
     }
 
     /**

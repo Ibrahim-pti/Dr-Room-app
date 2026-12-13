@@ -90,8 +90,8 @@ class OtpService
      */
     public static function sendOtp(User $user, string $provider = 'sms', ?string &$errorMessage = null): bool
     {
-        // Special reviewer / test accounts
-        if (in_array($user->phone, ['07500000000', '07501112222'])) {
+        // Special reviewer / test accounts (disabled in production)
+        if (!app()->environment('production') && in_array($user->phone, ['07500000000', '07501112222'], true)) {
             $user->otp_code = '1234';
             $user->otp_expires_at = now()->addYears(1);
             $user->save();
@@ -116,7 +116,7 @@ class OtpService
             return true;
         }
 
-        $apiKey = config('services.otpiq.key') ?: env('OTPIQ_API_KEY');
+        $apiKey = config('services.otpiq.key');
 
         $validProviders = ['auto', 'sms', 'whatsapp', 'telegram'];
         $chosenProvider = in_array(strtolower($provider), $validProviders)
@@ -178,7 +178,7 @@ class OtpService
         ?string $provider = null,
         ?string &$errorMessage = null
     ): bool {
-        $apiKey = config('services.otpiq.key') ?: env('OTPIQ_API_KEY');
+        $apiKey = config('services.otpiq.key');
         if (empty($apiKey)) {
             $errorMessage = 'کلیلی OTPIQ دیاری نەکراوە.';
             Log::warning('OTPIQ custom message skipped: missing OTPIQ_API_KEY');
@@ -186,7 +186,7 @@ class OtpService
         }
 
         $localPhone = self::toLocalPhone($phone);
-        if (in_array($localPhone, ['07500000000', '07501112222'], true)) {
+        if (!app()->environment('production') && in_array($localPhone, ['07500000000', '07501112222'], true)) {
             return true;
         }
 
@@ -249,12 +249,12 @@ class OtpService
      */
     public static function verifyOtp(User $user, string $otpCode): bool
     {
-        // Special test accounts
-        if (in_array($user->phone, ['07500000000', '07501112222']) && $otpCode === '1234') {
+        // Special test accounts (disabled in production)
+        if (!app()->environment('production') && in_array($user->phone, ['07500000000', '07501112222'], true) && $otpCode === '1234') {
             return true;
         }
 
-        if (!$user->otp_code || $user->otp_code !== $otpCode) {
+        if (!$user->otp_code || !hash_equals((string) $user->otp_code, (string) $otpCode)) {
             return false;
         }
 

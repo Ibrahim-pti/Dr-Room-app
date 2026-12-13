@@ -96,40 +96,55 @@ class GlobalSearchController extends Controller
         };
 
         if (!$query) {
-            $doctors = Doctor::with('user:id,name')->limit(10)->get()->map($mapDoctor);
-            $pharmacies = Pharmacy::with('user:id,name')->limit(10)->get()->map($mapPharmacy);
-            $labs = Lab::with('user:id,name')->limit(10)->get()->map($mapLab);
-            $nurses = Nurse::where('is_approved', true)->with('user:id,name,name_en,name_ar,profile_image')->limit(15)->get()->map($mapNurse);
-            $medications = Medication::with('user:id,name')->limit(10)->get()->map($mapMedication);
+            $doctors = Doctor::whereHas('user', fn($u) => $u->where('status', 'approved'))
+                ->with('user:id,name')->limit(10)->get()->map($mapDoctor);
+            $pharmacies = Pharmacy::where('is_approved', true)
+                ->whereHas('user', fn($u) => $u->where('status', 'approved'))
+                ->with('user:id,name')->limit(10)->get()->map($mapPharmacy);
+            $labs = Lab::where('is_approved', true)
+                ->whereHas('user', fn($u) => $u->where('status', 'approved'))
+                ->with('user:id,name')->limit(10)->get()->map($mapLab);
+            $nurses = Nurse::where('is_approved', true)
+                ->whereHas('user', fn($u) => $u->where('status', 'approved'))
+                ->with('user:id,name,name_en,name_ar,profile_image')->limit(15)->get()->map($mapNurse);
+            $medications = Medication::where('is_active', true)
+                ->whereHas('user', fn($u) => $u->where('status', 'approved'))
+                ->with('user:id,name')->limit(10)->get()->map($mapMedication);
         } else {
-            $doctors = Doctor::with('user:id,name')
-                ->whereHas('user', function($q) use ($query) {
-                    $q->where('name', 'LIKE', "%{$query}%");
+            $doctors = Doctor::whereHas('user', fn($u) => $u->where('status', 'approved'))
+                ->where(function($q) use ($query) {
+                    $q->whereHas('user', fn($u) => $u->where('name', 'LIKE', "%{$query}%"))
+                      ->orWhere('specialty', 'LIKE', "%{$query}%");
                 })
-                ->orWhere('specialty', 'LIKE', "%{$query}%")
+                ->with('user:id,name')
                 ->limit(10)
                 ->get()
                 ->map($mapDoctor);
 
-            $pharmacies = Pharmacy::with('user:id,name')
-                ->whereHas('user', function($q) use ($query) {
-                    $q->where('name', 'LIKE', "%{$query}%");
+            $pharmacies = Pharmacy::where('is_approved', true)
+                ->whereHas('user', fn($u) => $u->where('status', 'approved'))
+                ->where(function($q) use ($query) {
+                    $q->whereHas('user', fn($u) => $u->where('name', 'LIKE', "%{$query}%"))
+                      ->orWhere('location', 'LIKE', "%{$query}%");
                 })
-                ->orWhere('location', 'LIKE', "%{$query}%")
+                ->with('user:id,name')
                 ->limit(10)
                 ->get()
                 ->map($mapPharmacy);
 
-            $labs = Lab::with('user:id,name')
-                ->whereHas('user', function($q) use ($query) {
-                    $q->where('name', 'LIKE', "%{$query}%");
+            $labs = Lab::where('is_approved', true)
+                ->whereHas('user', fn($u) => $u->where('status', 'approved'))
+                ->where(function($q) use ($query) {
+                    $q->whereHas('user', fn($u) => $u->where('name', 'LIKE', "%{$query}%"))
+                      ->orWhere('location', 'LIKE', "%{$query}%");
                 })
-                ->orWhere('location', 'LIKE', "%{$query}%")
+                ->with('user:id,name')
                 ->limit(10)
                 ->get()
                 ->map($mapLab);
 
             $nurses = Nurse::where('is_approved', true)
+                ->whereHas('user', fn($u) => $u->where('status', 'approved'))
                 ->where(function($q) use ($query) {
                     $q->whereHas('user', function($u) use ($query) {
                         $u->where('name', 'LIKE', "%{$query}%")
@@ -144,9 +159,13 @@ class GlobalSearchController extends Controller
                 ->get()
                 ->map($mapNurse);
 
-            $medications = Medication::with('user:id,name')
-                ->where('name', 'LIKE', "%{$query}%")
-                ->orWhere('description', 'LIKE', "%{$query}%")
+            $medications = Medication::where('is_active', true)
+                ->whereHas('user', fn($u) => $u->where('status', 'approved'))
+                ->where(function($q) use ($query) {
+                    $q->where('name', 'LIKE', "%{$query}%")
+                      ->orWhere('description', 'LIKE', "%{$query}%");
+                })
+                ->with('user:id,name')
                 ->limit(10)
                 ->get()
                 ->map($mapMedication);

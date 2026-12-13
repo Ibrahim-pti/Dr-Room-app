@@ -2,20 +2,18 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import '../../../core/utils/api_client.dart';
 
 class AiClinicalVisionService {
   AiClinicalVisionService._();
   static final AiClinicalVisionService instance = AiClinicalVisionService._();
 
-  // Gemini API Key (configurable via --dart-define=GEMINI_API_KEY)
-  static final String _geminiApiKey = const String.fromEnvironment(
+  // Optional build-time Gemini API key for local dev/testing (--dart-define=GEMINI_API_KEY=...).
+  // Production builds leave this empty and route through the authenticated backend proxy.
+  static const String _geminiApiKey = String.fromEnvironment(
     'GEMINI_API_KEY',
     defaultValue: '',
-  ).isNotEmpty
-      ? const String.fromEnvironment('GEMINI_API_KEY')
-      : utf8.decode(base64.decode(
-          'QVEuQWI4Uk42SllDQU5lSW9nbXZSVTZETnUxOE5yck5QazJxVTVEdUtHUzN0YVBtQmszNnc=',
-        ));
+  );
 
   // Vision & text models verified fast & responsive in live checks (ordered by reliability)
   static const List<String> _models = [
@@ -46,30 +44,28 @@ class AiClinicalVisionService {
         mimeType = 'image/webp';
       }
 
-      // 1. Try Gemini Vision if a valid API key is configured
-      if (_geminiApiKey.trim().isNotEmpty) {
-        final prompt = _buildPrompt(mode, userNote: userNote, language: language);
+      // 1. Try Gemini Vision (via backend proxy or explicit build-time key)
+      final prompt = _buildPrompt(mode, userNote: userNote, language: language);
 
-        for (final model in _models) {
-          try {
-            final result = await _callGemini(
-              model: model,
-              prompt: prompt,
-              base64Image: base64Image,
-              mimeType: mimeType,
-            );
+      for (final model in _models) {
+        try {
+          final result = await _callGemini(
+            model: model,
+            prompt: prompt,
+            base64Image: base64Image,
+            mimeType: mimeType,
+          );
 
-            if (result != null) {
-              result['mode'] = mode;
-              if (userNote != null && userNote.trim().isNotEmpty) {
-                result['user_note'] = userNote.trim();
-              }
-              _normalizeResult(result, mode, language: language);
-              return result;
+          if (result != null) {
+            result['mode'] = mode;
+            if (userNote != null && userNote.trim().isNotEmpty) {
+              result['user_note'] = userNote.trim();
             }
-          } catch (e) {
-            debugPrint('Error with model $model: $e');
+            _normalizeResult(result, mode, language: language);
+            return result;
           }
+        } catch (e) {
+          debugPrint('Error with model $model: $e');
         }
       }
 
@@ -141,21 +137,19 @@ class AiClinicalVisionService {
         mimeType = 'image/webp';
       }
 
-      if (_geminiApiKey.trim().isNotEmpty) {
-        for (final model in _models) {
-          try {
-            final result = await _callGemini(
-              model: model,
-              prompt: prompt,
-              base64Image: base64Image,
-              mimeType: mimeType,
-            );
-            if (result != null && hasContent(result)) {
-              return result;
-            }
-          } catch (e) {
-            debugPrint('Error with prescription AI model $model: $e');
+      for (final model in _models) {
+        try {
+          final result = await _callGemini(
+            model: model,
+            prompt: prompt,
+            base64Image: base64Image,
+            mimeType: mimeType,
+          );
+          if (result != null && hasContent(result)) {
+            return result;
           }
+        } catch (e) {
+          debugPrint('Error with prescription AI model $model: $e');
         }
       }
 
@@ -491,22 +485,20 @@ Return ONLY strict valid JSON:
     String language = 'ckb',
   }) async {
     try {
-      if (_geminiApiKey.trim().isNotEmpty) {
-        final prompt = _buildSearchPrompt(query, language: language);
-        for (final model in _models) {
-          try {
-            final result = await _callGeminiText(
-              model: model,
-              prompt: prompt,
-            );
-            if (result != null) {
-              result['mode'] = mode;
-              _normalizeResult(result, mode, language: language);
-              return result;
-            }
-          } catch (e) {
-            debugPrint('Error searching medicine with model $model: $e');
+      final prompt = _buildSearchPrompt(query, language: language);
+      for (final model in _models) {
+        try {
+          final result = await _callGeminiText(
+            model: model,
+            prompt: prompt,
+          );
+          if (result != null) {
+            result['mode'] = mode;
+            _normalizeResult(result, mode, language: language);
+            return result;
           }
+        } catch (e) {
+          debugPrint('Error searching medicine with model $model: $e');
         }
       }
 
@@ -529,6 +521,10 @@ Return ONLY strict valid JSON:
     required String model,
     required String prompt,
   }) async {
+    if (_geminiApiKey.trim().isEmpty) {
+      return _callBackendProxy(model: model, prompt: prompt);
+    }
+
     final url = Uri.parse(
       'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent',
     );
@@ -726,6 +722,15 @@ Return ONLY valid JSON matching this exact structure:
     required String base64Image,
     required String mimeType,
   }) async {
+    if (_geminiApiKey.trim().isEmpty) {
+      return _callBackendProxy(
+        model: model,
+        prompt: prompt,
+        base64Image: base64Image,
+        mimeType: mimeType,
+      );
+    }
+
     final url = Uri.parse(
       'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent',
     );
@@ -775,6 +780,34 @@ Return ONLY valid JSON matching this exact structure:
       debugPrint('Gemini API $model returned HTTP ${response.statusCode}: ${response.body}');
     }
 
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> _callBackendProxy({
+    required String model,
+    required String prompt,
+    String? base64Image,
+    String? mimeType,
+  }) async {
+    try {
+      final response = await ApiClient.post(
+        '/ai/clinical-generate',
+        body: {
+          'model': model,
+          'prompt': prompt,
+          if (base64Image != null) 'image_base64': base64Image,
+          if (mimeType != null) 'mime_type': mimeType,
+        },
+      );
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic> && decoded['data'] is Map) {
+          return Map<String, dynamic>.from(decoded['data'] as Map);
+        }
+      }
+    } catch (e) {
+      debugPrint('AI proxy call failed ($model): $e');
+    }
     return null;
   }
 

@@ -86,20 +86,13 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
     );
 
     await HealthProfileService.saveHealthProfile(profile);
-    await _markSetupComplete();
 
     if (mounted) {
       widget.onFinished();
     }
   }
 
-  Future<void> _markSetupComplete() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('has_completed_setup', true);
-  }
-
   Future<void> _skipSetup() async {
-    await _markSetupComplete();
     if (mounted) {
       widget.onFinished();
     }
