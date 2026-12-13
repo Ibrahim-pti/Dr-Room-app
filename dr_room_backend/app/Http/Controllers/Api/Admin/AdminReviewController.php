@@ -72,17 +72,32 @@ class AdminReviewController extends Controller
 
     public function hide(Request $request, string $type, string $id)
     {
+        $data = $request->validate([
+            'reason' => 'nullable|string|max:255',
+        ]);
+
         $review = $this->find($type, $id);
+        $reason = isset($data['reason']) && trim($data['reason']) !== ''
+            ? trim($data['reason'])
+            : null;
+
+        if ($review->is_hidden) {
+            if ($reason !== null && $review->hidden_reason !== $reason) {
+                $review->update(['hidden_reason' => $reason]);
+            }
+
+            return response()->json(['message' => 'هەڵسەنگاندنەکە پێشتر شاردراوەتەوە.']);
+        }
 
         $review->update([
             'is_hidden'     => true,
-            'hidden_reason' => $request->input('reason'),
+            'hidden_reason' => $reason,
             'hidden_at'     => now(),
         ]);
 
         $this->recalculateRating($type, $review);
         ActivityLog::record('hid_review', $review, $this->label($review), [
-            'reason' => $request->input('reason'),
+            'reason' => $reason,
         ]);
 
         return response()->json(['message' => 'هەڵسەنگاندنەکە شاردرایەوە.']);
@@ -91,6 +106,10 @@ class AdminReviewController extends Controller
     public function restore(string $type, string $id)
     {
         $review = $this->find($type, $id);
+
+        if (!$review->is_hidden) {
+            return response()->json(['message' => 'هەڵسەنگاندنەکە پێشتر دیار بووە.']);
+        }
 
         $review->update(['is_hidden' => false, 'hidden_reason' => null, 'hidden_at' => null]);
 

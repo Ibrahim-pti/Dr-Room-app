@@ -3,14 +3,17 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Api\Concerns\UpsertsPatientReview;
 use App\Models\Lab;
 use App\Models\LabReview;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class LabReviewController extends Controller
 {
+    use UpsertsPatientReview;
     /**
      * Public list of reviews for one lab, newest first.
      */
@@ -69,10 +72,14 @@ class LabReviewController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
-        $review = LabReview::updateOrCreate(
+        $review = $this->upsertVisiblePatientReview(
+            LabReview::class,
             ['lab_id' => $lab->id, 'patient_id' => $userId],
             ['rating' => $data['rating'], 'comment' => $data['comment'] ?? null]
         );
+        if ($review instanceof JsonResponse) {
+            return $review;
+        }
 
         $lab->recalculateRating();
 

@@ -3,13 +3,16 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Api\Concerns\UpsertsPatientReview;
 use App\Models\Doctor;
 use App\Models\DoctorReview;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class DoctorReviewController extends Controller
 {
+    use UpsertsPatientReview;
     /** Public list of reviews for one doctor, newest first. */
     public function index($doctorId)
     {
@@ -54,10 +57,14 @@ class DoctorReviewController extends Controller
             'comment' => 'nullable|string|max:1000',
         ]);
 
-        $review = DoctorReview::updateOrCreate(
+        $review = $this->upsertVisiblePatientReview(
+            DoctorReview::class,
             ['doctor_id' => $doctor->id, 'patient_id' => Auth::id()],
             ['rating' => $data['rating'], 'comment' => $data['comment'] ?? null],
         );
+        if ($review instanceof JsonResponse) {
+            return $review;
+        }
 
         $doctor->refreshRating();
 

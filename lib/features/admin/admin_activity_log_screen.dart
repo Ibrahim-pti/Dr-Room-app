@@ -8,6 +8,7 @@ import 'package:intl/intl.dart' as intl;
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/time_format_utils.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 import 'services/activity_log_pdf_service.dart';
@@ -51,12 +52,14 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
   int _lastPage = 1;
   String? _error;
 
-  static const _actionFilters = [
-    (value: '', label: 'هەمووی'),
-    (value: 'created', label: 'زیادکردن'),
-    (value: 'updated', label: 'دەستکاری'),
-    (value: 'deleted', label: 'سڕینەوە'),
-    (value: 'hid_review', label: 'شاردنەوەی کۆمێنت'),
+  static const _actionFilterKeys = [
+    (value: '', key: 'activity_filter_all'),
+    (value: 'created', key: 'activity_filter_created'),
+    (value: 'updated', key: 'activity_filter_updated'),
+    (value: 'deleted', key: 'activity_filter_deleted'),
+    (value: 'hid_review', key: 'activity_filter_hid_review'),
+    (value: 'restored_review', key: 'activity_filter_restored_review'),
+    (value: 'deleted_review', key: 'activity_filter_deleted_review'),
   ];
 
   static const _periodFilterKeys = [
@@ -87,6 +90,13 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
     'Transaction': 'مامەڵە',
     'SupportTicket': 'تیکێت',
     'LabResult': 'ئەنجامی تاقیگە',
+  };
+
+  static const _translatedSubjectKeys = {
+    'LabReview': 'subject_lab_review',
+    'NurseReview': 'subject_nurse_review',
+    'DoctorReview': 'subject_doctor_review',
+    'PharmacyReview': 'subject_pharmacy_review',
   };
 
   @override
@@ -310,7 +320,7 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
         await ActivityLogPdfService.preview(data);
       }
     } catch (e) {
-      if (mounted) AdminUi.toast(context, 'هەڵە لە دروستکردنی PDF: $e', isError: true);
+      if (mounted) AdminUi.toast(context, '${'activity_log_pdf_err'.tr()}: $e', isError: true);
     } finally {
       if (mounted) setState(() => _isExporting = false);
     }
@@ -340,11 +350,11 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
       appBar: AdminAppBar(
-        title: 'تۆماری چالاکی',
-        subtitle: 'کێ چی گۆڕی و کەی',
+        title: 'activity_log_title'.tr(),
+        subtitle: 'activity_log_subtitle'.tr(),
         icon: Iconsax.document_text,
         iconColor: _slate,
-        iconBackgroundColor: const Color(0xFFF1F5F9),
+        iconBackgroundColor: isDark ? _slate.withValues(alpha: 0.2) : const Color(0xFFF1F5F9),
         showBackButton: true,
         actions: [
           if (_isExporting)
@@ -354,12 +364,12 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
             )
           else ...[
             IconButton(
-              tooltip: 'ناردنی PDF',
+              tooltip: 'activity_log_pdf_send'.tr(),
               onPressed: _isLoading ? null : () => _exportPdf(share: true),
               icon: _barIcon(Iconsax.export_1, _blue, AppColors.getSurface(context)),
             ),
             IconButton(
-              tooltip: 'پاشەکەوت / چاپکردنی PDF',
+              tooltip: 'activity_log_pdf_save'.tr(),
               onPressed: _isLoading ? null : () => _exportPdf(share: false),
               icon: _barIcon(Iconsax.document_download, _red, _red.withValues(alpha: 0.1)),
             ),
@@ -395,9 +405,9 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
                 ),
                 const SizedBox(height: 8),
                 _chipRow(
-                  _actionFilters
+                  _actionFilterKeys
                       .map((f) => (
-                            label: f.label,
+                            label: f.key.tr(),
                             selected: _action == f.value,
                             onTap: () {
                               setState(() => _action = f.value);
@@ -416,7 +426,7 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
               error: _error,
               isEmpty: rows.isEmpty,
               emptyIcon: Iconsax.document_text,
-              emptyText: 'هیچ چالاکییەک لەم ماوەیە تۆمار نەکراوە',
+              emptyText: 'activity_log_empty'.tr(),
               onRetry: _load,
               child: RefreshIndicator(
                 onRefresh: () => _load(),
@@ -431,7 +441,7 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
                           onPressed: _isLoadingMore ? null : () => _load(loadMore: true),
                           child: _isLoadingMore
                               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                              : const Text('پیشاندانی زیاتر', style: TextStyle(fontFamily: 'Rabar')),
+                              : Text('activity_log_show_more'.tr(), style: const TextStyle(fontFamily: 'Rabar')),
                         ),
                       );
                     }
@@ -469,7 +479,7 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
       onChanged: (_) => setState(() {}),
       style: AdminUi.title.copyWith(fontSize: 13.5, fontWeight: FontWeight.normal),
       decoration: InputDecoration(
-        hintText: 'گەڕان بە ناوی ستاف یان بابەت...',
+        hintText: 'activity_log_search_hint'.tr(),
         hintStyle: AdminUi.subtitle,
         filled: true,
         fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -515,6 +525,11 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
     int n(String k) => (by[k] as num?)?.toInt() ?? 0;
     final total = (summary['total'] as num?)?.toInt() ?? 0;
     final staff = (summary['staff'] as num?)?.toInt() ?? 0;
+    final reviewHidden = n('hid_review');
+    final reviewRestored = n('restored_review');
+    final reviewDeleted = n('deleted_review');
+    final showReviewStrip = _action.endsWith('_review') ||
+        (reviewHidden + reviewRestored + reviewDeleted) > 0;
 
     Widget stat(String label, int value, Color color) => Expanded(
           child: Container(
@@ -537,6 +552,31 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
           ),
         );
 
+    Widget reviewPill(String label, int value, Color color, IconData icon) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 12, color: color),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    '$label: $value',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: 'Rabar', fontSize: 10.5, fontWeight: FontWeight.bold, color: color),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
       child: Container(
@@ -551,23 +591,35 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
                 const SizedBox(width: 6),
                 Expanded(child: Text(_rangeCaption(), style: AdminUi.subtitle.copyWith(fontSize: 11.5))),
                 if (_currentPage < _lastPage && !_serverFiltering)
-                  Text('بەشێک بارکراوە', style: AdminUi.subtitle.copyWith(fontSize: 10.5, color: _amber)),
+                  Text('activity_log_partial_loaded'.tr(), style: AdminUi.subtitle.copyWith(fontSize: 10.5, color: _amber)),
               ],
             ),
             const SizedBox(height: 10),
             Row(
               children: [
-                stat('کۆی چالاکی', total, _slate),
+                stat('activity_log_total'.tr(), total, _slate),
                 const SizedBox(width: 6),
-                stat('ستاف', staff, _blue),
+                stat('activity_log_staff'.tr(), staff, _blue),
                 const SizedBox(width: 6),
-                stat('زیادکرا', n('created'), _green),
+                stat('activity_log_created_count'.tr(), n('created'), _green),
                 const SizedBox(width: 6),
-                stat('دەستکاری', n('updated'), _blue),
+                stat('activity_log_updated_count'.tr(), n('updated'), _blue),
                 const SizedBox(width: 6),
-                stat('سڕایەوە', n('deleted'), _red),
+                stat('activity_log_deleted_count'.tr(), n('deleted'), _red),
               ],
             ),
+            if (showReviewStrip) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  reviewPill('activity_filter_hid_review'.tr(), reviewHidden, _amber, Iconsax.eye_slash),
+                  const SizedBox(width: 6),
+                  reviewPill('activity_filter_restored_review'.tr(), reviewRestored, _green, Iconsax.eye),
+                  const SizedBox(width: 6),
+                  reviewPill('activity_filter_deleted_review'.tr(), reviewDeleted, _red, Iconsax.trash),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -576,7 +628,7 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
 
   String _rangeCaption() {
     final (from, to) = _range();
-    if (from == null && to == null) return 'هەموو ماوەکان';
+    if (from == null && to == null) return 'period_all_periods'.tr();
     String f(DateTime d) => intl.DateFormat('yyyy/MM/dd').format(d);
     if (from != null && to != null && from == to) return f(from);
     return '${from == null ? '...' : f(from)}  ←  ${to == null ? '...' : f(to)}';
@@ -604,18 +656,20 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
   }
 
   (Color, IconData, String) _actionStyle(String action) => switch (action) {
-        'created' => (_green, Iconsax.add_circle, 'زیادکرا'),
-        'updated' => (_blue, Iconsax.edit_2, 'دەستکاریکرا'),
-        'deleted' => (_red, Iconsax.trash, 'سڕایەوە'),
-        'hid_review' => (_amber, Iconsax.eye_slash, 'کۆمێنت شاردرایەوە'),
-        'restored_review' => (_green, Iconsax.eye, 'کۆمێنت گەڕایەوە'),
-        'deleted_review' => (_red, Iconsax.trash, 'کۆمێنت سڕایەوە'),
+        'created' => (_green, Iconsax.add_circle, 'activity_action_created'.tr()),
+        'updated' => (_blue, Iconsax.edit_2, 'activity_action_updated'.tr()),
+        'deleted' => (_red, Iconsax.trash, 'activity_action_deleted'.tr()),
+        'hid_review' => (_amber, Iconsax.eye_slash, 'activity_action_hid_review'.tr()),
+        'restored_review' => (_green, Iconsax.eye, 'activity_action_restored_review'.tr()),
+        'deleted_review' => (_red, Iconsax.trash, 'activity_action_deleted_review'.tr()),
         _ => (_slate, Iconsax.info_circle, action),
       };
 
   String _subjectName(dynamic type) {
     final base = (type ?? '').toString().split('\\').last;
     if (base.isEmpty) return '';
+    final translatedKey = _translatedSubjectKeys[base];
+    if (translatedKey != null) return translatedKey.tr();
     return _subjectNames[base] ?? base;
   }
 
@@ -667,7 +721,7 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
-                          (log['user_name'] ?? 'سیستەم').toString(),
+                          (log['user_name'] ?? 'activity_log_system_actor'.tr()).toString(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AdminUi.subtitle,
@@ -752,15 +806,15 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
               ),
               const SizedBox(height: 10),
               const Divider(height: 1),
-              line('ستاف', (log['user_name'] ?? 'سیستەم').toString()),
-              line('ڕۆڵ', _roleName(log['user_role'])),
+              line('activity_log_staff'.tr(), (log['user_name'] ?? 'activity_log_system_actor'.tr()).toString()),
+              line('activity_log_role'.tr(), _roleName(log['user_role'])),
               line('period_date'.tr(), created == null ? '' : intl.DateFormat('yyyy/MM/dd').format(created)),
-              line('period_time'.tr(), created == null ? '' : intl.DateFormat('HH:mm:ss').format(created)),
-              line('جۆری بابەت', _subjectName(log['subject_type'])),
-              line('ناسنامەی تۆمار', (log['subject_id'] ?? '').toString()),
+              line('period_time'.tr(), created == null ? '' : TimeFormatUtils.format12HourMinute(created.hour, created.minute, localeCode: context.locale.languageCode)),
+              line('activity_log_subject_type'.tr(), _subjectName(log['subject_type'])),
+              line('activity_log_subject_id'.tr(), (log['subject_id'] ?? '').toString()),
               line('IP', (log['ip_address'] ?? '').toString()),
-              if (changed.isNotEmpty) line('گۆڕدراوەکان', changed.join('، ')),
-              if (reason.isNotEmpty) line('هۆکار', reason),
+              if (changed.isNotEmpty) line('activity_log_changed_fields'.tr(), changed.join('، ')),
+              if (reason.isNotEmpty) line('activity_log_reason'.tr(), reason),
             ],
           ),
         ),
@@ -779,7 +833,12 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
 
   String _clock(dynamic raw) {
     final d = DateTime.tryParse('$raw')?.toLocal();
-    return d == null ? '' : intl.DateFormat('HH:mm').format(d);
+    if (d == null) return '';
+    return TimeFormatUtils.format12HourMinute(
+      d.hour,
+      d.minute,
+      localeCode: context.locale.languageCode,
+    );
   }
 
   String _dayLabel(dynamic raw) {
@@ -788,8 +847,8 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
     final today = _day(DateTime.now());
     final diff = today.difference(_day(d)).inDays;
     final date = intl.DateFormat('yyyy/MM/dd').format(d);
-    if (diff == 0) return 'ئەمڕۆ • $date';
-    if (diff == 1) return 'دوێنێ • $date';
+    if (diff == 0) return '${'period_today'.tr()} • $date';
+    if (diff == 1) return '${'period_yesterday'.tr()} • $date';
     return date;
   }
 }

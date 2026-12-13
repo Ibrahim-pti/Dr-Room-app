@@ -97,6 +97,9 @@ class ActivityLogPdfService {
         data['generated_at']?.toString() ?? intl.DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now());
 
     final actionFilter = (filters['action'] ?? '').toString();
+    final moderatedReviews = (byAction['hid_review'] ?? 0) +
+        (byAction['restored_review'] ?? 0) +
+        (byAction['deleted_review'] ?? 0);
     final searchFilter = (filters['search'] ?? '').toString().trim();
     final filterBits = <String>[
       if (actionFilter.isNotEmpty) 'جۆر: ${actionInfo(actionFilter).$1}',
@@ -197,6 +200,10 @@ class ActivityLogPdfService {
               _kpi('دەستکاریکرا', '${byAction['updated'] ?? 0}', 'جار', _blue, ttfBold),
               pw.SizedBox(width: 8),
               _kpi('سڕایەوە', '${byAction['deleted'] ?? 0}', 'جار', _red, ttfBold),
+              if (moderatedReviews > 0 || actionFilter.endsWith('_review')) ...[
+                pw.SizedBox(width: 8),
+                _kpi('چاودێری کۆمێنت', '$moderatedReviews', 'جار', _amber, ttfBold),
+              ],
             ],
           ),
           pw.SizedBox(height: 18),

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -18,16 +19,16 @@ class AdminReviewsScreen extends StatefulWidget {
 }
 
 class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
-  static const _typeFilters = [
-    (value: '', label: 'هەمووی'),
-    (value: 'nurse', label: 'پەرستار'),
-    (value: 'lab', label: 'تاقیگە'),
+  static const _typeFilterKeys = [
+    (value: '', key: 'admin_reviews_type_all'),
+    (value: 'nurse', key: 'admin_reviews_type_nurse'),
+    (value: 'lab', key: 'admin_reviews_type_lab'),
   ];
 
-  static const _statusFilters = [
-    (value: '', label: 'هەمووی'),
-    (value: 'visible', label: 'دیار'),
-    (value: 'hidden', label: 'شاردراوە'),
+  static const _statusFilterKeys = [
+    (value: '', key: 'admin_reviews_status_all'),
+    (value: 'visible', key: 'admin_reviews_status_visible'),
+    (value: 'hidden', key: 'admin_reviews_status_hidden'),
   ];
 
   List<dynamic> _reviews = [];
@@ -76,56 +77,66 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
   Future<void> _hide(dynamic review) async {
     final reasonCtrl = TextEditingController();
 
-    await AdminUi.formSheet(
-      context: context,
-      title: 'شاردنەوەی هەڵسەنگاندن',
-      subtitle: 'لە ئەپەکەدا نامێنێت و لە ناوەندی هەڵسەنگاندن دەرناچێت',
-      submitLabel: 'شاردنەوە',
-      builder: (setSheetState, setError) => [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? const Color(0xFF0F172A)
-                : const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF334155)
-                    : const Color(0xFFE2E8F0)),
+    try {
+      await AdminUi.formSheet(
+        context: context,
+        title: 'admin_reviews_hide_title'.tr(),
+        subtitle: 'admin_reviews_hide_sub'.tr(),
+        submitLabel: 'admin_reviews_hide_btn'.tr(),
+        builder: (setSheetState, setError) => [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF0F172A)
+                  : const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
+            ),
+            child: Text(
+              (review['comment'] ?? '').toString().trim().isEmpty
+                  ? 'admin_reviews_no_comment'.tr()
+                  : review['comment'].toString(),
+              style: TextStyle(
+                  fontFamily: 'Rabar',
+                  fontSize: 12.5,
+                  height: 1.5,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white70
+                      : const Color(0xFF0F172A)),
+            ),
           ),
-          child: Text(
-            review['comment'] ?? '(بێ کۆمێنت)',
-            style: TextStyle(
-                fontFamily: 'Rabar',
-                fontSize: 12.5,
-                height: 1.5,
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? Colors.white70
-                    : const Color(0xFF0F172A)),
+          const SizedBox(height: 14),
+          AdminUi.label('admin_reviews_reason_label'.tr()),
+          const SizedBox(height: 6),
+          AdminUi.input(
+            controller: reasonCtrl,
+            hint: 'admin_reviews_reason_hint'.tr(),
+            maxLines: 2,
           ),
-        ),
-        const SizedBox(height: 14),
-        AdminUi.label('هۆکار (ئارەزوومەندانە)'),
-        const SizedBox(height: 6),
-        AdminUi.input(controller: reasonCtrl, hint: 'وەک: زمانی ناشیرین', maxLines: 2),
-      ],
-      onSubmit: (setError) async {
-        final res = await ApiClient.patch(
-          '/admin/reviews/${review['type']}/${review['id']}/hide',
-          body: {'reason': reasonCtrl.text.trim()},
-        );
+        ],
+        onSubmit: (setError) async {
+          final res = await ApiClient.patch(
+            '/admin/reviews/${review['type']}/${review['id']}/hide',
+            body: {'reason': reasonCtrl.text.trim()},
+          );
 
-        if (res.statusCode == 200) {
-          _load();
-          return true;
-        }
+          if (res.statusCode == 200) {
+            _load();
+            return true;
+          }
 
-        setError(AdminUi.readError(res));
-        return false;
-      },
-    );
+          setError(AdminUi.readError(res));
+          return false;
+        },
+      );
+    } finally {
+      Future.delayed(const Duration(milliseconds: 350), reasonCtrl.dispose);
+    }
   }
 
   Future<void> _restore(dynamic review) async {
@@ -133,7 +144,7 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
     if (!mounted) return;
 
     if (res.statusCode == 200) {
-      AdminUi.toast(context, 'گەڕایەوە.');
+      AdminUi.toast(context, 'admin_reviews_restored_toast'.tr());
       _load();
     } else {
       AdminUi.toast(context, AdminUi.readError(res), isError: true);
@@ -143,8 +154,8 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
   Future<void> _delete(dynamic review) async {
     final ok = await AdminUi.confirm(
       context,
-      title: 'سڕینەوەی هەڵسەنگاندن',
-      message: 'ئەمە بۆ هەمیشە دەسڕدرێتەوە و ناگەڕێتەوە. دڵنیایت؟',
+      title: 'admin_reviews_delete_title'.tr(),
+      message: 'admin_reviews_delete_confirm'.tr(),
     );
     if (!ok) return;
 
@@ -152,7 +163,7 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
     if (!mounted) return;
 
     if (res.statusCode == 204 || res.statusCode == 200) {
-      AdminUi.toast(context, 'سڕایەوە.');
+      AdminUi.toast(context, 'admin_reviews_deleted_toast'.tr());
       _load();
     } else {
       AdminUi.toast(context, AdminUi.readError(res), isError: true);
@@ -167,11 +178,13 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
       appBar: AdminAppBar(
-        title: 'هەڵسەنگاندنەکان',
-        subtitle: '${_reviews.length} هەڵسەنگاندن · $hiddenCount شاردراوە',
+        title: 'admin_reviews_title'.tr(),
+        subtitle: 'admin_reviews_subtitle'.tr(args: ['${_reviews.length}', '$hiddenCount']),
         icon: Iconsax.star,
         iconColor: const Color(0xFFD97706),
-        iconBackgroundColor: const Color(0xFFFFFBEB),
+        iconBackgroundColor: isDark
+            ? const Color(0xFFD97706).withValues(alpha: 0.16)
+            : const Color(0xFFFFFBEB),
         showBackButton: true,
       ),
       body: Column(
@@ -181,7 +194,9 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
             child: Column(
               children: [
                 _filterRow(
-                  _typeFilters,
+                  _typeFilterKeys
+                      .map((o) => (value: o.value, label: o.key.tr()))
+                      .toList(),
                   _type,
                   (v) { setState(() => _type = v); _load(); },
                 ),
@@ -190,7 +205,9 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
                   children: [
                     Expanded(
                       child: _filterRow(
-                        _statusFilters,
+                        _statusFilterKeys
+                            .map((o) => (value: o.value, label: o.key.tr()))
+                            .toList(),
                         _status,
                         (v) { setState(() => _status = v); _load(); },
                       ),
@@ -201,7 +218,7 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
                         setState(() => _lowRatingOnly = !_lowRatingOnly);
                         _load();
                       },
-                      child: AdminUi.selectChip('★ ٢ و کەمتر', _lowRatingOnly),
+                      child: AdminUi.selectChip('admin_reviews_low_rating'.tr(), _lowRatingOnly),
                     ),
                   ],
                 ),
@@ -214,7 +231,7 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
               error: _error,
               isEmpty: _reviews.isEmpty,
               emptyIcon: Iconsax.star,
-              emptyText: 'هیچ هەڵسەنگاندنێک نییە',
+              emptyText: 'admin_reviews_empty'.tr(),
               onRetry: _load,
               child: RefreshIndicator(
                 onRefresh: _load,
@@ -309,7 +326,9 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              (review['comment'] ?? '').toString().isEmpty ? '(بێ کۆمێنت)' : review['comment'],
+              (review['comment'] ?? '').toString().trim().isEmpty
+                  ? 'admin_reviews_no_comment'.tr()
+                  : review['comment'].toString(),
               style: AdminUi.title.copyWith(fontSize: 12.5, fontWeight: FontWeight.normal, height: 1.5),
             ),
             const SizedBox(height: 8),
@@ -325,12 +344,12 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
                     style: AdminUi.subtitle,
                   ),
                 ),
-                if (isHidden) AdminUi.chip('شاردراوە', const Color(0xFFEF4444), small: true),
+                if (isHidden) AdminUi.chip('admin_reviews_status_hidden'.tr(), const Color(0xFFEF4444), small: true),
               ],
             ),
             if (isHidden && (review['hidden_reason'] ?? '').toString().isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text('هۆکار: ${review['hidden_reason']}',
+              Text('admin_reviews_reason_prefix'.tr(args: ['${review['hidden_reason']}']),
                   style: const TextStyle(
                       fontFamily: 'Rabar', fontSize: 11, color: Color(0xFFB91C1C))),
             ],
@@ -340,13 +359,13 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
                 Expanded(
                   child: isHidden
                       ? AdminUi.smallButton(
-                          label: 'گەڕاندنەوە',
+                          label: 'admin_reviews_restore_btn'.tr(),
                           icon: Iconsax.eye,
                           color: const Color(0xFF10B981),
                           onTap: () => _restore(review),
                         )
                       : AdminUi.smallButton(
-                          label: 'شاردنەوە',
+                          label: 'admin_reviews_hide_btn'.tr(),
                           icon: Iconsax.eye_slash,
                           color: const Color(0xFFD97706),
                           onTap: () => _hide(review),
@@ -355,7 +374,7 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: AdminUi.smallButton(
-                    label: 'سڕینەوە',
+                    label: 'admin_reviews_delete_btn'.tr(),
                     icon: Iconsax.trash,
                     color: const Color(0xFFEF4444),
                     onTap: () => _delete(review),
