@@ -17,6 +17,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/date_format_utils.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 import 'services/expenses_pdf_service.dart';
@@ -800,21 +801,21 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
     final creator = item['creator'] is Map ? (item['creator']['name'] ?? '').toString().trim() : '';
     final receiptUrl = ApiClient.getImageUrl((item['receipt_url'] ?? item['receipt_path'])?.toString());
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
+        constraints: BoxConstraints(
+          maxHeight: AppInsets.sheetMaxHeight(ctx, ratio: 0.88),
+        ),
         decoration: BoxDecoration(
-          color: AppColors.getSurface(context),
+          color: AppColors.getSurface(ctx),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
         ),
         padding: EdgeInsets.fromLTRB(
           20,
           14,
           20,
-          MediaQuery.viewPaddingOf(ctx).bottom + 20,
+          AppInsets.bottomBarClearance(ctx, extra: 20),
         ),
         child: SingleChildScrollView(
           child: Column(
@@ -1058,12 +1059,8 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
     required List<Widget> Function(void Function(VoidCallback) setSheetState, void Function(String?) setError) builder,
     required Future<bool> Function(void Function(String?) setError) onSubmit,
   }) {
-    return showModalBottomSheet(
+    return showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
       builder: (ctx) {
         String? errorMessage;
         bool isSubmitting = false;
@@ -1073,12 +1070,15 @@ class _AdminExpensesScreenState extends State<AdminExpensesScreen> {
             void setError(String? message) => setSheetState(() => errorMessage = message);
 
             return Container(
+              constraints: BoxConstraints(
+                maxHeight: AppInsets.sheetMaxHeight(context, ratio: 0.9),
+              ),
               decoration: BoxDecoration(
                 color: AppColors.getSurface(context),
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
               ),
               padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom + MediaQuery.viewPaddingOf(context).bottom + 20,
+                bottom: AppInsets.bottomBarClearance(context, extra: 20),
                 left: 20,
                 right: 20,
                 top: 12,

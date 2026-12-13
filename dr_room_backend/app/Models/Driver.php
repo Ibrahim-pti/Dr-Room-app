@@ -86,8 +86,17 @@ class Driver extends Model
             ? $colRole
             : ($notesRole ?? ($colRole ?? 'phlebotomist'));
 
+        $resolvedServiceScope = match ($resolvedApplicantRole) {
+            'courier' => $this->service_scope ?: 'both',
+            'mobile_nurse' => 'nursing',
+            'phlebotomist' => 'lab_sample',
+            'both' => 'nursing_lab',
+            default => $this->service_scope ?: 'both',
+        };
+
         return [
             'applicant_role' => $resolvedApplicantRole,
+            'service_scope' => $resolvedServiceScope,
             'gender' => $this->gender ?? ($decodedNotes['gender'] ?? null),
             'age' => $resolvedAge,
             'neighborhood' => $resolvedNeighborhood,

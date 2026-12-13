@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:dr_room/core/theme/dr_room_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:easy_localization/easy_localization.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 
 class HolographicMedicineCard extends StatelessWidget {
   final String name;
@@ -48,7 +49,15 @@ class HolographicMedicineCard extends StatelessWidget {
         filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          constraints: BoxConstraints(
+            maxHeight: AppInsets.sheetMaxHeight(context, ratio: 0.86),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            24,
+            24,
+            AppInsets.bottomBarClearance(context, extra: 20),
+          ),
           decoration: BoxDecoration(
             color: (Theme.of(context).brightness == Brightness.dark ? Colors.white : const Color(0xFF0F172A)).withValues(alpha: 0.6),
             border: Border(
@@ -58,27 +67,22 @@ class HolographicMedicineCard extends StatelessWidget {
               ),
             ),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Holographic Top Indicator
-              Center(
-                child: Container(
-                  width: 50,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF3B82F6).withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(10),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF3B82F6).withValues(alpha: 0.8),
-                        blurRadius: 10,
-                      ),
-                    ],
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Holographic Top Indicator
+                Center(
+                  child: Container(
+                    width: 50,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF3B82F6).withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
-              ),
               const SizedBox(height: 24),
 
               // Title Section
@@ -93,12 +97,6 @@ class HolographicMedicineCard extends StatelessWidget {
                       border: Border.all(
                         color: const Color(0xFF3B82F6).withValues(alpha: 0.5),
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF3B82F6).withValues(alpha: 0.3),
-                          blurRadius: 15,
-                        ),
-                      ],
                     ),
                     child: const Icon(
                       Iconsax.bill,
@@ -280,8 +278,7 @@ class HolographicMedicineCard extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(28),
                     ),
-                    elevation: 10,
-                    shadowColor: const Color(0xFF3B82F6).withValues(alpha: 0.5),
+                    elevation: 0,
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -304,12 +301,12 @@ class HolographicMedicineCard extends StatelessWidget {
                   ),
                 ),
               ),
-              SizedBox(height: MediaQuery.of(context).padding.bottom + 16),
             ],
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   Widget _buildInfoItem({

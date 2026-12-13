@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:dr_room/core/theme/dr_room_fonts.dart';
+import 'package:dr_room/core/widgets/app_bottom_sheet.dart';
 
 class TermsPrivacyModal extends StatefulWidget {
   final int initialTabIndex; // 0 for Terms, 1 for Privacy
@@ -17,10 +18,8 @@ class TermsPrivacyModal extends StatefulWidget {
     int initialTabIndex = 0,
     VoidCallback? onAccept,
   }) {
-    return showModalBottomSheet(
+    return showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => TermsPrivacyModal(
         initialTabIndex: initialTabIndex,
         onAccept: onAccept,
@@ -55,22 +54,14 @@ class _TermsPrivacyModalState extends State<TermsPrivacyModal>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final size = MediaQuery.of(context).size;
     final isKurdish = context.locale.languageCode == 'ckb';
     final isArabic = context.locale.languageCode == 'ar';
 
     return Container(
-      height: size.height * 0.88,
+      height: AppInsets.sheetMaxHeight(context, ratio: 0.88),
       decoration: BoxDecoration(
         color: (isDark ? const Color(0xFF1E293B) : Colors.white),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black26,
-            blurRadius: 20,
-            offset: Offset(0, -4),
-          ),
-        ],
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
         children: [
@@ -238,49 +229,49 @@ class _TermsPrivacyModalState extends State<TermsPrivacyModal>
 
           // ── Bottom Action Button ──
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, -4),
-                ),
-              ],
+            padding: EdgeInsets.fromLTRB(
+              20,
+              14,
+              20,
+              AppInsets.bottomBarClearance(context, extra: 16, includeKeyboard: false),
             ),
-            child: SafeArea(
-              top: false,
-              child: SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: () {
-                    widget.onAccept?.call();
-                    Navigator.pop(context);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1D4ED8),
-                    foregroundColor: Colors.white,
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              border: Border(
+                top: BorderSide(
+                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                ),
+              ),
+            ),
+            child: SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: () {
+                  widget.onAccept?.call();
+                  Navigator.pop(context);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1D4ED8),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.check_circle_outline_rounded, size: 20),
-                      const SizedBox(width: 8),
-                      Text(
-                        'i_agree_terms'.tr(),
-                        style: GoogleFonts.poppins(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.check_circle_outline_rounded, size: 20),
+                    const SizedBox(width: 8),
+                    Text(
+                      'i_agree_terms'.tr(),
+                      style: GoogleFonts.poppins(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),

@@ -272,7 +272,11 @@ class OrderController extends Controller
                 null,
                 $commProviderId ? (int) $commProviderId : null
             );
-            [$commAmount, $providerNetAmount] = \App\Services\CommissionService::split($effectiveTotal, $commRate);
+            [$commAmount, $providerNetAmount] = \App\Services\CommissionService::split(
+                $effectiveTotal,
+                $commRate,
+                \App\Services\CommissionService::MODE_FIXED
+            );
 
             $orderData = [
                 'patient_id' => Auth::id(),
@@ -283,6 +287,7 @@ class OrderController extends Controller
                 'coupon_code' => $couponCode,
                 'discount_amount' => $discountAmount,
                 'commission_rate' => $commRate,
+                'commission_type' => \App\Services\CommissionService::MODE_FIXED,
                 'commission_amount' => $commAmount,
                 'provider_net_amount' => $providerNetAmount,
                 'status' => 'pending',

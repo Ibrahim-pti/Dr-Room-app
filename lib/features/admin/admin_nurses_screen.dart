@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 
@@ -285,7 +286,19 @@ class _AdminNursesScreenState extends State<AdminNursesScreen>
       onRefresh: _fetchNurses,
       color: const Color(0xFFEC4899),
       child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 120),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          0,
+          24,
+          widget.isRoot
+              ? AppInsets.floatingBottomOffset(
+                    context,
+                    fallback: 16,
+                    extraAboveBar: 10,
+                  ) +
+                  86
+              : AppInsets.scrollableBottomClearance(context, extra: 24),
+        ),
         itemCount: list.length,
         itemBuilder: (context, index) {
           final user = list[index];
@@ -445,15 +458,13 @@ class _AdminNursesScreenState extends State<AdminNursesScreen>
     final experience = nurse['experience_years']?.toString() ?? '';
     final imagePath = user['profile_image'] ?? nurse['image_path'];
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        height: MediaQuery.of(context).size.height * 0.85,
+        height: AppInsets.sheetMaxHeight(ctx, ratio: 0.86),
         decoration: BoxDecoration(
-          color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          color: (Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(
           children: [
@@ -491,7 +502,12 @@ class _AdminNursesScreenState extends State<AdminNursesScreen>
             const Divider(height: 1, color: Color(0xFFF1F5F9)),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  AppInsets.bottomBarClearance(ctx, extra: 20),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

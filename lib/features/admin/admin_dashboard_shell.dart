@@ -8,6 +8,7 @@ import 'admin_nurses_screen.dart';
 import 'admin_labs_screen.dart';
 import 'admin_menu_screen.dart';
 import '../../core/utils/admin_permissions.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 
 class AdminDashboardShell extends StatefulWidget {
   const AdminDashboardShell({super.key});
@@ -45,9 +46,16 @@ class _AdminDashboardShellState extends State<AdminDashboardShell> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness:
+          isDark ? Brightness.light : Brightness.dark,
+      systemNavigationBarContrastEnforced: false,
     ));
 
     final navItems = _visibleNavItems;
@@ -65,23 +73,22 @@ class _AdminDashboardShellState extends State<AdminDashboardShell> {
               children: navItems.map((e) => e.screen).toList(),
             ),
 
-            // Floating nav bar
+            // Floating nav bar positioned above Android/iOS bottom system bar
             PositionedDirectional(
-              start: 20,
-              end: 20,
-              bottom: 30,
+              start: 16,
+              end: 16,
+              bottom: AppInsets.floatingBottomOffset(
+                context,
+                fallback: 16,
+                extraAboveBar: 10,
+              ),
               child: Container(
-                height: 70,
+                height: 68,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                  borderRadius: BorderRadius.circular(35),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: borderColor),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -107,7 +114,7 @@ class _AdminDashboardShellState extends State<AdminDashboardShell> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: isActive
-            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
+            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10)
             : const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: isActive ? const Color(0xFFE0EEFF) : Colors.transparent,
@@ -121,17 +128,21 @@ class _AdminDashboardShellState extends State<AdminDashboardShell> {
               color: isActive
                   ? const Color(0xFF2563EB)
                   : const Color(0xFF94A3B8),
-              size: 24,
+              size: 22,
             ),
             if (isActive) ...[
-              const SizedBox(width: 8),
-              Text(
-                item.label,
-                style: const TextStyle(
-                  fontFamily: 'Rabar',
-                  color: Color(0xFF2563EB),
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Rabar',
+                    color: Color(0xFF2563EB),
+                    fontWeight: FontWeight.w600,
+                    fontSize: 11.5,
+                  ),
                 ),
               ),
             ],

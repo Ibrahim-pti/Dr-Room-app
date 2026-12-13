@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 import '../../core/utils/date_format_utils.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'services/ai_clinical_service.dart';
 
 class AiSymptomCheckerScreen extends StatefulWidget {
@@ -128,56 +129,23 @@ class _AiSymptomCheckerScreenState extends State<AiSymptomCheckerScreen>
     final noteController = TextEditingController();
     File currentImage = initialImage;
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom,
-              ),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(28),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.45 : 0.12,
-                      ),
-                      blurRadius: 24,
-                      offset: const Offset(0, -4),
-                    ),
-                  ],
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 20,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Pull handle
-                      Center(
-                        child: Container(
-                          width: 44,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF475569)
-                                : const Color(0xFFCBD5E1),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
+            return AppBottomSheetContainer(
+              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              horizontalPadding: 20,
+              topPadding: 14,
+              extraBottomPadding: 22,
+              topRadius: 28,
+              showDragHandle: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 6),
 
                       // Header
                       Row(
@@ -405,15 +373,6 @@ class _AiSymptomCheckerScreenState extends State<AiSymptomCheckerScreen>
                                     ],
                                   ),
                                   borderRadius: BorderRadius.circular(14),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(
-                                        0xFF2563EB,
-                                      ).withValues(alpha: 0.35),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
                                 ),
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -442,14 +401,12 @@ class _AiSymptomCheckerScreenState extends State<AiSymptomCheckerScreen>
                       const SizedBox(height: 6),
                     ],
                   ),
-                ),
-              ),
+                );
+              },
             );
           },
         );
-      },
-    );
-  }
+      }
 
   Future<void> _startImageAnalysis(File imageFile, {String? userNote}) async {
     setState(() {
@@ -591,47 +548,21 @@ class _AiSymptomCheckerScreenState extends State<AiSymptomCheckerScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final controller = TextEditingController();
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: Container(
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(28),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.1),
-                  blurRadius: 24,
-                  offset: const Offset(0, -4),
-                ),
-              ],
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF475569)
-                          : const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
+        return AppBottomSheetContainer(
+          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          horizontalPadding: 20,
+          topPadding: 14,
+          extraBottomPadding: 22,
+          topRadius: 28,
+          showDragHandle: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 6),
                 Row(
                   children: [
                     Container(
@@ -771,15 +702,6 @@ class _AiSymptomCheckerScreenState extends State<AiSymptomCheckerScreen>
                               colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
                             ),
                             borderRadius: BorderRadius.circular(14),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(
-                                  0xFF2563EB,
-                                ).withValues(alpha: 0.35),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -805,14 +727,13 @@ class _AiSymptomCheckerScreenState extends State<AiSymptomCheckerScreen>
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
               ],
             ),
-          ),
-        );
-      },
-    );
-  }
+          );
+        },
+      );
+    }
 
   Widget _buildDisclaimerBanner({
     required bool isDark,
@@ -956,7 +877,16 @@ class _AiSymptomCheckerScreenState extends State<AiSymptomCheckerScreen>
             // ── Recent Scans History ──
             _buildRecentScansSection(isDark),
 
-            const SizedBox(height: 110),
+            SizedBox(
+              height: widget.showBackButton == false
+                  ? AppInsets.floatingBottomOffset(
+                        context,
+                        fallback: 16,
+                        extraAboveBar: 8,
+                      ) +
+                      86
+                  : AppInsets.scrollableBottomClearance(context, extra: 24),
+            ),
           ],
         ),
       ),

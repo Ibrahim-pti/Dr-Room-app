@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../pharmacy/pill_scanner_screen.dart';
 
 class PillReminderScreen extends StatefulWidget {
@@ -61,42 +62,26 @@ class _PillReminderScreenState extends State<PillReminderScreen> {
     final noteController = TextEditingController();
     String selectedTime = '٠٨:٠٠ بەیانی';
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (context) {
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final sheetBg = isDark ? const Color(0xFF1E293B) : Colors.white;
 
         return StatefulBuilder(
           builder: (context, setSheetState) {
-            return Container(
-              padding: EdgeInsets.fromLTRB(
-                24,
-                20,
-                24,
-                MediaQuery.of(context).viewInsets.bottom + 24,
-              ),
-              decoration: BoxDecoration(
-                color: sheetBg,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-              ),
+            return AppBottomSheetContainer(
+              backgroundColor: sheetBg,
+              horizontalPadding: 24,
+              topPadding: 14,
+              extraBottomPadding: 22,
+              topRadius: 32,
+              showDragHandle: true,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 8),
                   Text(
                     'زیادکردنی کاتی دەرمانی نوێ',
                     style: _kStyle(

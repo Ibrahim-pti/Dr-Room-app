@@ -11,7 +11,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/driver_earnings_pdf_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/driver_profile_helper.dart';
 import '../../core/utils/erbil_map_service.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_recruitment_options_screen.dart';
 import 'admin_staff_schedule_screen.dart';
@@ -279,36 +281,13 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
     _ => 'ماتۆڕ',
   };
 
-  String _scopeLabel(String? s) => switch (s) {
-    'pharmacy' => 'دەرمان',
-    'lab_sample' => 'تاقیگە',
-    _ => 'دەرمان + تاقیگە',
-  };
+  String _applicantRoleLabel(String? r) =>
+      DriverProfileHelper.applicantRoleLabel(r);
 
-  String _applicantRoleLabel(String? r) => switch (r) {
-    'phlebotomist' => 'وەرگرتنی خوێن و تاقیگە',
-    'mobile_nurse' => 'پەرستاری ماڵان',
-    'both' => 'پەرستاری + شیکاری',
-    'courier' => 'گەیاندنی دەرمان',
-    _ => 'تیمی گەڕۆک',
-  };
-
-  String? _educationLabel(String? e) {
-    final key = (e ?? '').trim();
-    if (key.isEmpty) return null;
-    if (_dynamicEducationLabels.containsKey(key)) {
-      return _dynamicEducationLabels[key];
-    }
-    return switch (key) {
-      'diploma_lab' => 'دبلۆم شیکاری نەخۆشی',
-      'bsc_lab' => 'بەکالۆریۆس شیکاری',
-      'diploma_nursing' => 'دبلۆم پەرستاری',
-      'bsc_nursing' => 'بەکالۆریۆس پەرستاری',
-      'high_school_course' => 'خولی پەرستاری',
-      'other' => 'بڕوانامەی گشتی',
-      _ => key,
-    };
-  }
+  String? _educationLabel(String? e) => DriverProfileHelper.educationLabel(
+        e,
+        dynamicLabels: _dynamicEducationLabels,
+      );
 
   String? _shiftLabel(String? s) => switch (s) {
     'night' => 'شەفتی شەو (١٢:٠٠ شەو – ٨:٠٠ بەیانی)',
@@ -411,7 +390,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
               ),
               ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.65,
+                  maxHeight: MediaQuery.sizeOf(dCtx).height * 0.65,
                 ),
                 child: InteractiveViewer(
                   child: Image.network(
@@ -445,23 +424,10 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
     );
   }
 
-  String _skillLabel(String s) {
-    if (_dynamicSkillLabels.containsKey(s)) {
-      return _dynamicSkillLabels[s]!;
-    }
-    return switch (s) {
-      'venipuncture' => 'کێشانی خوێن',
-      'pediatric_draw' => 'وەرگرتنی خوێن بۆ منداڵان',
-      'deep_vein_draw' => 'دۆزینەوەی دەماری دیپ (سەخت)',
-      'cannula_iv' => 'کانۆلا و سروم',
-      'injections' => 'دەرزیدان',
-      'wound_care' => 'پانسمان',
-      'vital_signs' => 'نیشانە زیندووەکان',
-      'cold_chain' => 'تیوب و ساردکەر (CBC/ESR)',
-      'pharma_handling' => 'گەیاندنی دەرمانی هەستیار',
-      _ => s,
-    };
-  }
+  String _skillLabel(String s) => DriverProfileHelper.skillLabel(
+        s,
+        dynamicLabels: _dynamicSkillLabels,
+      );
 
   Future<void> _openDocUrl(String? rawUrl) async {
     final u = (rawUrl ?? '').trim();
@@ -729,7 +695,11 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
         ),
         if (_liveMapDrivers.where((d) => d['current_lat'] != null).isEmpty)
           Positioned(
-            bottom: 24,
+            bottom: AppInsets.floatingBottomOffset(
+              context,
+              fallback: 20,
+              extraAboveBar: 12,
+            ),
             left: 20,
             right: 20,
             child: Container(
@@ -748,7 +718,11 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
           ),
         if (_selectedMapDriver != null)
           Positioned(
-            bottom: 18,
+            bottom: AppInsets.floatingBottomOffset(
+              context,
+              fallback: 18,
+              extraAboveBar: 10,
+            ),
             left: 14,
             right: 14,
             child: _buildMapDriverCard(_selectedMapDriver!),
@@ -1032,7 +1006,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
                         Iconsax.car,
                       ),
                     _tagChip(
-                      _scopeLabel(d['service_scope']?.toString()),
+                      DriverProfileHelper.scopeLabel(
+                        Map<String, dynamic>.from(d as Map),
+                      ),
                       Iconsax.box,
                     ),
                     if (_educationLabel(d['education_level']?.toString()) !=
@@ -1649,10 +1625,8 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
     String? selectedMonth;
     String? selectedDay;
 
-    await showModalBottomSheet(
+    await showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
@@ -1808,8 +1782,15 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
               maxChildSize: 0.95,
               builder: (_, scrollCtrl) {
                 return Container(
+                  padding: EdgeInsets.only(
+                    bottom: AppInsets.bottomBarClearance(
+                      ctx,
+                      extra: 12,
+                      includeKeyboard: false,
+                    ),
+                  ),
                   decoration: BoxDecoration(
-                    color: AppColors.getSurface(context),
+                    color: AppColors.getSurface(ctx),
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(24),
                     ),
@@ -3108,8 +3089,8 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
           color: const Color(0xFF059669),
           children: [
             _profileRow(
-              'بواری خزمەتگوزاری',
-              _scopeLabel(driver['service_scope']?.toString()),
+              'driver_profile_field_scope'.tr(),
+              DriverProfileHelper.scopeLabel(driver),
             ),
             if ((driver['applicant_role']?.toString() ?? 'phlebotomist') ==
                 'courier') ...[

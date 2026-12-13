@@ -11,6 +11,7 @@ import '../../core/theme/theme_provider.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/date_format_utils.dart';
 import '../../core/utils/time_format_utils.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 import 'services/commission_pdf_service.dart';
@@ -616,10 +617,8 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
     bool saving = false;
     String? errText;
 
-    await showModalBottomSheet<void>(
+    await showAppModalBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           final isEditingExisting = initialProvider != null;
@@ -667,7 +666,9 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
           }
 
           return Container(
-            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
+            constraints: BoxConstraints(
+              maxHeight: AppInsets.sheetMaxHeight(ctx, ratio: 0.9),
+            ),
             decoration: BoxDecoration(
               color: AppColors.getSurface(ctx),
               borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -676,7 +677,7 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
               18,
               12,
               18,
-              MediaQuery.of(ctx).viewInsets.bottom + MediaQuery.viewPaddingOf(ctx).bottom + 18,
+              AppInsets.bottomBarClearance(ctx, extra: 18),
             ),
             child: SingleChildScrollView(
               child: Column(
@@ -2024,17 +2025,22 @@ class _AdminCommissionScreenState extends State<AdminCommissionScreen> {
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.78),
+        constraints: BoxConstraints(
+          maxHeight: AppInsets.sheetMaxHeight(ctx, ratio: 0.8),
+        ),
         decoration: BoxDecoration(
           color: AppColors.getSurface(ctx),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+        padding: EdgeInsets.fromLTRB(
+          18,
+          14,
+          18,
+          AppInsets.bottomBarClearance(ctx, extra: 20),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

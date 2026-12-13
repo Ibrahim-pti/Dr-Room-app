@@ -7,6 +7,7 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/admin_permissions.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../home/main_shell.dart';
 import 'admin_app_bar.dart';
 import 'admin_analytics_screen.dart';
@@ -185,7 +186,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         color: const Color(0xFF2563EB),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 110),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            AppInsets.floatingBottomOffset(
+                  context,
+                  fallback: 16,
+                  extraAboveBar: 10,
+                ) +
+                86,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

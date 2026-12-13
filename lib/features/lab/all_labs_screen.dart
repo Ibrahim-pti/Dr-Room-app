@@ -5,6 +5,7 @@ import 'lab_details_screen.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/localization_extensions.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 
@@ -328,39 +329,22 @@ class _AllLabsScreenState extends State<AllLabsScreen> {
     String tempCity = _selectedCity;
     double tempMinRating = _selectedMinRating;
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
+      builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            return Container(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 30),
-              decoration: BoxDecoration(
-                color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white),
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(32),
-                  topRight: Radius.circular(32),
-                ),
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Drag Handle
-                    Center(
-                      child: Container(
-                        width: 44,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFCBD5E1),
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
+            return AppBottomSheetContainer(
+              horizontalPadding: 24,
+              topPadding: 14,
+              extraBottomPadding: 22,
+              topRadius: 32,
+              showDragHandle: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 8),
 
                     // Header: Title & Reset Button
                     Row(
@@ -553,11 +537,10 @@ class _AllLabsScreenState extends State<AllLabsScreen> {
                     ),
                   ],
                 ),
-              ),
-            );
-          },
-        );
-      },
+              );
+            },
+          );
+        },
     );
   }
 

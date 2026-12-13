@@ -4,6 +4,7 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../categories/all_categories_screen.dart';
 import '../../doctors/all_doctors_screen.dart';
 import '../../emergency/emergency_sos_modal.dart';
@@ -282,31 +283,18 @@ class ServicesCategoryGrid extends StatelessWidget {
   }
 
   void _showComingSoonModal(BuildContext context, String titleKey, String id, Color accentColor, String? imagePath, IconData? icon) {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: AppColors.getSurface(context),
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(24),
-              topRight: Radius.circular(24),
-            ),
-          ),
+      builder: (ctx) {
+        return AppBottomSheetContainer(
+          horizontalPadding: 24,
+          topPadding: 14,
+          extraBottomPadding: 22,
+          showDragHandle: true,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 12),
               Container(
                 width: 70,
                 height: 70,
@@ -394,7 +382,7 @@ class ServicesCategoryGrid extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 4),
             ],
           ),
         );

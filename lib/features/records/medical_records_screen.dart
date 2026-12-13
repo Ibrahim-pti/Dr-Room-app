@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/medical_report_pdf_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'patient_emr_screen.dart';
 
 class MedicalRecordsScreen extends StatefulWidget {
@@ -129,7 +130,19 @@ class _MedicalRecordsScreenState extends State<MedicalRecordsScreen> {
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: BouncingScrollPhysics(),
                 ),
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  widget.showBackButton
+                      ? AppInsets.scrollableBottomClearance(context, extra: 24)
+                      : AppInsets.floatingBottomOffset(
+                            context,
+                            fallback: 16,
+                            extraAboveBar: 8,
+                          ) +
+                          86,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -599,45 +612,22 @@ class _MedicalRecordsScreenState extends State<MedicalRecordsScreen> {
         : '';
     bool isGeneratingPdf = false;
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.88,
-          ),
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.15),
-                blurRadius: 20,
-                offset: const Offset(0, -4),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Handle bar
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.withValues(alpha: 0.3),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
+        builder: (ctx, setSheetState) => AppBottomSheetContainer(
+          backgroundColor: cardBg,
+          maxHeightRatio: 0.88,
+          horizontalPadding: 20,
+          topPadding: 14,
+          extraBottomPadding: 22,
+          topRadius: 28,
+          showDragHandle: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 6),
 
                 // Header
                 Row(
@@ -1168,10 +1158,7 @@ class _MedicalRecordsScreenState extends State<MedicalRecordsScreen> {
 
                 // Safe and clean Close Button
                 Padding(
-                  padding: EdgeInsets.only(
-                    top: 8,
-                    bottom: MediaQuery.of(context).padding.bottom + 16,
-                  ),
+                  padding: const EdgeInsets.only(top: 8),
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
@@ -1183,15 +1170,6 @@ class _MedicalRecordsScreenState extends State<MedicalRecordsScreen> {
                         decoration: BoxDecoration(
                           color: const Color(0xFF3B82F6),
                           borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(
-                                0xFF3B82F6,
-                              ).withValues(alpha: 0.35),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
                         ),
                         alignment: Alignment.center,
                         child: Row(
@@ -1222,9 +1200,8 @@ class _MedicalRecordsScreenState extends State<MedicalRecordsScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
+      );
+    }
 
   String _compactRecordTitle(String raw) {
     final parts = raw
@@ -1267,32 +1244,20 @@ class _MedicalRecordsScreenState extends State<MedicalRecordsScreen> {
     final notes = (item['notes'] ?? '').toString().trim();
     final vitals = item['vitals'] is Map ? item['vitals'] as Map : null;
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        padding: const EdgeInsets.all(22),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
+      builder: (ctx) => AppBottomSheetContainer(
+        backgroundColor: cardBg,
+        horizontalPadding: 22,
+        topPadding: 14,
+        extraBottomPadding: 22,
+        topRadius: 28,
+        showDragHandle: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 4),
               Text(
                 title.isNotEmpty ? title : 'چاودێری پەرستاری',
                 style: _kStyle(
@@ -1378,10 +1343,7 @@ class _MedicalRecordsScreenState extends State<MedicalRecordsScreen> {
                 Text(notes, style: _kStyle(fontSize: 13, color: subColor)),
               ],
               Padding(
-                padding: EdgeInsets.only(
-                  top: 20,
-                  bottom: MediaQuery.of(context).padding.bottom + 16,
-                ),
+                padding: const EdgeInsets.only(top: 20),
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
@@ -1422,9 +1384,8 @@ class _MedicalRecordsScreenState extends State<MedicalRecordsScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
+      );
+    }
 
   Widget _vitalChip(String label) {
     return Container(

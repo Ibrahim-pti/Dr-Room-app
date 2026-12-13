@@ -7,6 +7,7 @@ import 'package:intl/intl.dart' as intl;
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/translation_helper.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 
@@ -473,10 +474,8 @@ class _AdminFeedbackScreenState extends State<AdminFeedbackScreen> {
   }
 
   Future<void> _openResponsesSheet(Map<String, dynamic> survey) async {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => _SurveyResponsesSheet(
         surveyId: int.tryParse('${survey['id']}') ?? 0,
         surveyTitle: (survey['title'] ?? '').toString(),
@@ -913,8 +912,13 @@ class _SurveyResponsesSheetState extends State<_SurveyResponsesSheet> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      height: MediaQuery.of(context).size.height * 0.82,
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+      height: AppInsets.sheetMaxHeight(context, ratio: 0.84),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        AppInsets.bottomBarClearance(context, extra: 18),
+      ),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),

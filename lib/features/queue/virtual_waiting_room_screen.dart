@@ -110,20 +110,14 @@ class _VirtualWaitingRoomScreenState extends State<VirtualWaitingRoomScreen>
         final isDark = Theme.of(context).brightness == Brightness.dark;
         return Dialog(
           backgroundColor: Colors.transparent,
-          child: Container(
-            padding: const EdgeInsets.all(28),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.3),
-                  blurRadius: 30,
-                  spreadRadius: 5,
-                ),
-              ],
-            ),
-            child: Column(
+          child: SingleChildScrollView(
+            child: Container(
+              padding: const EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
@@ -176,6 +170,7 @@ class _VirtualWaitingRoomScreenState extends State<VirtualWaitingRoomScreen>
                 ),
               ],
             ),
+          ),
           ),
         );
       },

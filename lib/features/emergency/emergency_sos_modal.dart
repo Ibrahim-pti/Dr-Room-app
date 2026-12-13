@@ -4,13 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 
 class EmergencySosModal {
   static void show(BuildContext context) {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (context) => const _EmergencySosSheet(),
     );
   }
@@ -128,9 +127,14 @@ class _EmergencySosSheetState extends State<_EmergencySosSheet> {
 
     return Container(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.85,
+        maxHeight: AppInsets.sheetMaxHeight(context, ratio: 0.85),
       ),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        16,
+        20,
+        AppInsets.bottomBarClearance(context, extra: 22),
+      ),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
@@ -202,13 +206,6 @@ class _EmergencySosSheetState extends State<_EmergencySosSheet> {
                           colors: [Color(0xFFEF4444), Color(0xFFDC2626)],
                         ),
                         borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFFEF4444).withValues(alpha: 0.35),
-                            blurRadius: 14,
-                            offset: const Offset(0, 5),
-                          ),
-                        ],
                       ),
                       child: Row(
                         children: [

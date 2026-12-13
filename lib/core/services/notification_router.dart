@@ -8,6 +8,7 @@ import '../../main.dart';
 import '../providers/order_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/api_client.dart';
+import '../widgets/app_bottom_sheet.dart';
 import '../../features/admin/admin_drivers_screen.dart';
 import '../../features/admin/admin_orders_screen.dart';
 import '../../features/admin/admin_tickets_screen.dart';
@@ -545,32 +546,19 @@ class NotificationRouter {
         ? notif['created_at'].toString().substring(0, 10)
         : '';
 
-    await showModalBottomSheet<void>(
+    await showAppModalBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return Container(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
-          decoration: BoxDecoration(
-            color: AppColors.getSurface(ctx),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
+        return AppBottomSheetContainer(
+          horizontalPadding: 20,
+          topPadding: 14,
+          extraBottomPadding: 24,
+          showDragHandle: true,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.getBorder(ctx),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 4),
               Row(
                 children: [
                   Expanded(

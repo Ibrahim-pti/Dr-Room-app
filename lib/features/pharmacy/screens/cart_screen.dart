@@ -9,6 +9,7 @@ import '../../../core/providers/cart_provider.dart' as core_cart;
 import '../providers/cart_provider.dart' as pharmacy_cart;
 import '../../checkout/checkout_details_screen.dart';
 import '../../../core/services/service_fee_service.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import 'pharmacy_checkout_screen.dart';
 
 class CartScreen extends ConsumerStatefulWidget {
@@ -122,35 +123,21 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border(top: BorderSide(color: borderColor)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: borderColor,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
+      builder: (ctx) => AppBottomSheetContainer(
+        backgroundColor: cardBg,
+        horizontalPadding: 22,
+        topPadding: 14,
+        extraBottomPadding: 22,
+        topRadius: 28,
+        showDragHandle: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 6),
               Text(
                 'cart_choose_order_title'.tr(),
                 style: _kStyle(
@@ -288,9 +275,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
+      );
+    }
 
   @override
   Widget build(BuildContext context) {

@@ -11,6 +11,7 @@ import '../../core/utils/api_client.dart';
 import '../../core/utils/currency.dart';
 import '../../core/utils/localization_extensions.dart';
 import '../../core/providers/cart_provider.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../nursing/nursing_service_types.dart';
 import '../pharmacy/screens/cart_screen.dart';
 import 'prescription_ai_summary_screen.dart';
@@ -856,76 +857,76 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
   Future<void> _pickImage() async {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final source = await showModalBottomSheet<ImageSource>(
+    final source = await showAppModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'select_image_source'.tr(),
+      builder: (ctx) => AppBottomSheetContainer(
+        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        horizontalPadding: 20,
+        topPadding: 14,
+        extraBottomPadding: 22,
+        topRadius: 24,
+        showDragHandle: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 6),
+            Text(
+              'select_image_source'.tr(),
+              style: TextStyle(
+                fontFamily: 'Rabar',
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: _themeColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Iconsax.gallery, color: _themeColor, size: 22),
+              ),
+              title: Text(
+                'choose_gallery'.tr(),
                 style: TextStyle(
                   fontFamily: 'Rabar',
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
                   color: isDark ? Colors.white : const Color(0xFF0F172A),
                 ),
               ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: _themeColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(Iconsax.gallery, color: _themeColor, size: 22),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+            const SizedBox(height: 6),
+            ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                title: Text(
-                  'choose_gallery'.tr(),
-                  style: TextStyle(
-                    fontFamily: 'Rabar',
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  ),
+                child: const Icon(
+                  Iconsax.camera,
+                  color: Color(0xFF10B981),
+                  size: 22,
                 ),
-                onTap: () => Navigator.pop(context, ImageSource.gallery),
               ),
-              const SizedBox(height: 6),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Iconsax.camera,
-                    color: Color(0xFF10B981),
-                    size: 22,
-                  ),
+              title: Text(
+                'camera'.tr(),
+                style: TextStyle(
+                  fontFamily: 'Rabar',
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
                 ),
-                title: Text(
-                  'camera'.tr(),
-                  style: TextStyle(
-                    fontFamily: 'Rabar',
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  ),
-                ),
-                onTap: () => Navigator.pop(context, ImageSource.camera),
               ),
-            ],
-          ),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+          ],
         ),
       ),
     );

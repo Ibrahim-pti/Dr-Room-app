@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'organ_details_screen.dart';
 
 class BodyMapScreen extends StatefulWidget {
@@ -730,7 +731,12 @@ class _BodyMapScreenState extends State<BodyMapScreen> {
                     Positioned(
                       left: 14,
                       right: 14,
-                      bottom: 115,
+                      bottom: AppInsets.floatingBottomOffset(
+                            context,
+                            fallback: 16,
+                            extraAboveBar: 8,
+                          ) +
+                          92,
                       child: _buildOrganQuickCard(activeOrganData),
                     ),
                 ],

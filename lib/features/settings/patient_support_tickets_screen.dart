@@ -6,6 +6,7 @@ import 'package:easy_localization/easy_localization.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 
 class PatientSupportTicketsScreen extends StatefulWidget {
   final int? initialTicketId;
@@ -94,28 +95,21 @@ class _PatientSupportTicketsScreenState
     bool isSubmitting = false;
 
     try {
-      await showModalBottomSheet(
+      await showAppModalBottomSheet(
         context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setSheetState) {
-            return Container(
-              padding: EdgeInsets.only(
-                top: 20,
-                left: 20,
-                right: 20,
-                bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-              ),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+            return AppBottomSheetContainer(
+              backgroundColor: Colors.white,
+              horizontalPadding: 20,
+              topPadding: 14,
+              extraBottomPadding: 20,
+              topRadius: 24,
+              showDragHandle: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -290,11 +284,10 @@ class _PatientSupportTicketsScreenState
                     ),
                   ],
                 ),
-              ),
-            );
-          },
-        ),
-      );
+              );
+            },
+          ),
+        );
     } finally {
       subjectCtrl.dispose();
       descCtrl.dispose();
@@ -329,10 +322,8 @@ class _PatientSupportTicketsScreenState
   }
 
   void _openTicketChat(dynamic ticket) {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (context) =>
           _PatientTicketChatSheet(ticketId: ticket['id'], onUpdated: _load),
     );
@@ -724,7 +715,7 @@ class _PatientTicketChatSheetState extends State<_PatientTicketChatSheet> {
     final messages = (_ticket?['messages'] as List?) ?? [];
 
     return Container(
-      height: MediaQuery.of(context).size.height * 0.85,
+      height: AppInsets.sheetMaxHeight(context, ratio: 0.85),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -733,7 +724,7 @@ class _PatientTicketChatSheetState extends State<_PatientTicketChatSheet> {
         20,
         20,
         20,
-        MediaQuery.of(context).viewInsets.bottom + 20,
+        AppInsets.bottomBarClearance(context, extra: 18),
       ),
       child: _isLoading
           ? const Center(child: CircularProgressIndicator())

@@ -146,6 +146,7 @@ class _PharmacyPaymentScreenState extends ConsumerState<PharmacyPaymentScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
+        scrollable: true,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         content: Column(
           mainAxisSize: MainAxisSize.min,

@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/pharmacy_model.dart';
 import '../models/medication_model.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../data/pharmacy_repository.dart';
 import '../providers/cart_provider.dart';
 import 'cart_screen.dart';
@@ -202,10 +203,8 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
   }
 
   void _showMedicationDetailBottomSheet(Medication med) {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         String selectedUnit = 'پاکەت';
         int quantity = 1;
@@ -245,45 +244,18 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
                 ? (totalOriginalPrice - totalPrice)
                 : 0;
 
-            return Container(
-              decoration: BoxDecoration(
-                color: sheetBg,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(28),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 20,
-                    offset: const Offset(0, -5),
-                  ),
-                ],
-              ),
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 12,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 28,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Handle Bar
-                    Center(
-                      child: Container(
-                        width: 44,
-                        height: 4.5,
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white24
-                              : const Color(0xFFCBD5E1),
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
+            return AppBottomSheetContainer(
+              backgroundColor: sheetBg,
+              horizontalPadding: 20,
+              topPadding: 14,
+              extraBottomPadding: 22,
+              topRadius: 28,
+              showDragHandle: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 6),
 
                     // Header Row
                     Row(
@@ -1016,10 +988,7 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
                               ? const Color(0xFF334155)
                               : const Color(0xFFE2E8F0),
                           disabledForegroundColor: const Color(0xFF94A3B8),
-                          elevation: isOut ? 0 : 3,
-                          shadowColor: const Color(
-                            0xFF2563EB,
-                          ).withValues(alpha: 0.4),
+                          elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -1055,57 +1024,38 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
                     ),
                   ],
                 ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
+              );
+            },
+          );
+        },
+      );
+    }
 
   void _showReviewBottomSheet() {
     int selectedStars = 5;
     final TextEditingController commentController = TextEditingController();
     bool isSubmitting = false;
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
           final isDark = Theme.of(context).brightness == Brightness.dark;
           final sheetBg = isDark ? const Color(0xFF1E293B) : Colors.white;
           final txtColor = isDark ? Colors.white : const Color(0xFF0F172A);
 
-          return Container(
-            padding: EdgeInsets.only(
-              left: 20,
-              right: 20,
-              top: 20,
-              bottom: MediaQuery.of(context).viewInsets.bottom +
-                  MediaQuery.of(context).padding.bottom +
-                  24,
-            ),
-            decoration: BoxDecoration(
-              color: sheetBg,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            ),
+          return AppBottomSheetContainer(
+            backgroundColor: sheetBg,
+            horizontalPadding: 20,
+            topPadding: 14,
+            extraBottomPadding: 22,
+            topRadius: 28,
+            showDragHandle: true,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 6),
                 Text(
                   'هەڵسەنگاندنی دەرمانخانە',
                   style: _kStyle(
@@ -2744,16 +2694,18 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
       // Sticky Bottom Cart Bar
       bottomSheet: cartState.items.isNotEmpty
           ? Container(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                AppInsets.bottomBarClearance(
+                  context,
+                  extra: 18,
+                  includeKeyboard: false,
+                ),
+              ),
               decoration: BoxDecoration(
                 color: cardBg,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 16,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
                 border: Border(top: BorderSide(color: borderColor)),
               ),
               child: Row(

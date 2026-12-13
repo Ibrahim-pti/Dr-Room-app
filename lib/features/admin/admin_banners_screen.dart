@@ -9,6 +9,7 @@ import '../../core/utils/api_client.dart';
 import '../../core/utils/translation_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 
 class AdminBannersScreen extends StatefulWidget {
   const AdminBannersScreen({super.key});
@@ -92,42 +93,23 @@ class _AdminBannersScreenState extends State<AdminBannersScreen> {
     final titleController = TextEditingController();
     bool isSubmitting = false;
 
-    await showModalBottomSheet(
+    await showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
-            final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
-            return Container(
-              decoration: BoxDecoration(
-                color: AppColors.getSurface(context),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-              ),
-              padding: EdgeInsets.only(
-                bottom: keyboardInset + bottomInset + 20,
-                left: 24,
-                right: 24,
-                top: 24,
-              ),
+            return AppBottomSheetContainer(
+              backgroundColor: AppColors.getSurface(ctx),
+              horizontalPadding: 24,
+              topPadding: 14,
+              extraBottomPadding: 22,
+              topRadius: 28,
+              showDragHandle: true,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: AppColors.getBorder(context),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 8),
                   Text(
                     'زیادکردنی ڕیکلامی نوێ',
                     style: TextStyle(

@@ -1506,5 +1506,19 @@
   "city_ranya": "Ranya",
   "city_garmian": "Garmian",
   "city_shaqlawa": "Shaqlawa",
-  "city_akre": "Akre"
+  "city_akre": "Akre",
+  "driver_profile_field_scope": "Field",
+  "driver_profile_education": "Education",
+  "driver_profile_skills": "Skills",
+  "driver_role_phlebotomist": "Blood Draw & Lab",
+  "driver_role_mobile_nurse": "Home Nursing",
+  "driver_role_both": "Nursing + Lab Analysis",
+  "driver_role_courier": "Medicine Delivery",
+  "driver_scope_nursing": "Home Nursing Care",
+  "driver_scope_phlebotomy": "Blood Draw & Lab Samples",
+  "driver_scope_nursing_lab": "Home Nursing + Lab Analysis",
+  "driver_scope_courier_pharmacy": "Medicine Delivery",
+  "driver_scope_courier_lab": "Lab Sample Delivery",
+  "driver_scope_courier_both": "Medicine + Lab Sample Delivery",
+  "driver_scope_general": "Field Team"
 }

@@ -6,6 +6,7 @@ import '../../main.dart';
 import '../../core/services/session_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/theme_provider.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/utils/api_client.dart';
@@ -764,7 +765,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
 
                   // Generous bottom spacing so bottom navigation bar never overlaps buttons
-                  const SizedBox(height: 120),
+                  SizedBox(
+                    height: AppInsets.floatingBottomOffset(
+                          context,
+                          fallback: 16,
+                          extraAboveBar: 8,
+                        ) +
+                        86,
+                  ),
                 ],
               ),
             ),
@@ -1030,22 +1038,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _showLanguageBottomSheet(BuildContext context) {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.getBackground(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (bottomSheetContext) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        return AppBottomSheetContainer(
+          backgroundColor: AppColors.getBackground(bottomSheetContext),
+          horizontalPadding: 24,
+          topPadding: 14,
+          extraBottomPadding: 24,
+          topRadius: 24,
+          showDragHandle: true,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              const SizedBox(height: 8),
               Text(
                 'select_language'.tr(),
                 style: GoogleFonts.poppins(
-                  color: AppColors.getTextTitle(context),
+                  color: AppColors.getTextTitle(bottomSheetContext),
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
                 ),

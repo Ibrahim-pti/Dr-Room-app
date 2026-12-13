@@ -3,6 +3,7 @@ import 'package:dr_room/core/theme/dr_room_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 
 class SurgeryTimelineScreen extends StatefulWidget {
   const SurgeryTimelineScreen({super.key});
@@ -407,16 +408,19 @@ class _SurgeryTimelineScreenState extends State<SurgeryTimelineScreen> {
     final Color phaseColor = phase['color'];
     final List<Map<String, dynamic>> tasks = phase['tasks'];
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
             return Container(
-              height: MediaQuery.of(context).size.height * 0.65,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              height: AppInsets.sheetMaxHeight(context, ratio: 0.68),
+              padding: EdgeInsets.fromLTRB(
+                24,
+                16,
+                24,
+                AppInsets.bottomBarClearance(context, extra: 20),
+              ),
               decoration: BoxDecoration(
                 color: AppColors.getSurface(context),
                 borderRadius: const BorderRadiusDirectional.only(

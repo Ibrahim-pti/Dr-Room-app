@@ -8,6 +8,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../core/utils/currency.dart';
 import '../../core/utils/date_format_utils.dart';
 import '../../core/providers/order_provider.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../../core/widgets/shimmer_loading_list.dart';
 import 'order_details_screen.dart';
 
@@ -248,7 +249,19 @@ class OrdersScreenState extends State<OrdersScreen> {
       onRefresh: orderProvider.fetchOrders,
       child: ListView.builder(
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          4,
+          20,
+          widget.embedded
+              ? AppInsets.floatingBottomOffset(
+                    context,
+                    fallback: 16,
+                    extraAboveBar: 8,
+                  ) +
+                  86
+              : AppInsets.scrollableBottomClearance(context, extra: 24),
+        ),
         itemCount: orders.length,
         itemBuilder: (context, index) => _buildOrderCard(orders[index], index, isDark),
       ),

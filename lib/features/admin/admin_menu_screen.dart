@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/admin_permissions.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../../main.dart';
 import 'admin_reviews_screen.dart';
 import 'admin_emergency_screen.dart';
@@ -223,7 +224,17 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
                 // ── Grid Items ──
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 120),
+                    padding: EdgeInsets.fromLTRB(
+                      24,
+                      8,
+                      24,
+                      AppInsets.floatingBottomOffset(
+                            context,
+                            fallback: 16,
+                            extraAboveBar: 10,
+                          ) +
+                          86,
+                    ),
                     children: sections.asMap().entries.map((sectionEntry) {
                       final sectionIndex = sectionEntry.key;
                       final section = sectionEntry.value;

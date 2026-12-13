@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 
@@ -123,10 +124,8 @@ class _AdminTicketsScreenState extends State<AdminTicketsScreen> {
 
   Future<void> _openTicketDetail(dynamic ticket) async {
     final ticketId = ticket['id'];
-    await showModalBottomSheet(
+    await showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (context) => _TicketDetailSheet(ticketId: ticketId, onUpdated: _load),
     );
   }
@@ -411,7 +410,7 @@ class _TicketDetailSheetState extends State<_TicketDetailSheet> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      height: MediaQuery.of(context).size.height * 0.85,
+      height: AppInsets.sheetMaxHeight(context, ratio: 0.85),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -420,7 +419,7 @@ class _TicketDetailSheetState extends State<_TicketDetailSheet> {
         20,
         20,
         20,
-        MediaQuery.of(context).viewInsets.bottom + 20,
+        AppInsets.bottomBarClearance(context, extra: 18),
       ),
       child: _isLoading
           ? const Center(child: CircularProgressIndicator())

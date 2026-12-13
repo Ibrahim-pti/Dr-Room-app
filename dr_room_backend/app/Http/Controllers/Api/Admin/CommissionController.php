@@ -57,8 +57,8 @@ class CommissionController extends Controller
     public function updateSettings(Request $request)
     {
         $validated = $request->validate([
-            'nursing_rate' => 'required|numeric|min:0|max:100',
-            'lab_rate' => 'required|numeric|min:0|max:100',
+            'nursing_rate' => 'required|numeric|min:0|max:10000000',
+            'lab_rate' => 'required|numeric|min:0|max:10000000',
             'year' => 'nullable|integer|min:2000|max:2100',
             'month' => 'nullable|integer|min:1|max:12',
         ]);
@@ -74,7 +74,7 @@ class CommissionController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'ڕێژەکانی کۆمیشن بۆ ئەم مانگە نوێکرانەوە',
+            'message' => 'بڕەکانی کۆمیشنی هەر داواکارییەک بۆ ئەم مانگە نوێکرانەوە',
             'data' => array_merge(
                 ['year' => $year, 'month' => $month, 'recalculated_orders' => $updated],
                 CommissionService::ratesFor($year, $month),
@@ -86,7 +86,7 @@ class CommissionController extends Controller
     {
         $validated = $request->validate([
             'service_type' => 'required|in:nursing,lab',
-            'rate' => 'required|numeric|min:0|max:100',
+            'rate' => 'required|numeric|min:0|max:10000000',
             'year' => 'nullable|integer|min:2000|max:2100',
             'month' => 'nullable|integer|min:1|max:12',
         ]);
@@ -104,7 +104,7 @@ class CommissionController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'ڕێژەی کۆمیشنی تایبەت بۆ ' . ($provider->name ?: 'پێشکەشکار') . ' پاشەکەوتکرا',
+            'message' => 'کۆمیشنی تایبەت بۆ ' . ($provider->name ?: 'پێشکەشکار') . ' پاشەکەوتکرا',
             'data' => $result,
         ]);
     }
@@ -127,7 +127,7 @@ class CommissionController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'ڕێژەی تایبەت لادرا و گەڕایەوە سەر ڕێژەی گشتی بەشەکە',
+            'message' => 'کۆمیشنی تایبەت لادرا و گەڕایەوە سەر بڕی گشتی بەشەکە',
             'data' => $result,
         ]);
     }
@@ -169,6 +169,7 @@ class CommissionController extends Controller
                 'service_type',
                 'total_price',
                 'commission_rate',
+                'commission_type',
                 'commission_amount',
                 'assigned_nurse_id',
                 'assigned_lab_id',
@@ -309,6 +310,7 @@ class CommissionController extends Controller
                 'patient_name' => $order->patient?->name ?? ($pDetails['name'] ?? 'نەخۆش'),
                 'total_price' => round($total, 2),
                 'commission_rate' => (float) ($order->commission_rate ?? $providers[$key]['rate']),
+                'commission_type' => $order->commission_type ?: CommissionService::MODE_FIXED,
                 'commission_amount' => round($comm, 2),
                 'provider_net' => round($net, 2),
                 'created_at' => $order->created_at?->toIso8601String(),
@@ -349,6 +351,7 @@ class CommissionController extends Controller
                 'year' => $year,
                 'month' => $month,
                 'period_mode' => $periodMode,
+                'commission_mode' => CommissionService::MODE_FIXED,
                 'from' => $fromStr,
                 'to' => $toStr,
                 'total_orders' => array_sum(array_column($buckets, 'total_orders')),

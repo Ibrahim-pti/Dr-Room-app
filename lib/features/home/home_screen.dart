@@ -8,6 +8,7 @@ import 'package:easy_localization/easy_localization.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../../core/providers/appointment_provider.dart';
 import '../../core/services/app_version_service.dart';
 import '../../core/services/feedback_survey_service.dart';
@@ -217,7 +218,14 @@ class HomeScreenState extends State<HomeScreen> {
                         ],
 
                         // ── Bottom Padding for Floating MainShell Bar ──
-                        SizedBox(height: 95 + MediaQuery.viewPaddingOf(context).bottom),
+                        SizedBox(
+                          height: AppInsets.floatingBottomOffset(
+                                context,
+                                fallback: 16,
+                                extraAboveBar: 8,
+                              ) +
+                              86,
+                        ),
                       ],
                     ),
                   ),

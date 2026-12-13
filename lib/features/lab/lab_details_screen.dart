@@ -8,6 +8,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/localization_extensions.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/providers/cart_provider.dart';
@@ -437,7 +438,11 @@ class _LabDetailsScreenState extends State<LabDetailsScreen> {
             Positioned(
               left: 16,
               right: 16,
-              bottom: 16,
+              bottom: AppInsets.floatingBottomOffset(
+                context,
+                fallback: 16,
+                extraAboveBar: 10,
+              ),
               child: _buildBottomCheckoutBar(),
             ),
         ],
@@ -1737,42 +1742,23 @@ class _LabDetailsScreenState extends State<LabDetailsScreen> {
     final TextEditingController commentController = TextEditingController();
     bool isSubmitting = false;
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => Container(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom:
-                MediaQuery.of(context).viewInsets.bottom +
-                MediaQuery.of(context).padding.bottom +
-                24,
-          ),
-          decoration: BoxDecoration(
-            color: (Theme.of(context).brightness == Brightness.dark
-                ? const Color(0xFF1E293B)
-                : Colors.white),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          ),
+        builder: (context, setModalState) => AppBottomSheetContainer(
+          backgroundColor: Theme.of(context).brightness == Brightness.dark
+              ? const Color(0xFF1E293B)
+              : Colors.white,
+          horizontalPadding: 20,
+          topPadding: 14,
+          extraBottomPadding: 22,
+          topRadius: 28,
+          showDragHandle: true,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE2E8F0),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 6),
               Text(
                 'هەڵسەنگاندنی تاقیگە',
                 style: _kStyle(

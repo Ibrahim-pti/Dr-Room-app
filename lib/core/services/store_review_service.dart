@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/dr_room_fonts.dart';
+import '../widgets/app_bottom_sheet.dart';
 
 class StoreReviewService {
   static const String androidPackageName = 'com.drroom.app';
@@ -20,29 +21,20 @@ class StoreReviewService {
   }
 
   static void showInAppReviewPrompt(BuildContext context) {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-        return Container(
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: const EdgeInsets.all(24),
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return AppBottomSheetContainer(
+          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          horizontalPadding: 24,
+          topPadding: 14,
+          extraBottomPadding: 22,
+          showDragHandle: true,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 8),
               Container(
                 width: 64,
                 height: 64,

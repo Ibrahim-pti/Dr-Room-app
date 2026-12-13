@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/providers/cart_provider.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/localization_extensions.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../lab/lab_details_screen.dart' show ProfileCardWavePainter;
 import '../pharmacy/screens/cart_screen.dart';
 import 'nurse_reviews_screen.dart';
@@ -479,7 +480,11 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
             Positioned(
               left: 16,
               right: 16,
-              bottom: MediaQuery.of(context).padding.bottom + 12,
+              bottom: AppInsets.floatingBottomOffset(
+                context,
+                fallback: 14,
+                extraAboveBar: 10,
+              ),
               child: _buildBottomBookingBar(
                 serviceOptions: serviceOptions,
                 nurse: nurse,
@@ -1766,42 +1771,23 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
           final isDark = Theme.of(context).brightness == Brightness.dark;
-          return Container(
-            padding: EdgeInsets.only(
-              left: 20,
-              right: 20,
-              top: 20,
-              bottom: MediaQuery.of(context).viewInsets.bottom +
-                  MediaQuery.of(context).padding.bottom +
-                  24,
-            ),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(28)),
-            ),
+          return AppBottomSheetContainer(
+            backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            horizontalPadding: 20,
+            topPadding: 14,
+            extraBottomPadding: 22,
+            topRadius: 28,
+            showDragHandle: true,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 6),
                 Text(
                   'هەڵسەنگاندنی پەرستار',
                   style: _kStyle(

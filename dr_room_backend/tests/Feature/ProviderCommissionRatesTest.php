@@ -25,7 +25,7 @@ class ProviderCommissionRatesTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_add_edit_remove_per_nurse_and_per_lab_commission_rates(): void
+    public function test_admin_can_add_edit_remove_per_nurse_and_per_lab_fixed_iqd_commission_rates(): void
     {
         $admin = $this->makeUser('Admin', '07501000001', 'admin');
         $patient = $this->makeUser('Patient', '07501000002', 'patient');
@@ -44,27 +44,45 @@ class ProviderCommissionRatesTest extends TestCase
 
         $now = now();
 
-        // Set monthly category defaults: nursing=10%, lab=15%
+        // Set monthly fixed IQD per completed order defaults: nursing=2000 IQD, lab=3000 IQD
         $this->actingAs($admin)
             ->postJson('/api/admin/commission/settings', [
                 'year' => $now->year,
                 'month' => $now->month,
-                'nursing_rate' => 10,
-                'lab_rate' => 15,
+                'nursing_rate' => 2000,
+                'lab_rate' => 3000,
             ])
-            ->assertOk();
+            ->assertOk()
+            ->assertJsonPath('data.commission_mode', 'fixed')
+            ->assertJsonPath('data.nursing_rate', 2000)
+            ->assertJsonPath('data.lab_rate', 3000);
 
-        // Completed orders for each provider
-        $oNurseCustom = Order::create([
+        // Completed orders for each provider (nursingCustom has 2 orders -> 2 * fixed fee)
+        $oNurseCustom1 = Order::create([
             'patient_id' => $patient->id,
             'assigned_nurse_id' => $nurseCustom->id,
             'service_type' => 'nursing',
             'subtotal' => 50000,
             'extra_fee' => 0,
             'total_price' => 50000,
-            'commission_rate' => 10,
-            'commission_amount' => 5000,
-            'provider_net_amount' => 45000,
+            'commission_rate' => 2000,
+            'commission_type' => 'fixed',
+            'commission_amount' => 2000,
+            'provider_net_amount' => 48000,
+            'status' => 'completed',
+            'payment_method' => 'cash',
+        ]);
+        $oNurseCustom2 = Order::create([
+            'patient_id' => $patient->id,
+            'assigned_nurse_id' => $nurseCustom->id,
+            'service_type' => 'nursing',
+            'subtotal' => 90000,
+            'extra_fee' => 0,
+            'total_price' => 90000,
+            'commission_rate' => 2000,
+            'commission_type' => 'fixed',
+            'commission_amount' => 2000,
+            'provider_net_amount' => 88000,
             'status' => 'completed',
             'payment_method' => 'cash',
         ]);
@@ -75,9 +93,10 @@ class ProviderCommissionRatesTest extends TestCase
             'subtotal' => 40000,
             'extra_fee' => 0,
             'total_price' => 40000,
-            'commission_rate' => 10,
-            'commission_amount' => 4000,
-            'provider_net_amount' => 36000,
+            'commission_rate' => 2000,
+            'commission_type' => 'fixed',
+            'commission_amount' => 2000,
+            'provider_net_amount' => 38000,
             'status' => 'completed',
             'payment_method' => 'cash',
         ]);
@@ -88,9 +107,10 @@ class ProviderCommissionRatesTest extends TestCase
             'subtotal' => 80000,
             'extra_fee' => 0,
             'total_price' => 80000,
-            'commission_rate' => 15,
-            'commission_amount' => 12000,
-            'provider_net_amount' => 68000,
+            'commission_rate' => 3000,
+            'commission_type' => 'fixed',
+            'commission_amount' => 3000,
+            'provider_net_amount' => 77000,
             'status' => 'completed',
             'payment_method' => 'cash',
         ]);
@@ -101,108 +121,120 @@ class ProviderCommissionRatesTest extends TestCase
             'subtotal' => 60000,
             'extra_fee' => 0,
             'total_price' => 60000,
-            'commission_rate' => 15,
-            'commission_amount' => 9000,
-            'provider_net_amount' => 51000,
+            'commission_rate' => 3000,
+            'commission_type' => 'fixed',
+            'commission_amount' => 3000,
+            'provider_net_amount' => 57000,
             'status' => 'completed',
             'payment_method' => 'cash',
         ]);
 
-        // 1. Add custom rate 25% for nurseCustom and 30% for labCustom
+        // 1. Add custom fixed fee 5000 IQD for nurseCustom and 7500 IQD for labCustom
         $this->actingAs($admin)
             ->postJson("/api/admin/commission/providers/{$nurseCustom->id}/rate", [
                 'service_type' => 'nursing',
-                'rate' => 25,
+                'rate' => 5000,
                 'year' => $now->year,
                 'month' => $now->month,
             ])
             ->assertOk()
-            ->assertJsonPath('data.rate', 25)
+            ->assertJsonPath('data.rate', 5000)
             ->assertJsonPath('data.is_custom', true)
-            ->assertJsonPath('data.recalculated_orders', 1);
+            ->assertJsonPath('data.recalculated_orders', 2);
 
         $this->actingAs($admin)
             ->postJson("/api/admin/commission/providers/{$labCustomUser->id}/rate", [
                 'service_type' => 'lab',
-                'rate' => 30,
+                'rate' => 7500,
                 'year' => $now->year,
                 'month' => $now->month,
             ])
             ->assertOk()
-            ->assertJsonPath('data.rate', 30)
+            ->assertJsonPath('data.rate', 7500)
             ->assertJsonPath('data.is_custom', true)
             ->assertJsonPath('data.recalculated_orders', 1);
 
-        // Verify orders recalculated accurately only for custom providers
-        $oNurseCustom->refresh();
+        // Verify orders recalculated accurately with fixed IQD per completed order
+        $oNurseCustom1->refresh();
+        $oNurseCustom2->refresh();
         $oNurseDefault->refresh();
         $oLabCustom->refresh();
         $oLabDefault->refresh();
 
-        $this->assertEquals(25.0, (float) $oNurseCustom->commission_rate);
-        $this->assertEquals(12500.0, (float) $oNurseCustom->commission_amount);
-        $this->assertEquals(37500.0, (float) $oNurseCustom->provider_net_amount);
-        $this->assertEquals(10.0, (float) $oNurseDefault->commission_rate);
-        $this->assertEquals(4000.0, (float) $oNurseDefault->commission_amount);
+        $this->assertEquals(5000.0, (float) $oNurseCustom1->commission_rate);
+        $this->assertEquals('fixed', $oNurseCustom1->commission_type);
+        $this->assertEquals(5000.0, (float) $oNurseCustom1->commission_amount);
+        $this->assertEquals(45000.0, (float) $oNurseCustom1->provider_net_amount);
 
-        $this->assertEquals(30.0, (float) $oLabCustom->commission_rate);
-        $this->assertEquals(24000.0, (float) $oLabCustom->commission_amount);
-        $this->assertEquals(56000.0, (float) $oLabCustom->provider_net_amount);
-        $this->assertEquals(15.0, (float) $oLabDefault->commission_rate);
-        $this->assertEquals(9000.0, (float) $oLabDefault->commission_amount);
+        $this->assertEquals(5000.0, (float) $oNurseCustom2->commission_amount);
+        $this->assertEquals(85000.0, (float) $oNurseCustom2->provider_net_amount);
 
-        // Verify summary reflects per-provider custom rates & totals
+        $this->assertEquals(2000.0, (float) $oNurseDefault->commission_rate);
+        $this->assertEquals(2000.0, (float) $oNurseDefault->commission_amount);
+
+        $this->assertEquals(7500.0, (float) $oLabCustom->commission_rate);
+        $this->assertEquals(7500.0, (float) $oLabCustom->commission_amount);
+        $this->assertEquals(72500.0, (float) $oLabCustom->provider_net_amount);
+        $this->assertEquals(3000.0, (float) $oLabDefault->commission_rate);
+        $this->assertEquals(3000.0, (float) $oLabDefault->commission_amount);
+
+        // Verify summary reflects per-provider fixed IQD fees & total_commission = orders * fixed_fee
         $sumRes = $this->actingAs($admin)
             ->getJson("/api/admin/commission/summary?year={$now->year}&month={$now->month}")
-            ->assertOk();
+            ->assertOk()
+            ->assertJsonPath('data.commission_mode', 'fixed');
         $providers = collect($sumRes->json('data.providers'));
 
         $pNurseCustom = $providers->firstWhere('id', $nurseCustom->id);
         $this->assertTrue($pNurseCustom['has_custom_rate']);
-        $this->assertEquals(25, $pNurseCustom['rate']);
-        $this->assertEquals(10, $pNurseCustom['category_rate']);
-        $this->assertEquals(12500, $pNurseCustom['total_commission']);
+        $this->assertEquals(5000, $pNurseCustom['rate']);
+        $this->assertEquals(2000, $pNurseCustom['category_rate']);
+        $this->assertEquals(2, $pNurseCustom['total_orders']);
+        $this->assertEquals(10000, $pNurseCustom['total_commission']);
+        $this->assertEquals(130000, $pNurseCustom['provider_net']);
 
         $pNurseDefault = $providers->firstWhere('id', $nurseDefault->id);
         $this->assertFalse($pNurseDefault['has_custom_rate']);
-        $this->assertEquals(10, $pNurseDefault['rate']);
+        $this->assertEquals(2000, $pNurseDefault['rate']);
 
-        // 2. Updating category settings preserves existing per-provider custom rates!
+        // 2. Updating category settings preserves existing per-provider custom fees!
         $this->actingAs($admin)
             ->postJson('/api/admin/commission/settings', [
                 'year' => $now->year,
                 'month' => $now->month,
-                'nursing_rate' => 42,
-                'lab_rate' => 58,
+                'nursing_rate' => 4000,
+                'lab_rate' => 6000,
             ])
             ->assertOk();
 
-        $oNurseCustom->refresh();
+        $oNurseCustom1->refresh();
         $oNurseDefault->refresh();
         $oLabCustom->refresh();
         $oLabDefault->refresh();
 
-        $this->assertEquals(25.0, (float) $oNurseCustom->commission_rate);
-        $this->assertEquals(42.0, (float) $oNurseDefault->commission_rate);
-        $this->assertEquals(30.0, (float) $oLabCustom->commission_rate);
-        $this->assertEquals(58.0, (float) $oLabDefault->commission_rate);
+        $this->assertEquals(5000.0, (float) $oNurseCustom1->commission_rate);
+        $this->assertEquals(4000.0, (float) $oNurseDefault->commission_rate);
+        $this->assertEquals(4000.0, (float) $oNurseDefault->commission_amount);
+        $this->assertEquals(7500.0, (float) $oLabCustom->commission_rate);
+        $this->assertEquals(6000.0, (float) $oLabDefault->commission_rate);
+        $this->assertEquals(6000.0, (float) $oLabDefault->commission_amount);
 
-        // 3. Edit nurseCustom rate from 25% -> 35%
+        // 3. Edit nurseCustom fee from 5000 -> 8000 IQD
         $this->actingAs($admin)
             ->postJson("/api/admin/commission/providers/{$nurseCustom->id}/rate", [
                 'service_type' => 'nursing',
-                'rate' => 35,
+                'rate' => 8000,
                 'year' => $now->year,
                 'month' => $now->month,
             ])
             ->assertOk()
-            ->assertJsonPath('data.rate', 35);
+            ->assertJsonPath('data.rate', 8000);
 
-        $oNurseCustom->refresh();
-        $this->assertEquals(35.0, (float) $oNurseCustom->commission_rate);
-        $this->assertEquals(17500.0, (float) $oNurseCustom->commission_amount);
+        $oNurseCustom1->refresh();
+        $this->assertEquals(8000.0, (float) $oNurseCustom1->commission_rate);
+        $this->assertEquals(8000.0, (float) $oNurseCustom1->commission_amount);
 
-        // 4. New lab order for labCustom (via lab_id) uses 30%, while labDefault uses 58%
+        // 4. New lab order uses fixed fee: labCustom (7500), labDefault (6000), small order capped cleanly
         $newLabCustomRes = $this->actingAs($patient)
             ->postJson('/api/orders', [
                 'service_type' => 'lab',
@@ -215,26 +247,29 @@ class ProviderCommissionRatesTest extends TestCase
             ])
             ->assertCreated();
         $newLabCustomOrder = Order::findOrFail($newLabCustomRes->json('order.id'));
-        $this->assertEquals(30.0, (float) $newLabCustomOrder->commission_rate);
-        $this->assertEquals(30000.0, (float) $newLabCustomOrder->commission_amount);
-        $this->assertEquals(70000.0, (float) $newLabCustomOrder->provider_net_amount);
+        $this->assertEquals(7500.0, (float) $newLabCustomOrder->commission_rate);
+        $this->assertEquals('fixed', $newLabCustomOrder->commission_type);
+        $this->assertEquals(7500.0, (float) $newLabCustomOrder->commission_amount);
+        $this->assertEquals(92500.0, (float) $newLabCustomOrder->provider_net_amount);
 
-        $newLabDefaultRes = $this->actingAs($patient)
+        // Small order (3000 IQD) when fixed fee is 6000 IQD caps at total_price (3000) so net >= 0
+        $smallLabDefaultRes = $this->actingAs($patient)
             ->postJson('/api/orders', [
                 'service_type' => 'lab',
-                'subtotal' => 100000,
+                'subtotal' => 3000,
                 'extra_fee' => 0,
-                'total_price' => 100000,
+                'total_price' => 3000,
                 'payment_method' => 'cash',
                 'assigned_lab_id' => $labDefault->id,
-                'items' => [['name' => 'CBC', 'price' => 100000, 'quantity' => 1]],
+                'items' => [['name' => 'Quick Test', 'price' => 3000, 'quantity' => 1]],
             ])
             ->assertCreated();
-        $newLabDefaultOrder = Order::findOrFail($newLabDefaultRes->json('order.id'));
-        $this->assertEquals(58.0, (float) $newLabDefaultOrder->commission_rate);
-        $this->assertEquals(58000.0, (float) $newLabDefaultOrder->commission_amount);
+        $smallLabOrder = Order::findOrFail($smallLabDefaultRes->json('order.id'));
+        $this->assertEquals(6000.0, (float) $smallLabOrder->commission_rate);
+        $this->assertEquals(3000.0, (float) $smallLabOrder->commission_amount);
+        $this->assertEquals(0.0, (float) $smallLabOrder->provider_net_amount);
 
-        // 5. Late assignment: unassigned nursing order starts at 42%, then admin assigns nurseCustom -> switches to 35%
+        // 5. Late assignment: unassigned nursing order starts at 4000, then admin assigns nurseCustom -> 8000
         $unassignedOrderRes = $this->actingAs($patient)
             ->postJson('/api/orders', [
                 'service_type' => 'nursing',
@@ -247,7 +282,7 @@ class ProviderCommissionRatesTest extends TestCase
             ->assertCreated();
         $unassignedId = $unassignedOrderRes->json('order.id');
         $unassignedOrder = Order::findOrFail($unassignedId);
-        $this->assertEquals(42.0, (float) $unassignedOrder->commission_rate);
+        $this->assertEquals(4000.0, (float) $unassignedOrder->commission_rate);
 
         $this->actingAs($admin)
             ->patchJson("/api/admin/orders/{$unassignedId}/assign-nurse", [
@@ -255,32 +290,32 @@ class ProviderCommissionRatesTest extends TestCase
             ])
             ->assertOk();
         $assignedOrder = Order::findOrFail($unassignedId);
-        $this->assertEquals(35.0, (float) $assignedOrder->commission_rate);
-        $this->assertEquals(35000.0, (float) $assignedOrder->commission_amount);
+        $this->assertEquals(8000.0, (float) $assignedOrder->commission_rate);
+        $this->assertEquals(8000.0, (float) $assignedOrder->commission_amount);
 
-        // 6. Remove nurseCustom override -> reverts cleanly to category rate (42%)
+        // 6. Remove nurseCustom override -> reverts cleanly to category fee (4000 IQD)
         $this->actingAs($admin)
             ->deleteJson("/api/admin/commission/providers/{$nurseCustom->id}/rate?service_type=nursing&year={$now->year}&month={$now->month}")
             ->assertOk()
             ->assertJsonPath('data.is_custom', false)
-            ->assertJsonPath('data.rate', 42);
+            ->assertJsonPath('data.rate', 4000);
 
-        $oNurseCustom->refresh();
-        $this->assertEquals(42.0, (float) $oNurseCustom->commission_rate);
-        $this->assertEquals(21000.0, (float) $oNurseCustom->commission_amount);
+        $oNurseCustom1->refresh();
+        $this->assertEquals(4000.0, (float) $oNurseCustom1->commission_rate);
+        $this->assertEquals(4000.0, (float) $oNurseCustom1->commission_amount);
 
-        // 7. Validation & authorization checks
+        // 7. Validation & authorization checks (negative value rejected, patient forbidden)
         $this->actingAs($admin)
             ->postJson("/api/admin/commission/providers/{$nurseCustom->id}/rate", [
                 'service_type' => 'nursing',
-                'rate' => 150,
+                'rate' => -500,
             ])
             ->assertStatus(422);
 
         $this->actingAs($patient)
             ->postJson("/api/admin/commission/providers/{$nurseCustom->id}/rate", [
                 'service_type' => 'nursing',
-                'rate' => 20,
+                'rate' => 2000,
             ])
             ->assertStatus(403);
     }

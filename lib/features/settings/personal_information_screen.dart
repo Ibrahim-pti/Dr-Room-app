@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../../core/services/health_profile_service.dart';
 
 class PersonalInformationScreen extends StatefulWidget {
@@ -76,41 +77,51 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
 
   Future<void> _pickImage() async {
     final picker = ImagePicker();
-    final source = await showModalBottomSheet<ImageSource>(
+    final source = await showAppModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: AppColors.getSurface(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'profile_photo_select'.tr(),
+      builder: (ctx) => AppBottomSheetContainer(
+        horizontalPadding: 20,
+        topPadding: 14,
+        extraBottomPadding: 20,
+        topRadius: 24,
+        showDragHandle: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 6),
+            Text(
+              'profile_photo_select'.tr(),
+              style: TextStyle(
+                fontFamily: 'Rabar',
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: AppColors.getTextTitle(ctx),
+              ),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              leading: const Icon(Iconsax.gallery, color: Color(0xFF3B82F6)),
+              title: Text(
+                'gallery_option'.tr(),
                 style: TextStyle(
                   fontFamily: 'Rabar',
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.getTextTitle(context),
+                  color: AppColors.getTextTitle(ctx),
                 ),
               ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: const Icon(Iconsax.gallery, color: Color(0xFF3B82F6)),
-                title: Text('gallery_option'.tr(), style: TextStyle(fontFamily: 'Rabar', color: AppColors.getTextTitle(context))),
-                onTap: () => Navigator.pop(context, ImageSource.gallery),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Iconsax.camera, color: Color(0xFF10B981)),
+              title: Text(
+                'camera_option'.tr(),
+                style: TextStyle(
+                  fontFamily: 'Rabar',
+                  color: AppColors.getTextTitle(ctx),
+                ),
               ),
-              ListTile(
-                leading: const Icon(Iconsax.camera, color: Color(0xFF10B981)),
-                title: Text('camera_option'.tr(), style: TextStyle(fontFamily: 'Rabar', color: AppColors.getTextTitle(context))),
-                onTap: () => Navigator.pop(context, ImageSource.camera),
-              ),
-
-            ],
-          ),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+          ],
         ),
       ),
     );

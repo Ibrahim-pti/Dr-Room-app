@@ -11,6 +11,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/time_format_utils.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 import 'staff_schedule_helper.dart';
@@ -226,10 +227,8 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
 
   Future<void> _openDriverSheet(Map<String, dynamic> summary) async {
     final userId = (summary['id'] as num).toInt();
-    await showModalBottomSheet<void>(
+    await showAppModalBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => _DriverScheduleDetailSheet(
         userId: userId,
         summary: summary,
@@ -1990,7 +1989,15 @@ class _DriverScheduleDetailSheetState
                       ? Center(child: Text(_error!, style: AdminUi.subtitle))
                       : ListView(
                           controller: scrollCtrl,
-                          padding: const EdgeInsets.all(16),
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            16,
+                            16,
+                            AppInsets.scrollableBottomClearance(
+                              context,
+                              extra: 24,
+                            ),
+                          ),
                           children: [
                             Container(
                               decoration: AdminUi.cardDecoration,

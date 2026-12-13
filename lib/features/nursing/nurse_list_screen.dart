@@ -8,6 +8,7 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 
 import '../../core/utils/api_client.dart';
 import '../../core/utils/localization_extensions.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'nurse_details_screen.dart';
 import 'nursing_service_types.dart';
 
@@ -119,10 +120,8 @@ class _NurseListScreenState extends State<NurseListScreen> {
     String tempCity = _selectedCity;
     String tempServiceType = _selectedServiceType;
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (modalCtx) {
         final isDark = Theme.of(modalCtx).brightness == Brightness.dark;
         final lang = _localeCode(modalCtx);
@@ -139,11 +138,14 @@ class _NurseListScreenState extends State<NurseListScreen> {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
             return Container(
+              constraints: BoxConstraints(
+                maxHeight: AppInsets.sheetMaxHeight(ctx, ratio: 0.86),
+              ),
               padding: EdgeInsets.fromLTRB(
                 24,
                 16,
                 24,
-                MediaQuery.viewPaddingOf(ctx).bottom + 24,
+                AppInsets.bottomBarClearance(ctx, extra: 22),
               ),
               decoration: BoxDecoration(
                 color: sheetBg,

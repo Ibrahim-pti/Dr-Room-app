@@ -220,7 +220,11 @@ class AdminTransactionController extends Controller
                     return (float) $order->commission_amount;
                 }
                 if (($order->commission_rate ?? 0) > 0) {
-                    return round(((float) $order->total_price * (float) $order->commission_rate) / 100.0, 2);
+                    $total = max(0.0, (float) $order->total_price);
+                    if (($order->commission_type ?? 'fixed') === 'percent') {
+                        return round(($total * (float) $order->commission_rate) / 100.0, 2);
+                    }
+                    return min($total, (float) $order->commission_rate);
                 }
                 return 0.0;
             });
@@ -253,7 +257,11 @@ class AdminTransactionController extends Controller
                 if (($order->commission_amount ?? 0) > 0) {
                     $comm = (float) $order->commission_amount;
                 } elseif (($order->commission_rate ?? 0) > 0) {
-                    $comm = round(($amount * (float) $order->commission_rate) / 100.0, 2);
+                    if (($order->commission_type ?? 'fixed') === 'percent') {
+                        $comm = round(($amount * (float) $order->commission_rate) / 100.0, 2);
+                    } else {
+                        $comm = min($amount, (float) $order->commission_rate);
+                    }
                 } else {
                     $comm = 0.0;
                 }

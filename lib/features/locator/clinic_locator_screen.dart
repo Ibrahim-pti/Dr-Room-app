@@ -8,6 +8,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/erbil_map_service.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 
 /// Iraq's national ambulance / emergency line.
 const String _emergencyNumber = '122';
@@ -349,16 +350,25 @@ class _ClinicLocatorScreenState extends State<ClinicLocatorScreen> {
             start: 0,
             end: 0,
             child: Container(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.fromLTRB(
+                24,
+                24,
+                24,
+                AppInsets.bottomBarClearance(
+                  context,
+                  extra: 20,
+                  includeKeyboard: false,
+                ),
+              ),
               decoration: BoxDecoration(
                 color: AppColors.getSurface(context),
                 borderRadius: const BorderRadiusDirectional.only(
                   topStart: Radius.circular(32),
                   topEnd: Radius.circular(32),
                 ),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 20, offset: const Offset(0, -5)),
-                ],
+                border: Border(
+                  top: BorderSide(color: AppColors.getBorder(context)),
+                ),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,

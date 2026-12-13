@@ -9,6 +9,7 @@ import 'package:intl/intl.dart' as intl;
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/time_format_utils.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 import 'services/activity_log_pdf_service.dart';
@@ -431,7 +432,12 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
               child: RefreshIndicator(
                 onRefresh: () => _load(),
                 child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    4,
+                    16,
+                    AppInsets.scrollableBottomClearance(context, extra: 24),
+                  ),
                   itemCount: entries.length + (_currentPage < _lastPage ? 1 : 0),
                   itemBuilder: (context, i) {
                     if (i == entries.length) {
@@ -766,57 +772,74 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
           ),
         );
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
-        decoration: BoxDecoration(
-          color: AppColors.getSurface(ctx),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 26),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(color: AppColors.getBorder(ctx), borderRadius: BorderRadius.circular(4)),
+      builder: (ctx) => AppBottomSheetContainer(
+        maxHeightRatio: 0.78,
+        horizontalPadding: 18,
+        topPadding: 14,
+        extraBottomPadding: 20,
+        backgroundColor: AppColors.getSurface(ctx),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: color, size: 20),
                 ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-                    child: Icon(icon, color: color, size: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    (log['subject_label'] ?? '—').toString(),
+                    style: AdminUi.title.copyWith(fontSize: 15),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text((log['subject_label'] ?? '—').toString(), style: AdminUi.title.copyWith(fontSize: 15)),
-                  ),
-                  AdminUi.chip(label, color),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Divider(height: 1),
-              line('activity_log_staff'.tr(), (log['user_name'] ?? 'activity_log_system_actor'.tr()).toString()),
-              line('activity_log_role'.tr(), _roleName(log['user_role'])),
-              line('period_date'.tr(), created == null ? '' : intl.DateFormat('yyyy/MM/dd').format(created)),
-              line('period_time'.tr(), created == null ? '' : TimeFormatUtils.format12HourMinute(created.hour, created.minute, localeCode: context.locale.languageCode)),
-              line('activity_log_subject_type'.tr(), _subjectName(log['subject_type'])),
-              line('activity_log_subject_id'.tr(), (log['subject_id'] ?? '').toString()),
-              line('IP', (log['ip_address'] ?? '').toString()),
-              if (changed.isNotEmpty) line('activity_log_changed_fields'.tr(), changed.join('، ')),
-              if (reason.isNotEmpty) line('activity_log_reason'.tr(), reason),
-            ],
-          ),
+                ),
+                AdminUi.chip(label, color),
+              ],
+            ),
+            const SizedBox(height: 10),
+            const Divider(height: 1),
+            line(
+              'activity_log_staff'.tr(),
+              (log['user_name'] ?? 'activity_log_system_actor'.tr()).toString(),
+            ),
+            line('activity_log_role'.tr(), _roleName(log['user_role'])),
+            line(
+              'period_date'.tr(),
+              created == null
+                  ? ''
+                  : intl.DateFormat('yyyy/MM/dd').format(created),
+            ),
+            line(
+              'period_time'.tr(),
+              created == null
+                  ? ''
+                  : TimeFormatUtils.format12HourMinute(
+                      created.hour,
+                      created.minute,
+                      localeCode: context.locale.languageCode,
+                    ),
+            ),
+            line(
+              'activity_log_subject_type'.tr(),
+              _subjectName(log['subject_type']),
+            ),
+            line(
+              'activity_log_subject_id'.tr(),
+              (log['subject_id'] ?? '').toString(),
+            ),
+            line('IP', (log['ip_address'] ?? '').toString()),
+            if (changed.isNotEmpty)
+              line('activity_log_changed_fields'.tr(), changed.join('، ')),
+            if (reason.isNotEmpty) line('activity_log_reason'.tr(), reason),
+          ],
         ),
       ),
     );

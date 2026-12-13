@@ -20,7 +20,10 @@ class CommissionService
 {
     public const TYPES = ['nursing', 'lab'];
 
-    private const DEFAULTS = ['nursing' => 10.0, 'lab' => 15.0];
+    public const MODE_FIXED = 'fixed';
+    public const MODE_PERCENT = 'percent';
+
+    private const DEFAULTS = ['nursing' => 2000.0, 'lab' => 3000.0];
 
     /** Map an order service_type onto a commission category (or null = no commission category). */
     public static function categoryFor(?string $serviceType): ?string
@@ -130,6 +133,7 @@ class CommissionService
             'nursing_rate' => self::categoryRateFor('nursing', $year, $month),
             'lab_rate' => self::categoryRateFor('lab', $year, $month),
             'is_custom' => $isCustom,
+            'commission_mode' => self::MODE_FIXED,
         ];
     }
 
@@ -248,13 +252,14 @@ class CommissionService
         );
     }
 
-    /** Re-apply the effective rate (respecting per-provider overrides) to an order. */
+    /** Re-apply the effective fixed fee (respecting per-provider overrides) to an order. */
     public static function applyRateToOrder(Order $order, ?int $year = null, ?int $month = null): void
     {
         $cat = self::categoryFor($order->service_type);
         if (!$cat) {
             $order->forceFill([
                 'commission_rate' => 0.0,
+                'commission_type' => self::MODE_FIXED,
                 'commission_amount' => 0.0,
                 'provider_net_amount' => round(max(0.0, (float) $order->total_price), 2),
             ])->saveQuietly();
@@ -266,10 +271,11 @@ class CommissionService
         $m = $month ?? (int) $at->month;
         $providerId = self::resolveOrderProviderId($order, $cat);
         $rate = self::rateFor($cat, $y, $m, $providerId);
-        [$comm, $net] = self::split((float) $order->total_price, $rate);
+        [$comm, $net] = self::split((float) $order->total_price, $rate, self::MODE_FIXED);
 
         $order->forceFill([
             'commission_rate' => $rate,
+            'commission_type' => self::MODE_FIXED,
             'commission_amount' => $comm,
             'provider_net_amount' => $net,
         ])->saveQuietly();
@@ -324,24 +330,34 @@ class CommissionService
     }
 
     /** @return array{0: float, 1: float} [commission, provider net] — always sum to total. */
-    public static function split(float $total, float $rate): array
+    public static function split(float $total, float $rate, string $mode = self::MODE_FIXED): array
     {
         $total = max(0.0, $total);
-        $comm = round($total * $rate / 100, 2);
+        $value = max(0.0, $rate);
+        if ($mode === self::MODE_PERCENT) {
+            $comm = round($total * min(100.0, $value) / 100, 2);
+            return [$comm, round($total - $comm, 2)];
+        }
+        // Fixed IQD per completed order, capped so commission never exceeds order total.
+        $comm = round(min($total, $value), 2);
         return [$comm, round($total - $comm, 2)];
     }
 
-    /** Commission of an existing order, falling back to the effective rate if never stored. */
+    /** Commission of an existing order, falling back to the effective fixed fee if never stored. */
     public static function commissionOf(Order $order): float
     {
-        $total = (float) $order->total_price;
-        if ((float) ($order->commission_rate ?? 0) > 0 || (float) ($order->commission_amount ?? 0) > 0) {
-            return (float) $order->commission_amount > 0
-                ? min($total, (float) $order->commission_amount)
-                : self::split($total, (float) $order->commission_rate)[0];
+        $total = max(0.0, (float) $order->total_price);
+        if ((float) ($order->commission_amount ?? 0) > 0) {
+            return min($total, (float) $order->commission_amount);
+        }
+        if ((float) ($order->commission_rate ?? 0) > 0) {
+            $mode = ($order->commission_type ?? self::MODE_FIXED) === self::MODE_PERCENT
+                ? self::MODE_PERCENT
+                : self::MODE_FIXED;
+            return self::split($total, (float) $order->commission_rate, $mode)[0];
         }
         $at = $order->created_at ? Carbon::parse($order->created_at) : now();
         $providerId = self::resolveOrderProviderId($order);
-        return self::split($total, self::rateForService($order->service_type, $at, $providerId))[0];
+        return self::split($total, self::rateForService($order->service_type, $at, $providerId), self::MODE_FIXED)[0];
     }
 }

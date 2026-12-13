@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:easy_localization/easy_localization.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../data/pharmacy_repository.dart';
 import '../models/pharmacy_model.dart';
 import 'pharmacy_detail_screen.dart';
@@ -126,37 +127,26 @@ class _PharmaciesScreenState extends State<PharmaciesScreen> {
   }
 
   void _showAdvancedFilterModal() {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
             final isDark = Theme.of(context).brightness == Brightness.dark;
             final sheetBg = isDark ? const Color(0xFF1E293B) : Colors.white;
 
-            return Container(
-              decoration: BoxDecoration(
-                color: sheetBg,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-              ),
-              padding: const EdgeInsets.all(24),
+            return AppBottomSheetContainer(
+              backgroundColor: sheetBg,
+              horizontalPadding: 24,
+              topPadding: 14,
+              extraBottomPadding: 22,
+              topRadius: 28,
+              showDragHandle: true,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [

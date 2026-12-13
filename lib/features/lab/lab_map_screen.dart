@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/utils/erbil_map_service.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 
 class LabMapScreen extends StatefulWidget {
   final Map<String, dynamic> lab;
@@ -208,7 +210,12 @@ class _LabMapScreenState extends State<LabMapScreen> {
           // ── 3. Zoom In / Out Buttons (Floating on Right/End) ──
           PositionedDirectional(
             end: 16,
-            bottom: 230,
+            bottom: AppInsets.floatingBottomOffset(
+                  context,
+                  fallback: 16,
+                  extraAboveBar: 10,
+                ) +
+                210,
             child: Column(
               children: [
                 GestureDetector(
@@ -221,15 +228,13 @@ class _LabMapScreenState extends State<LabMapScreen> {
                     decoration: BoxDecoration(
                       color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white),
                       borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.1),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+                      border: Border.all(color: AppColors.getBorder(context)),
                     ),
-                    child: const Icon(Icons.add, color: Color(0xFF0F172A), size: 20),
+                    child: Icon(
+                      Icons.add,
+                      color: AppColors.getTextTitle(context),
+                      size: 20,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -243,15 +248,13 @@ class _LabMapScreenState extends State<LabMapScreen> {
                     decoration: BoxDecoration(
                       color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white),
                       borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.1),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+                      border: Border.all(color: AppColors.getBorder(context)),
                     ),
-                    child: Icon(Icons.remove, color: Color(0xFF0F172A), size: 20),
+                    child: Icon(
+                      Icons.remove,
+                      color: AppColors.getTextTitle(context),
+                      size: 20,
+                    ),
                   ),
                 ),
               ],
@@ -262,19 +265,17 @@ class _LabMapScreenState extends State<LabMapScreen> {
           Positioned(
             left: 16,
             right: 16,
-            bottom: MediaQuery.of(context).padding.bottom + 16,
+            bottom: AppInsets.floatingBottomOffset(
+              context,
+              fallback: 16,
+              extraAboveBar: 10,
+            ),
             child: Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white),
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.15),
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
+                border: Border.all(color: AppColors.getBorder(context)),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,

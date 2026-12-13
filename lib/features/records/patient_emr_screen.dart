@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 
 class PatientEmrScreen extends StatefulWidget {
   final int?
@@ -282,22 +283,26 @@ class _PatientEmrScreenState extends State<PatientEmrScreen> {
       bottomNavigationBar: widget.isReadOnly
           ? null
           : Container(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                14,
+                16,
+                AppInsets.bottomBarClearance(
+                  context,
+                  extra: 14,
+                  includeKeyboard: false,
+                ),
+              ),
               decoration: BoxDecoration(
                 color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
+                border: Border(top: BorderSide(color: AppColors.getBorder(context))),
               ),
               child: ElevatedButton(
                 onPressed: _isSaving ? null : _saveEmr,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
+                  elevation: 0,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),

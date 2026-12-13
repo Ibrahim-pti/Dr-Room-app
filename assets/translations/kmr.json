@@ -1506,5 +1506,19 @@
   "city_ranya": "ڕانیە",
   "city_garmian": "گەرمیان",
   "city_shaqlawa": "شەقڵاوە",
-  "city_akre": "ئاکرێ"
+  "city_akre": "ئاکرێ",
+  "driver_profile_field_scope": "بوار",
+  "driver_profile_education": "باوەرنامە",
+  "driver_profile_skills": "شارەزایی",
+  "driver_role_phlebotomist": "وەرگرتنا خوینێ و تاقیگەهـ",
+  "driver_role_mobile_nurse": "پەرستاریا مالان",
+  "driver_role_both": "پەرستاری + شیکاری",
+  "driver_role_courier": "گەهاندنا دەرمانان",
+  "driver_scope_nursing": "پەرستاریا مالان و چاڤدێری",
+  "driver_scope_phlebotomy": "وەرگرتنا خوینێ و نموونەیێن تاقیگەهێ",
+  "driver_scope_nursing_lab": "پەرستاریا مالان + شیکاریێن تاقیگەهێ",
+  "driver_scope_courier_pharmacy": "گەهاندنا دەرمانان",
+  "driver_scope_courier_lab": "ڤەگوهاستنا نموونەیێن تاقیگەهێ",
+  "driver_scope_courier_both": "گەهاندنا دەرمانان + نموونەیێن تاقیگەهێ",
+  "driver_scope_general": "تیمێ گەڕۆک"
 }

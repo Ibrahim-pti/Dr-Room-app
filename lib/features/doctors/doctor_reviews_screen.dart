@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../../main.dart';
 
 const _starColor = Color(0xFFF59E0B);
@@ -506,38 +507,21 @@ class _DoctorReviewsScreenState extends State<DoctorReviewsScreen> {
     var sending = false;
     _commentController.clear();
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
-            return Container(
-              padding: EdgeInsets.fromLTRB(
-                24,
-                12,
-                24,
-                MediaQuery.of(context).viewInsets.bottom + 24,
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.getSurface(context),
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(28),
-                ),
-              ),
+            return AppBottomSheetContainer(
+              horizontalPadding: 24,
+              topPadding: 12,
+              extraBottomPadding: 22,
+              topRadius: 28,
+              showDragHandle: true,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 44,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.getDivider(context),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 10),
                   Text(
                     'rv_how_was'.tr(),
                     style: GoogleFonts.poppins(

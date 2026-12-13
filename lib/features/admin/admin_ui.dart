@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
 import '../../core/theme/theme_provider.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 
 /// Shared building blocks for the admin screens: one form sheet, one error
 /// banner, one empty state — so every module looks and fails the same way.
@@ -368,12 +369,8 @@ class AdminUi {
     required List<Widget> Function(void Function(VoidCallback) setSheetState, void Function(String?) setError) builder,
     required Future<bool> Function(void Function(String?) setError) onSubmit,
   }) {
-    return showModalBottomSheet(
+    return showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
       builder: (ctx) {
         String? errorMessage;
         bool isSubmitting = false;
@@ -383,12 +380,15 @@ class AdminUi {
             void setError(String? message) => setSheetState(() => errorMessage = message);
 
             return Container(
+              constraints: BoxConstraints(
+                maxHeight: AppInsets.sheetMaxHeight(context, ratio: 0.88),
+              ),
               decoration: BoxDecoration(
                 color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
               ),
               padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom + MediaQuery.viewPaddingOf(context).bottom + 20,
+                bottom: AppInsets.bottomBarClearance(context, extra: 20),
                 left: 20,
                 right: 20,
                 top: 12,

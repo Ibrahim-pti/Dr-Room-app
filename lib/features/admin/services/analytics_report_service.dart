@@ -520,7 +520,10 @@ class AnalyticsReportService {
       final total = _toDouble(o['total_price']);
       double comm = _toDouble(o['commission_amount']);
       if (comm <= 0 && _toDouble(o['commission_rate']) > 0) {
-        comm = (total * _toDouble(o['commission_rate'])) / 100.0;
+        final rate = _toDouble(o['commission_rate']);
+        comm = (o['commission_type']?.toString() ?? 'fixed') == 'percent'
+            ? (total * rate) / 100.0
+            : (rate > total ? total : rate);
       }
       final pNet = o['provider_net_amount'] != null
           ? _toDouble(o['provider_net_amount'])

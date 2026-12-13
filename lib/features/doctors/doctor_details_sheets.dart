@@ -4,6 +4,7 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/dr_room_fonts.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../../main.dart';
 
 /// Booking summary bottom sheet shown before confirming an appointment.
@@ -22,38 +23,22 @@ void showBookingSummarySheet({
   required double Function(dynamic v) asDouble,
   required Future<void> Function(StateSetter refreshSheet) onConfirm,
 }) {
-  showModalBottomSheet(
+  showAppModalBottomSheet(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
     builder: (sheetContext) {
       return StatefulBuilder(
         builder: (context, setSheetState) {
-          return Container(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            decoration: BoxDecoration(
-              color: AppColors.getSurface(context),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(28),
-              ),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 44,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: AppColors.getDivider(context),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
+          return AppBottomSheetContainer(
+            horizontalPadding: 20,
+            topPadding: 12,
+            extraBottomPadding: 22,
+            topRadius: 28,
+            showDragHandle: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 8),
                   Text(
                     'dd_summary'.tr(),
                     style: GoogleFonts.poppins(
@@ -168,13 +153,12 @@ void showBookingSummarySheet({
                   ),
                 ],
               ),
-            ),
-          );
-        },
-      );
-    },
-  );
-}
+            );
+          },
+        );
+      },
+    );
+  }
 
 Widget _summaryRow(BuildContext context, IconData icon, String label, String value) {
   return Padding(

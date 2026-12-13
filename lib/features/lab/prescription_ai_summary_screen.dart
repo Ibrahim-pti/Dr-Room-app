@@ -346,9 +346,16 @@ class _PrescriptionAiSummaryScreenState
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(20),
-              child: Image.file(
-                widget.prescriptionImage,
-                fit: BoxFit.contain,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(ctx).height * 0.8,
+                ),
+                child: InteractiveViewer(
+                  child: Image.file(
+                    widget.prescriptionImage,
+                    fit: BoxFit.contain,
+                  ),
+                ),
               ),
             ),
             Padding(

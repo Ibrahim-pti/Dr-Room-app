@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -13,9 +14,11 @@ import '../../core/services/driver_earnings_pdf_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/date_format_utils.dart';
+import '../../core/utils/driver_profile_helper.dart';
 import '../../core/utils/erbil_map_service.dart';
 import '../../core/utils/live_route_service.dart';
 import '../../core/utils/time_format_utils.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../../main.dart';
 
 class DriverDashboardShell extends StatefulWidget {
@@ -919,16 +922,19 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     } catch (_) {}
 
     if (!mounted) return;
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         return Container(
-          height: MediaQuery.of(context).size.height * 0.65,
-          padding: const EdgeInsets.all(20),
+          height: AppInsets.sheetMaxHeight(ctx, ratio: 0.68),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            AppInsets.bottomBarClearance(ctx, extra: 20),
+          ),
           decoration: BoxDecoration(
-            color: AppColors.getSurface(context),
+            color: AppColors.getSurface(ctx),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
@@ -1095,12 +1101,6 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     'car' => 'ئۆتۆمبێل',
     'refrigerated_van' => 'ساردکەرەوەی تاقیگە',
     _ => 'ماتۆڕسکیل',
-  };
-
-  String _scopeLabel(String? s) => switch (s) {
-    'pharmacy' => 'دەرمان تەنها',
-    'lab_sample' => 'نموونەی تاقیگە تەنها',
-    _ => 'دەرمان + نموونەی تاقیگە',
   };
 
   String _deliveryStageLabel(
@@ -1273,7 +1273,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
             left: 8,
             right: 8,
             top: 8,
-            bottom: MediaQuery.of(context).padding.bottom + 8,
+            bottom: MediaQuery.viewPaddingOf(context).bottom + 8,
           ),
           child: Row(
             children: [
@@ -1299,13 +1299,8 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     );
   }
 
-  String _applicantRoleLabel(String? r) => switch (r) {
-        'phlebotomist' => 'وەرگرتنی خوێن و تاقیگە',
-        'mobile_nurse' => 'پەرستاری ماڵان',
-        'both' => 'پەرستاری + شیکاری',
-        'courier' => 'گەیاندنی دەرمان',
-        _ => 'تیمی گەڕۆکی DrRoom',
-      };
+  String _applicantRoleLabel(String? r) =>
+      DriverProfileHelper.applicantRoleLabel(r);
 
   Widget _buildHeader(bool isDark, String duty, bool isOnline) {
     final roleCode = _driver['applicant_role']?.toString();
@@ -2659,7 +2654,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                 foregroundColor: _followDriver
                     ? Colors.white
                     : AppColors.getTextTitle(context),
-                elevation: 2,
+                elevation: 0,
                 child: const Icon(Icons.navigation_rounded, size: 18),
               ),
               const SizedBox(height: 8),
@@ -2671,7 +2666,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                 },
                 backgroundColor: AppColors.getSurface(context),
                 foregroundColor: AppColors.getTextTitle(context),
-                elevation: 2,
+                elevation: 0,
                 child: const Icon(Icons.zoom_out_map, size: 18),
               ),
             ],
@@ -4952,11 +4947,8 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     String? errMsg;
     final dayTitle = dayTranslations[dayRow['day_of_week']] ?? dayRow['day_of_week'].toString();
 
-    await showModalBottomSheet<void>(
+    await showAppModalBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setSheetState) {
           Widget timeCard(String label, TimeOfDay val, ValueChanged<TimeOfDay> onPick) {
@@ -4997,29 +4989,18 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
             );
           }
 
-          return Container(
-            decoration: BoxDecoration(
-              color: AppColors.getSurface(context),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            padding: EdgeInsets.fromLTRB(
-              20,
-              14,
-              20,
-              MediaQuery.of(context).viewInsets.bottom + MediaQuery.viewPaddingOf(ctx).bottom + 20,
-            ),
+          return AppBottomSheetContainer(
+            backgroundColor: AppColors.getSurface(ctx),
+            horizontalPadding: 20,
+            topPadding: 14,
+            extraBottomPadding: 20,
+            topRadius: 24,
+            showDragHandle: true,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(2)),
-                  ),
-                ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 2),
                 Text(
                   'ڕێکخستنی دەوامی $dayTitle',
                   style: TextStyle(fontFamily: 'Rabar', fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.getTextTitle(context)),
@@ -5120,11 +5101,18 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     final photoUrl = rawPhoto.isNotEmpty ? ApiClient.getImageUrl(rawPhoto) : '';
     final ageVal = int.tryParse('${_driver['age'] ?? ''}') ?? 0;
     final neighborhoodStr = (_driver['neighborhood'] ?? '').toString().trim();
+    final eduLabel = DriverProfileHelper.educationLabel(_driver['education_level']);
+    final skillsSummary = DriverProfileHelper.skillsSummary(_driver);
 
     return RefreshIndicator(
       onRefresh: _loadDashboard,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          AppInsets.scrollableBottomClearance(context, extra: 24),
+        ),
         children: [
           // Driver Details Card
           Container(
@@ -5270,9 +5258,17 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                 ],
                 const SizedBox(height: 10),
                 _buildInfoRow(
-                  'بوار',
-                  _scopeLabel(_driver['service_scope']?.toString()),
+                  'driver_profile_field_scope'.tr(),
+                  DriverProfileHelper.scopeLabel(_driver),
                 ),
+                if (eduLabel != null) ...[
+                  const SizedBox(height: 10),
+                  _buildInfoRow('driver_profile_education'.tr(), eduLabel),
+                ],
+                if (skillsSummary.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _buildInfoRow('driver_profile_skills'.tr(), skillsSummary),
+                ],
                 if (_driver['languages'] is List && (_driver['languages'] as List).isNotEmpty) ...[
                   const SizedBox(height: 10),
                   _buildInfoRow(

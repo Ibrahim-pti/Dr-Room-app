@@ -7,6 +7,7 @@ import 'package:intl/intl.dart' as intl;
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/date_format_utils.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 import 'services/statement_pdf_service.dart';
@@ -460,7 +461,10 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
       final base = _toDouble(order['total_price']) > 0
           ? _toDouble(order['total_price'])
           : _toDouble(tx['amount']);
-      return (base * rate) / 100.0;
+      if ((order['commission_type']?.toString() ?? 'fixed') == 'percent') {
+        return (base * rate) / 100.0;
+      }
+      return rate > base ? base : rate;
     }
     return 0.0;
   }
@@ -719,41 +723,22 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
         ? (order['items'] as List).whereType<Map>().toList()
         : const <Map>[];
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
-        return Container(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 14,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF475569)
-                          : const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
+        return AppBottomSheetContainer(
+          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          horizontalPadding: 20,
+          topPadding: 14,
+          extraBottomPadding: 22,
+          topRadius: 24,
+          showDragHandle: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 2),
                 Row(
                   children: [
                     Container(
@@ -927,11 +912,10 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
                 ],
               ],
             ),
-          ),
-        );
-      },
-    );
-  }
+          );
+        },
+      );
+    }
 
   Widget _detailRow(
     BuildContext ctx,
@@ -2346,10 +2330,8 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
 
     if (!mounted) return;
 
-    await showModalBottomSheet(
+    await showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (modalCtx, setModalState) {
@@ -2410,37 +2392,18 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
               return null;
             }
 
-            return Container(
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 20,
-                bottom: MediaQuery.of(modalCtx).viewInsets.bottom + 24,
-              ),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(24),
-                ),
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? const Color(0xFF475569)
-                              : const Color(0xFFE2E8F0),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
+            return AppBottomSheetContainer(
+              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              horizontalPadding: 20,
+              topPadding: 14,
+              extraBottomPadding: 22,
+              topRadius: 24,
+              showDragHandle: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 4),
                     Row(
                       children: [
                         Container(
@@ -2812,13 +2775,12 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
                     ],
                   ],
                 ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
+              );
+            },
+          );
+        },
+      );
+    }
 
   Widget _dropdownBox({required bool isDark, required Widget child}) {
     return Container(

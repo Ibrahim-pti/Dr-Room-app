@@ -1506,5 +1506,19 @@
   "city_ranya": "رانية",
   "city_garmian": "كرميان",
   "city_shaqlawa": "شقلاوة",
-  "city_akre": "عقرة"
+  "city_akre": "عقرة",
+  "driver_profile_field_scope": "المجال",
+  "driver_profile_education": "الشهادة",
+  "driver_profile_skills": "المهارات",
+  "driver_role_phlebotomist": "سحب الدم والمختبر",
+  "driver_role_mobile_nurse": "تمريض منزلي",
+  "driver_role_both": "تمريض + تحليلات",
+  "driver_role_courier": "توصيل أدوية",
+  "driver_scope_nursing": "التمريض والرعاية المنزلية",
+  "driver_scope_phlebotomy": "سحب الدم وعينات المختبر",
+  "driver_scope_nursing_lab": "التمريض المنزلي + التحاليل المختبرية",
+  "driver_scope_courier_pharmacy": "توصيل الأدوية",
+  "driver_scope_courier_lab": "توصيل عينات المختبر",
+  "driver_scope_courier_both": "توصيل الأدوية + عينات المختبر",
+  "driver_scope_general": "الفريق الميداني"
 }

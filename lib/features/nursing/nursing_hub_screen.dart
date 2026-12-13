@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/providers/cart_provider.dart';
 import '../../core/utils/currency.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../lab/upload_prescription_screen.dart';
 import '../requests/my_requests_screen.dart';
 import '../pharmacy/screens/cart_screen.dart';
@@ -759,10 +760,8 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
   // ── 2. Select Specialist Staff Modal (Live from API) ──
   // ignore: unused_element
   void _showStaffSelectionModal() {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         String query = '';
@@ -787,12 +786,17 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
             }).toList();
 
             return Container(
-              height: MediaQuery.of(context).size.height * 0.82,
+              height: AppInsets.sheetMaxHeight(ctx, ratio: 0.85),
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
               ),
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                AppInsets.bottomBarClearance(ctx, extra: 20),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1120,10 +1124,8 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
 
   // ── 4. Service Price Schedule Modal (From Dynamic API) ──
   void _showPriceListModal() {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         String query = '';
@@ -1144,12 +1146,17 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
             }).toList();
 
             return Container(
-              height: MediaQuery.of(context).size.height * 0.82,
+              height: AppInsets.sheetMaxHeight(ctx, ratio: 0.85),
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
               ),
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                AppInsets.bottomBarClearance(ctx, extra: 20),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1406,10 +1413,8 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
 
   // ── 5. Patient Care Packages Modal (Translated) ──
   void _showCarePackagesModal() {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         String query = '';
@@ -1425,12 +1430,17 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
             }).toList();
 
             return Container(
-              height: MediaQuery.of(context).size.height * 0.82,
+              height: AppInsets.sheetMaxHeight(ctx, ratio: 0.85),
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
               ),
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                AppInsets.bottomBarClearance(ctx, extra: 20),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

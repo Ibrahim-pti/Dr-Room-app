@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 
 /// Asks the user which channel the verification code should be sent through.
 ///
@@ -10,24 +11,23 @@ Future<String?> showOtpChannelSheet(BuildContext context) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final bg = isDark ? const Color(0xFF1E293B) : Colors.white;
 
-  return showModalBottomSheet<String>(
+  return showAppModalBottomSheet<String>(
     context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
     builder: (ctx) {
-      return SafeArea(
+      return SingleChildScrollView(
         child: Container(
-          margin: const EdgeInsets.all(16),
+          margin: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            AppInsets.floatingBottomOffset(ctx, fallback: 16, extraAboveBar: 10),
+          ),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(28),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.12),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            border: Border.all(
+              color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+            ),
           ),
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           child: Column(

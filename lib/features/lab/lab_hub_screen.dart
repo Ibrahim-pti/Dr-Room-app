@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/providers/cart_provider.dart';
 import '../../core/utils/currency.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../requests/my_requests_screen.dart';
 import '../ai_assistant/ai_symptom_checker_screen.dart';
 import 'upload_prescription_screen.dart';
@@ -684,10 +685,8 @@ class _LabHubScreenState extends State<LabHubScreen> {
 
   // ignore: unused_element
   void _showSelectedItemsModal() {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         return Consumer<CartProvider>(
@@ -703,7 +702,7 @@ class _LabHubScreenState extends State<LabHubScreen> {
 
             return Container(
               constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.75,
+                maxHeight: AppInsets.sheetMaxHeight(ctx, ratio: 0.78),
               ),
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -711,7 +710,12 @@ class _LabHubScreenState extends State<LabHubScreen> {
                   top: Radius.circular(28),
                 ),
               ),
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                AppInsets.bottomBarClearance(ctx, extra: 20),
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1005,10 +1009,8 @@ class _LabHubScreenState extends State<LabHubScreen> {
 
   // ignore: unused_element
   void _showStaffSelectionModal() {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         String query = '';
@@ -1033,14 +1035,19 @@ class _LabHubScreenState extends State<LabHubScreen> {
             }).toList();
 
             return Container(
-              height: MediaQuery.of(context).size.height * 0.82,
+              height: AppInsets.sheetMaxHeight(ctx, ratio: 0.85),
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(28),
                 ),
               ),
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                AppInsets.bottomBarClearance(ctx, extra: 20),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1488,10 +1495,8 @@ class _LabHubScreenState extends State<LabHubScreen> {
   }
 
   void _showTestPricesModal() {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         String query = '';
@@ -1513,14 +1518,19 @@ class _LabHubScreenState extends State<LabHubScreen> {
             }).toList();
 
             return Container(
-              height: MediaQuery.of(context).size.height * 0.82,
+              height: AppInsets.sheetMaxHeight(ctx, ratio: 0.85),
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(28),
                 ),
               ),
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                AppInsets.bottomBarClearance(ctx, extra: 20),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1967,10 +1977,8 @@ class _LabHubScreenState extends State<LabHubScreen> {
   }
 
   void _showPackagesModal() {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         String query = '';
@@ -1985,14 +1993,19 @@ class _LabHubScreenState extends State<LabHubScreen> {
             }).toList();
 
             return Container(
-              height: MediaQuery.of(context).size.height * 0.82,
+              height: AppInsets.sheetMaxHeight(ctx, ratio: 0.85),
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(28),
                 ),
               ),
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                AppInsets.bottomBarClearance(ctx, extra: 20),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

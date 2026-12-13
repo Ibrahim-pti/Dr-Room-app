@@ -164,6 +164,7 @@ class AdminDriverController extends Controller
             ->get()
             ->map(function ($u) {
                 $d = $u->driver;
+                $profile = $d?->resolvedFieldProfile() ?? [];
                 $activeOrder = Order::where('assigned_driver_id', $u->id)
                     ->whereNotIn('status', ['completed', 'cancelled'])
                     ->where(function ($q) {
@@ -185,7 +186,8 @@ class AdminDriverController extends Controller
                     'age' => $d?->age,
                     'vehicle_type' => $d?->vehicle_type ?? 'motorcycle',
                     'plate_number' => $d?->plate_number,
-                    'service_scope' => $d?->service_scope ?? 'both',
+                    'applicant_role' => $profile['applicant_role'] ?? 'phlebotomist',
+                    'service_scope' => $profile['service_scope'] ?? ($d?->service_scope ?? 'both'),
                     'duty_status' => $d?->duty_status ?? 'offline',
                     'current_lat' => $d?->current_lat,
                     'current_lng' => $d?->current_lng,

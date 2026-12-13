@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 
@@ -452,15 +453,13 @@ class _AdminPharmaciesScreenState extends State<AdminPharmaciesScreen>
     final workingHours = pharmacy['working_hours'] ?? '';
     final imagePath = user['profile_image'] ?? pharmacy['image_path'];
 
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        height: MediaQuery.of(context).size.height * 0.85,
+        height: AppInsets.sheetMaxHeight(ctx, ratio: 0.86),
         decoration: BoxDecoration(
-          color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          color: (Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(
           children: [
@@ -498,7 +497,12 @@ class _AdminPharmaciesScreenState extends State<AdminPharmaciesScreen>
             const Divider(height: 1, color: Color(0xFFF1F5F9)),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  AppInsets.bottomBarClearance(ctx, extra: 20),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

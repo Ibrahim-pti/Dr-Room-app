@@ -11,6 +11,7 @@ import 'admin_app_bar.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/utils/currency.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 
 class AdminOrdersScreen extends StatefulWidget {
   final bool isRoot;
@@ -392,7 +393,19 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
       onRefresh: provider.fetchOrders,
       color: const Color(0xFF3B82F6),
       child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          8,
+          20,
+          widget.isRoot
+              ? AppInsets.floatingBottomOffset(
+                    context,
+                    fallback: 16,
+                    extraAboveBar: 10,
+                  ) +
+                  86
+              : AppInsets.scrollableBottomClearance(context, extra: 24),
+        ),
         itemCount: orders.length,
         itemBuilder: (context, index) {
           final order = orders[index];
@@ -837,15 +850,13 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
       final orderId = order['id'];
       final rawStatus = (order['status'] ?? '').toString().toLowerCase();
 
-      showModalBottomSheet(
+      showAppModalBottomSheet(
         context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
         builder: (ctx) {
           return Container(
-            height: MediaQuery.of(context).size.height * 0.88,
+            height: AppInsets.sheetMaxHeight(ctx, ratio: 0.88),
             decoration: BoxDecoration(
-              color: AppColors.getSurface(context),
+              color: AppColors.getSurface(ctx),
               borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             ),
             child: Column(
@@ -917,7 +928,12 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
                 // Scrollable content
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.all(20),
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      20,
+                      20,
+                      AppInsets.scrollableBottomClearance(ctx, extra: 24),
+                    ),
                     children: [
                       // Status row
                       Container(
@@ -1580,10 +1596,8 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
   }
 
   Future<void> _showAssignDriverSheet(int orderId, double? destLat, double? destLng) async {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         return FutureBuilder<List<dynamic>>(
           future: () async {
@@ -1614,10 +1628,15 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
           }(),
           builder: (ctx, snap) {
             return Container(
-              height: MediaQuery.of(context).size.height * 0.65,
-              padding: const EdgeInsets.all(20),
+              height: AppInsets.sheetMaxHeight(ctx, ratio: 0.68),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                20,
+                20,
+                AppInsets.bottomBarClearance(ctx, extra: 20),
+              ),
               decoration: BoxDecoration(
-                color: AppColors.getSurface(context),
+                color: AppColors.getSurface(ctx),
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: Column(

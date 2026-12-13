@@ -8,6 +8,7 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:ui';
 import '../../core/utils/api_client.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'widgets/holographic_medicine_card.dart';
 
 class PillScannerScreen extends StatefulWidget {
@@ -177,10 +178,8 @@ class _PillScannerScreenState extends State<PillScannerScreen> with SingleTicker
   }
 
   void _showMedicineDetails(Map<String, dynamic> result) {
-    showModalBottomSheet(
+    showAppModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
       builder: (context) {
         return HolographicMedicineCard(
           name: result['name']?.toString() ?? 'Unknown medicine',
@@ -514,6 +513,7 @@ class _MedicineNameDialogState extends State<_MedicineNameDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       backgroundColor: const Color(0xFF1E293B),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       title: Row(

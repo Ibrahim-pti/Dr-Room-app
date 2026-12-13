@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import '../../core/utils/api_client.dart';
 import '../../core/utils/translation_helper.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'admin_app_bar.dart';
 
@@ -68,6 +69,7 @@ class _AdminArticlesScreenState extends State<AdminArticlesScreen> {
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Row(
           children: [
@@ -154,6 +156,7 @@ class _AdminArticlesScreenState extends State<AdminArticlesScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
           'سڕینەوەی کەتەگۆری',
@@ -223,6 +226,7 @@ class _AdminArticlesScreenState extends State<AdminArticlesScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
           'سڕینەوەی فریاگوزاری',
@@ -312,24 +316,21 @@ class _AdminArticlesScreenState extends State<AdminArticlesScreen> {
       bool isSubmitting = false;
       String? errorMessage;
 
-      await showModalBottomSheet(
+      await showAppModalBottomSheet(
         context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        backgroundColor: Colors.transparent,
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.88,
-        ),
         builder: (ctx) {
           return StatefulBuilder(
             builder: (context, setModalState) {
               return Container(
+                constraints: BoxConstraints(
+                  maxHeight: AppInsets.sheetMaxHeight(context, ratio: 0.88),
+                ),
                 decoration: BoxDecoration(
                   color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white),
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
                 ),
                 padding: EdgeInsets.only(
-                  bottom: MediaQuery.of(context).viewInsets.bottom + MediaQuery.viewPaddingOf(context).bottom + 20,
+                  bottom: AppInsets.bottomBarClearance(context, extra: 20),
                   left: 20,
                   right: 20,
                   top: 12,

@@ -8,6 +8,7 @@ import '../queue/virtual_waiting_room_screen.dart';
 import '../../core/models/appointment_model.dart';
 import '../../core/providers/appointment_provider.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../../core/widgets/shimmer_loading_list.dart';
 
 class AllSchedulesScreen extends StatefulWidget {
@@ -125,7 +126,19 @@ class AllSchedulesScreenState extends State<AllSchedulesScreen> {
             physics: const BouncingScrollPhysics(
               parent: AlwaysScrollableScrollPhysics(),
             ),
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              4,
+              20,
+              widget.embedded
+                  ? AppInsets.floatingBottomOffset(
+                        context,
+                        fallback: 16,
+                        extraAboveBar: 8,
+                      ) +
+                      86
+                  : AppInsets.scrollableBottomClearance(context, extra: 24),
+            ),
             itemCount: appointments.length,
             itemBuilder: (context, index) =>
                 _buildAppointmentCard(appointments[index], index, isDark),

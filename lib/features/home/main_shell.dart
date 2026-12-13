@@ -15,6 +15,7 @@ import '../surgery/surgery_timeline_screen.dart';
 import '../prescriptions/pill_reminder_screen.dart';
 import '../checkout/payment_history_screen.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../settings/personal_information_screen.dart';
 
 class MainShell extends StatefulWidget {
@@ -107,8 +108,6 @@ class _MainShellState extends State<MainShell> {
         ? const Color(0xFF334155)
         : const Color(0xFFE2E8F0);
 
-    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
-
     return Scaffold(
       backgroundColor: isDark
           ? const Color(0xFF0F172A)
@@ -123,7 +122,11 @@ class _MainShellState extends State<MainShell> {
           PositionedDirectional(
             start: 14,
             end: 14,
-            bottom: bottomInset > 0 ? (bottomInset + 8) : 16,
+            bottom: AppInsets.floatingBottomOffset(
+              context,
+              fallback: 16,
+              extraAboveBar: 8,
+            ),
             child: Container(
               height: 70,
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
@@ -131,13 +134,6 @@ class _MainShellState extends State<MainShell> {
                 color: navBg,
                 borderRadius: BorderRadius.circular(26),
                 border: Border.all(color: borderColor),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
-                    blurRadius: 20,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,

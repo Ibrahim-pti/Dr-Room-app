@@ -653,7 +653,6 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
   // ── bottom bar ──
 
   Widget _buildBottomBar(bool isDark) {
-    final ready = _selectedDateTime != null;
     final price = _selectedPrice;
 
     return Container(
@@ -661,13 +660,6 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
       decoration: BoxDecoration(
         color: AppColors.getSurface(context),
         border: Border(top: BorderSide(color: AppColors.getDivider(context))),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.06),
-            blurRadius: 24,
-            offset: const Offset(0, -6),
-          ),
-        ],
       ),
       child: SafeArea(
         top: false,
@@ -723,8 +715,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF2563EB),
                     foregroundColor: Colors.white,
-                    elevation: ready ? 6 : 0,
-                    shadowColor: const Color(0xFF2563EB).withValues(alpha: 0.35),
+                    elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),
                     ),
