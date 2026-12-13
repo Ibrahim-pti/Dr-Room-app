@@ -1438,5 +1438,21 @@
   "admin_reviews_restored_toast": "تمت الاستعادة.",
   "admin_reviews_deleted_toast": "تم الحذف.",
   "admin_reviews_delete_title": "حذف التقييم",
-  "admin_reviews_delete_confirm": "سيتم الحذف نهائياً ولا يمكن التراجع. هل أنت متأكد؟"
+  "admin_reviews_delete_confirm": "سيتم الحذف نهائياً ولا يمكن التراجع. هل أنت متأكد؟",
+  "nursing_type_all": "الكل",
+  "nursing_type_home": "تمريض منزلي",
+  "nursing_type_clinic": "عيادة",
+  "nursing_type_hospital": "مستشفى",
+  "nursing_search_hint": "ابحث عن ممرض أو مركز صحي...",
+  "nursing_empty_results": "لم يتم العثور على ممرضين أو مراكز",
+  "nursing_filter_modal_title": "تصفية المراكز والممرضين",
+  "nursing_filter_by_service_type": "حسب نوع الخدمة",
+  "nursing_type_service_label": "نوع الخدمة",
+  "city_zakho": "زاخو",
+  "city_soran": "سوران",
+  "city_koya": "كويسنجق",
+  "city_ranya": "رانية",
+  "city_garmian": "كرميان",
+  "city_shaqlawa": "شقلاوة",
+  "city_akre": "عقرة"
 }

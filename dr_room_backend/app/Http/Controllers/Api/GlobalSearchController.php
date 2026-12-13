@@ -80,7 +80,7 @@ class GlobalSearchController extends Controller
                 'experience_years' => (int) ($nurse->experience_years ?? 1),
                 'is_available' => (bool) ($nurse->is_available ?? true),
                 'fee' => $nurse->fee ?? 15000,
-                'service_type' => $nurse->service_type ?? 'home_nursing',
+                'service_type' => $nurse->service_type ?: 'home_nursing',
             ];
         };
 

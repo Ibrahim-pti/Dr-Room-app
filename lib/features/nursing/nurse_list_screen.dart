@@ -1,12 +1,15 @@
 import 'dart:convert';
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
-import 'package:easy_localization/easy_localization.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+
 import '../../core/utils/api_client.dart';
 import '../../core/utils/localization_extensions.dart';
 import 'nurse_details_screen.dart';
+import 'nursing_service_types.dart';
 
 class NurseListScreen extends StatefulWidget {
   final String? title;
@@ -21,30 +24,15 @@ class _NurseListScreenState extends State<NurseListScreen> {
   List<Map<String, dynamic>> _allNurses = [];
   List<Map<String, dynamic>> _filteredNurses = [];
   bool _isLoading = true;
-  
-  final TextEditingController _searchCtrl = TextEditingController();
-  
-  // Quick filters (Horizontal tabs)
-  String _selectedFilter = 'All';
-  final List<String> _filters = [
-    'All',
-    'wound_emergency',
-    'injection_cannula',
-    'elderly_care',
-    'pediatric_care',
-  ];
+  String? _loadError;
 
-  // Advanced filters (from Bottom Sheet)
-  String _selectedCity = 'All';
-  String _selectedServiceType = 'All';
-  
-  List<String> _dynamicCities = ['All'];
-  final List<Map<String, dynamic>> _dynamicServiceTypes = [
-    {'id': 'all', 'name': 'All', 'name_en': 'All', 'name_ar': 'الكل'},
-    {'id': 'home_nursing', 'name': 'پەرستاری ماڵ', 'name_en': 'Home Nursing', 'name_ar': 'تمريض منزلي'},
-    {'id': 'clinic', 'name': 'کلینیک', 'name_en': 'Clinic', 'name_ar': 'عيادة'},
-    {'id': 'hospital', 'name': 'نەخۆشخانە', 'name_en': 'Hospital', 'name_ar': 'مستشفى'},
-  ];
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  // Matches web portal service_type: all | home_nursing | clinic | hospital.
+  // Shared between the horizontal tabs and the filter modal.
+  String _selectedServiceType = NursingServiceTypes.all;
+  String _selectedCity = NursingServiceTypes.all;
+  List<String> _dynamicCities = [NursingServiceTypes.all];
 
   @override
   void initState() {
@@ -58,158 +46,8 @@ class _NurseListScreenState extends State<NurseListScreen> {
     super.dispose();
   }
 
-  String _tr(String key, BuildContext context) {
-    final lang = context.locale.languageCode.toLowerCase();
-    final isBadini = lang == 'kmr';
-    final isKurdish = lang == 'ckb' || lang == 'ku' || isBadini;
-    final isArabic = lang == 'ar';
-
-    switch (key) {
-      case 'all_nurses':
-        if (isBadini) return 'هەمی پەرستار';
-        if (isKurdish) return 'هەموو پەرستارەکان';
-        if (isArabic) return 'جميع الممرضين';
-        return 'All Nurses';
-      case 'All':
-        if (isBadini) return 'هەمی';
-        if (isKurdish) return 'هەمووی';
-        if (isArabic) return 'الكل';
-        return 'All';
-      case 'wound_emergency':
-        if (isBadini) return 'فریاکەفتن و برینپێچی';
-        if (isKurdish) return 'فریاکەوتن و برینپێچی';
-        if (isArabic) return 'طوارئ وتضميد جروح';
-        return 'Emergency & Wound';
-      case 'injection_cannula':
-        if (isBadini) return 'دەرزی و کانیۆلا';
-        if (isKurdish) return 'دەرزی و کانیۆلا';
-        if (isArabic) return 'حقن وكانيولا';
-        return 'Injections & IV';
-      case 'elderly_care':
-        if (isBadini) return 'چاڤدێریا بەساڵاچوویان';
-        if (isKurdish) return 'چاودێری بەساڵاچووان';
-        if (isArabic) return 'رعاية كبار السن';
-        return 'Elderly Care';
-      case 'pediatric_care':
-        if (isBadini) return 'چاڤدێریا زارۆکان';
-        if (isKurdish) return 'چاودێری منداڵان';
-        if (isArabic) return 'تمريض الأطفال';
-        return 'Pediatric Care';
-      case 'icu_care':
-        if (isBadini) return 'چاڤدێریا چڕ';
-        if (isKurdish) return 'چاودێری چڕ';
-        if (isArabic) return 'العناية المركزة';
-        return 'ICU Care';
-      case 'search':
-        if (isBadini) return 'گەڕیان بۆ ناڤێ پەرستاری...';
-        if (isKurdish) return 'گەڕان بۆ ناوی پەرستار...';
-        if (isArabic) return 'البحث عن ممرض...';
-        return 'Search nurses...';
-      case 'no_nurses':
-        if (isBadini) return 'چ پەرستارەک نەهاتە دیتن';
-        if (isKurdish) return 'هیچ پەرستارێک نەدۆزرایەوە';
-        if (isArabic) return 'لم يتم العثور على ممرضين';
-        return 'No nurses found';
-      case 'request_service':
-        if (isBadini) return 'داخوازکرن';
-        if (isKurdish) return 'داواکردن';
-        if (isArabic) return 'طلب خدمة';
-        return 'Request';
-      case 'available':
-        if (isBadini) return 'ئامادەیە';
-        if (isKurdish) return 'ئامادەیە';
-        if (isArabic) return 'متاح';
-        return 'Available';
-      case 'unavailable':
-        if (isBadini) return 'ئامادە نینە';
-        if (isKurdish) return 'ئامادە نییە';
-        if (isArabic) return 'غير متاح';
-        return 'Unavailable';
-      case 'top_experience':
-        if (isBadini) return 'خودان ئەزموونترین';
-        if (isKurdish) return 'بە ئەزموونترین';
-        if (isArabic) return 'الأكثر خبرة';
-        return 'Top Experienced';
-      case 'nearest':
-        if (isBadini) return 'نێزیکترین';
-        if (isKurdish) return 'نزیکترین';
-        if (isArabic) return 'الأقرب';
-        return 'Nearest';
-      case 'available_now':
-        if (isBadini) return 'نوکە ئامادەیە';
-        if (isKurdish) return 'ئامادەیە ئێستا';
-        if (isArabic) return 'متاح الآن';
-        return 'Available Now';
-      case 'filter_nurses':
-        if (isBadini) return 'پاژکرنا پەرستاران';
-        if (isKurdish) return 'فلتەرکردنی پەرستارەکان';
-        if (isArabic) return 'تصفية الممرضين';
-        return 'Filter Nurses';
-      case 'reset_filter':
-        if (isBadini) return 'لابرن';
-        if (isKurdish) return 'سڕینەوە';
-        if (isArabic) return 'إعادة ضبط';
-        return 'Reset';
-      case 'filter_by_city':
-        if (isBadini) return 'ل دووڤ باژێری';
-        if (isKurdish) return 'بەپێی شار';
-        if (isArabic) return 'حسب المدينة';
-        return 'By City';
-      case 'filter_by_service_type':
-        if (isBadini) return 'ل دووڤ جۆرێ خزمەتێ';
-        if (isKurdish) return 'بەپێی جۆری خزمەتگوزاری';
-        if (isArabic) return 'حسب نوع الخدمة';
-        return 'By Service Type';
-      case 'city_all':
-        if (isBadini) return 'هەمی باژێر';
-        if (isKurdish) return 'هەموو شارەکان';
-        if (isArabic) return 'جميع المدن';
-        return 'All Cities';
-      case 'city_erbil':
-        if (isKurdish) return 'هەولێر';
-        if (isArabic) return 'أربيل';
-        return 'Erbil';
-      case 'city_sulaymaniyah':
-        if (isKurdish) return 'سلێمانی';
-        if (isArabic) return 'السليمانية';
-        return 'Sulaymaniyah';
-      case 'city_duhok':
-        if (isKurdish) return 'دهۆک';
-        if (isArabic) return 'دهوك';
-        return 'Duhok';
-      case 'city_kirkuk':
-        if (isKurdish) return 'کەرکووک';
-        if (isArabic) return 'كركوك';
-        return 'Kirkuk';
-      case 'city_halabja':
-        if (isKurdish) return 'هەڵەبجە';
-        if (isArabic) return 'حلبجة';
-        return 'Halabja';
-      default:
-        return key.tr();
-    }
-  }
-
-  String _getLocalizedCityName(String city, BuildContext ctx) {
-    final lower = city.toLowerCase().trim();
-    if (lower == 'all') return _tr('city_all', ctx);
-    if (lower.contains('erbil') || lower.contains('هەولێر') || lower.contains('أربيل')) return _tr('city_erbil', ctx);
-    if (lower.contains('sulaymaniyah') || lower.contains('سلێمانی') || lower.contains('السليمانية')) return _tr('city_sulaymaniyah', ctx);
-    if (lower.contains('duhok') || lower.contains('دهۆک') || lower.contains('دهوك')) return _tr('city_duhok', ctx);
-    if (lower.contains('kirkuk') || lower.contains('کەرکووک') || lower.contains('كركوك')) return _tr('city_kirkuk', ctx);
-    if (lower.contains('halabja') || lower.contains('هەڵەبجە') || lower.contains('حلبجة')) return _tr('city_halabja', ctx);
-    return city;
-  }
-
-  String _getLocalizedServiceTypeName(Map<String, dynamic> type, BuildContext ctx) {
-    if (type['id'] == 'all') return _tr('All', ctx);
-    final lang = ctx.locale.languageCode.toLowerCase();
-    final isKurdish = lang == 'ckb' || lang == 'ku' || lang == 'kmr';
-    final isArabic = lang == 'ar';
-    if (isArabic) return type['name_ar'] ?? type['name'] ?? '';
-    if (!isKurdish) return type['name_en'] ?? type['name'] ?? '';
-    return type['name'] ?? '';
-  }
+  String _localeCode(BuildContext ctx) =>
+      Localizations.localeOf(ctx).languageCode;
 
   TextStyle _kStyle({
     double fontSize = 14,
@@ -227,99 +65,53 @@ class _NurseListScreenState extends State<NurseListScreen> {
   }
 
   Future<void> _fetchNurses() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
     try {
       final response = await ApiClient.get('/nurses');
-      if (response.statusCode == 200 && mounted) {
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
         final List<dynamic> nurses = decoded['nurses'] ?? [];
-        
-        // Extract cities dynamically from the nurses list if not provided by API
-        final extractedCities = nurses
-            .map((n) => n['city']?.toString())
-            .where((c) => c != null && c.isNotEmpty)
-            .toSet()
-            .cast<String>()
+        final parsed = nurses
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
             .toList();
-        if (!extractedCities.contains('All')) {
-          extractedCities.insert(0, 'All');
-        }
 
         setState(() {
-          _allNurses = nurses.cast<Map<String, dynamic>>();
-          _dynamicCities = extractedCities;
+          _allNurses = parsed;
+          _dynamicCities = NursingServiceTypes.extractCityKeys(parsed);
           _isLoading = false;
         });
         _filterNurses();
+      } else {
+        setState(() {
+          _isLoading = false;
+          _loadError = 'error_occurred'.tr();
+        });
       }
     } catch (e) {
       debugPrint('Error fetching nurses: $e');
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _loadError = 'server_connection_error'.tr();
+        });
+      }
     }
   }
 
   void _filterNurses() {
-    final query = _searchCtrl.text.toLowerCase().trim();
     setState(() {
-      var list = _allNurses.where((n) {
-        final name = [
-          n['name'],
-          n['name_ku'],
-          n['name_kmr'],
-          n['name_ar'],
-          n['name_en'],
-        ].map((v) => (v ?? '').toString().toLowerCase()).join(' ');
-        final specialty = (n['specialty'] ?? '').toString().toLowerCase();
-        final specialtyEn = (n['specialty_en'] ?? '').toString().toLowerCase();
-        final specialtyAr = (n['specialty_ar'] ?? '').toString().toLowerCase();
-        final specialtyKu = (n['specialty_ku'] ?? '').toString().toLowerCase();
-        final city = (n['city'] ?? '').toString().toLowerCase();
-        final serviceType = (n['service_type'] ?? '').toString().toLowerCase();
-
-        // Search text
-        final matchesQuery = query.isEmpty ||
-            name.contains(query) ||
-            specialty.contains(query) ||
-            specialtyKu.contains(query) ||
-            specialtyAr.contains(query) ||
-            specialtyEn.contains(query);
-
-        // Quick horizontal tab
-        bool matchesTopTab = true;
-        if (_selectedFilter == 'wound_emergency') {
-          matchesTopTab = specialty.contains('فریاکەوتن') ||
-              specialty.contains('برین') ||
-              specialtyEn.contains('wound') ||
-              specialtyEn.contains('emergency');
-        } else if (_selectedFilter == 'injection_cannula') {
-          matchesTopTab = specialty.contains('دەرزی') ||
-              specialty.contains('کانیۆلا') ||
-              specialtyEn.contains('injection') ||
-              specialtyEn.contains('cannula');
-        } else if (_selectedFilter == 'elderly_care') {
-          matchesTopTab = specialty.contains('بەساڵاچوو') ||
-              specialtyEn.contains('elderly');
-        } else if (_selectedFilter == 'pediatric_care') {
-          matchesTopTab = specialty.contains('منداڵ') ||
-              specialtyEn.contains('pediatric');
-        }
-
-        // City filter from advanced modal
-        bool matchesCity = true;
-        if (_selectedCity != 'All' && _selectedCity.isNotEmpty) {
-          matchesCity = city == _selectedCity.toLowerCase();
-        }
-
-        // Service Type filter from advanced modal
-        bool matchesServiceType = true;
-        if (_selectedServiceType != 'All' && _selectedServiceType != 'all' && _selectedServiceType.isNotEmpty) {
-          matchesServiceType = serviceType == _selectedServiceType.toLowerCase();
-        }
-
-        return matchesQuery && matchesTopTab && matchesCity && matchesServiceType;
-      }).toList();
-
-      _filteredNurses = list;
+      _filteredNurses = NursingServiceTypes.filterNurses(
+        _allNurses,
+        query: _searchCtrl.text,
+        selectedServiceType: _selectedServiceType,
+        selectedCity: _selectedCity,
+      );
     });
   }
 
@@ -331,16 +123,32 @@ class _NurseListScreenState extends State<NurseListScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) {
+      builder: (modalCtx) {
+        final isDark = Theme.of(modalCtx).brightness == Brightness.dark;
+        final lang = _localeCode(modalCtx);
+        final sheetBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+        final chipBg =
+            isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
+        final chipBorder =
+            isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+        final headingColor =
+            isDark ? Colors.white : const Color(0xFF1E293B);
+        final labelColor =
+            isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
+
         return StatefulBuilder(
-          builder: (context, setModalState) {
+          builder: (ctx, setModalState) {
             return Container(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 30),
+              padding: EdgeInsets.fromLTRB(
+                24,
+                16,
+                24,
+                MediaQuery.viewPaddingOf(ctx).bottom + 24,
+              ),
               decoration: BoxDecoration(
-                color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white),
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(32),
-                  topRight: Radius.circular(32),
+                color: sheetBg,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(28),
                 ),
               ),
               child: SingleChildScrollView(
@@ -348,43 +156,43 @@ class _NurseListScreenState extends State<NurseListScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Drag Handle
                     Center(
                       child: Container(
                         width: 44,
-                        height: 5,
+                        height: 4,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFCBD5E1),
+                          color: isDark
+                              ? const Color(0xFF475569)
+                              : const Color(0xFFCBD5E1),
                           borderRadius: BorderRadius.circular(3),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
 
-                    // Header: Title & Reset Button
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          _tr('filter_nurses', context),
+                          'nursing_filter_modal_title'.tr(),
                           style: _kStyle(
-                            fontSize: 18,
+                            fontSize: 17,
                             fontWeight: FontWeight.bold,
-                            color: (Theme.of(context).brightness == Brightness.dark ? Colors.white : const Color(0xFF0F172A)),
+                            color: headingColor,
                           ),
                         ),
                         GestureDetector(
                           onTap: () {
                             setModalState(() {
-                              tempCity = 'All';
-                              tempServiceType = 'all';
+                              tempCity = NursingServiceTypes.all;
+                              tempServiceType = NursingServiceTypes.all;
                             });
                           },
                           child: Text(
-                            _tr('reset_filter', context),
+                            'reset_filter'.tr(),
                             style: _kStyle(
                               color: const Color(0xFFEF4444),
-                              fontSize: 14,
+                              fontSize: 13.5,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -393,21 +201,21 @@ class _NurseListScreenState extends State<NurseListScreen> {
                     ),
                     const SizedBox(height: 22),
 
-                    // ── Section 1: By City ──
+                    // ── Section 1: By Service Type (Portal) ──
                     Row(
                       children: [
                         const Icon(
-                          Iconsax.location,
+                          Iconsax.category,
                           color: Color(0xFF0D9488),
                           size: 18,
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          _tr('filter_by_city', context),
+                          'nursing_filter_by_service_type'.tr(),
                           style: _kStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF1E293B),
+                            color: headingColor,
                           ),
                         ),
                       ],
@@ -416,34 +224,32 @@ class _NurseListScreenState extends State<NurseListScreen> {
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: _dynamicCities.map((city) {
-                        final isSel = tempCity.toLowerCase() == city.toLowerCase();
+                      children: NursingServiceTypes.filterValues.map((typeId) {
+                        final isSel = tempServiceType == typeId;
                         return GestureDetector(
-                          onTap: () {
-                            setModalState(() => tempCity = city);
-                          },
+                          onTap: () =>
+                              setModalState(() => tempServiceType = typeId),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
                               vertical: 8,
                             ),
                             decoration: BoxDecoration(
-                              color: isSel
-                                  ? const Color(0xFF0D9488)
-                                  : const Color(0xFFF1F5F9),
+                              color: isSel ? const Color(0xFF0D9488) : chipBg,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: isSel
                                     ? const Color(0xFF0D9488)
-                                    : const Color(0xFFE2E8F0),
+                                    : chipBorder,
                               ),
                             ),
                             child: Text(
-                              _getLocalizedCityName(city, context),
+                              NursingServiceTypes.label(
+                                typeId,
+                                localeCode: lang,
+                              ),
                               style: _kStyle(
-                                color: isSel
-                                    ? Colors.white
-                                    : const Color(0xFF334155),
+                                color: isSel ? Colors.white : labelColor,
                                 fontWeight: isSel
                                     ? FontWeight.bold
                                     : FontWeight.normal,
@@ -456,21 +262,21 @@ class _NurseListScreenState extends State<NurseListScreen> {
                     ),
                     const SizedBox(height: 24),
 
-                    // ── Section 2: By Service Type ──
+                    // ── Section 2: By City ──
                     Row(
                       children: [
                         const Icon(
-                          Iconsax.category,
+                          Iconsax.location,
                           color: Color(0xFF0D9488),
                           size: 18,
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          _tr('filter_by_service_type', context),
+                          'filter_by_city'.tr(),
                           style: _kStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF1E293B),
+                            color: headingColor,
                           ),
                         ),
                       ],
@@ -479,35 +285,31 @@ class _NurseListScreenState extends State<NurseListScreen> {
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: _dynamicServiceTypes.map((type) {
-                        final typeId = type['id'] as String;
-                        final isSel = tempServiceType == typeId;
+                      children: _dynamicCities.map((cityKey) {
+                        final isSel = tempCity == cityKey;
                         return GestureDetector(
-                          onTap: () {
-                            setModalState(() => tempServiceType = typeId);
-                          },
+                          onTap: () => setModalState(() => tempCity = cityKey),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
                               vertical: 8,
                             ),
                             decoration: BoxDecoration(
-                              color: isSel
-                                  ? const Color(0xFF0D9488)
-                                  : const Color(0xFFF1F5F9),
+                              color: isSel ? const Color(0xFF0D9488) : chipBg,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: isSel
                                     ? const Color(0xFF0D9488)
-                                    : const Color(0xFFE2E8F0),
+                                    : chipBorder,
                               ),
                             ),
                             child: Text(
-                              _getLocalizedServiceTypeName(type, context),
+                              NursingServiceTypes.cityDisplayName(
+                                cityKey,
+                                localeCode: lang,
+                              ),
                               style: _kStyle(
-                                color: isSel
-                                    ? Colors.white
-                                    : const Color(0xFF334155),
+                                color: isSel ? Colors.white : labelColor,
                                 fontWeight: isSel
                                     ? FontWeight.bold
                                     : FontWeight.normal,
@@ -520,7 +322,6 @@ class _NurseListScreenState extends State<NurseListScreen> {
                     ),
                     const SizedBox(height: 26),
 
-                    // ── Apply Button ──
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
@@ -530,7 +331,7 @@ class _NurseListScreenState extends State<NurseListScreen> {
                             _selectedServiceType = tempServiceType;
                           });
                           _filterNurses();
-                          Navigator.pop(context);
+                          Navigator.pop(modalCtx);
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF0D9488),
@@ -542,7 +343,7 @@ class _NurseListScreenState extends State<NurseListScreen> {
                           elevation: 0,
                         ),
                         child: Text(
-                          _tr('apply_filter', context),
+                          'apply_filter'.tr(),
                           style: _kStyle(
                             color: Colors.white,
                             fontSize: 15,
@@ -565,14 +366,17 @@ class _NurseListScreenState extends State<NurseListScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      backgroundColor:
+          isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
       body: RefreshIndicator(
         color: const Color(0xFF0D9488),
-        backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
         displacement: 40,
         onRefresh: _fetchNurses,
         child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
           slivers: [
             _buildSliverAppBar(),
             SliverToBoxAdapter(
@@ -583,7 +387,48 @@ class _NurseListScreenState extends State<NurseListScreen> {
                   if (_isLoading)
                     const SizedBox(
                       height: 300,
-                      child: Center(child: CircularProgressIndicator(color: Color(0xFF0D9488))),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: Color(0xFF0D9488),
+                        ),
+                      ),
+                    )
+                  else if (_loadError != null && _allNurses.isEmpty)
+                    SizedBox(
+                      height: 300,
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.error_outline_rounded,
+                              size: 46,
+                              color: Color(0xFFEF4444),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              _loadError!,
+                              style: _kStyle(
+                                color: isDark
+                                    ? const Color(0xFFCBD5E1)
+                                    : const Color(0xFF475569),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            ElevatedButton(
+                              onPressed: _fetchNurses,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF0D9488),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                              ),
+                              child: Text('retry'.tr()),
+                            ),
+                          ],
+                        ),
+                      ),
                     )
                   else if (_filteredNurses.isEmpty)
                     SizedBox(
@@ -593,38 +438,52 @@ class _NurseListScreenState extends State<NurseListScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Container(
-                              padding: const EdgeInsets.all(24),
+                              padding: const EdgeInsets.all(22),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: isDark
+                                    ? const Color(0xFF1E293B)
+                                    : Colors.white,
                                 shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.05),
-                                    blurRadius: 20,
-                                    offset: const Offset(0, 10),
-                                  ),
-                                ],
+                                border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFE2E8F0),
+                                ),
                               ),
-                              child: Icon(Iconsax.search_normal_1, size: 48, color: Color(0xFF94A3B8)),
+                              child: const Icon(
+                                Icons.search_rounded,
+                                size: 42,
+                                color: Color(0xFF94A3B8),
+                              ),
                             ),
-                            const SizedBox(height: 24),
-                            Text(
-                              _tr('no_nurses', context),
-                              style: _kStyle(color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)), fontSize: 16, fontWeight: FontWeight.bold),
+                            const SizedBox(height: 20),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 24),
+                              child: Text(
+                                'nursing_empty_results'.tr(),
+                                textAlign: TextAlign.center,
+                                style: _kStyle(
+                                  color: isDark
+                                      ? const Color(0xFFCBD5E1)
+                                      : const Color(0xFF475569),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
                           ],
-                        ).animate().fadeIn(duration: 500.ms).slideY(begin: 0.1),
+                        ).animate().fadeIn(duration: 350.ms).slideY(begin: 0.08),
                       ),
                     )
                   else
                     ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: _filteredNurses.length,
-                      itemBuilder: (context, index) {
-                        return _buildPremiumNurseCard(_filteredNurses[index], index);
-                      },
+                      itemBuilder: (context, index) =>
+                          _buildPremiumNurseCard(_filteredNurses[index], index),
                     ),
                   const SizedBox(height: 10),
                 ],
@@ -656,7 +515,10 @@ class _NurseListScreenState extends State<NurseListScreen> {
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                  color:
+                      isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                ),
               ),
               child: Icon(
                 Icons.arrow_back_ios_new,
@@ -668,8 +530,12 @@ class _NurseListScreenState extends State<NurseListScreen> {
         ),
       ),
       title: Text(
-        widget.title ?? _tr('all_nurses', context),
-        style: _kStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 17, fontWeight: FontWeight.bold),
+        widget.title ?? 'nursing_health_centers_title'.tr(),
+        style: _kStyle(
+          color: isDark ? Colors.white : const Color(0xFF0F172A),
+          fontSize: 17,
+          fontWeight: FontWeight.bold,
+        ),
       ),
       actions: const [SizedBox(width: 64)],
     );
@@ -677,9 +543,21 @@ class _NurseListScreenState extends State<NurseListScreen> {
 
   Widget _buildSearchAndFilters() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final lang = _localeCode(context);
+    final hasAdvancedFilter = _selectedCity != NursingServiceTypes.all ||
+        _selectedServiceType != NursingServiceTypes.all;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-      color: isDark ? const Color(0xFF0F172A) : Colors.white,
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : Colors.white,
+        border: Border(
+          bottom: BorderSide(
+            color: (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))
+                .withValues(alpha: 0.7),
+          ),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -688,29 +566,64 @@ class _NurseListScreenState extends State<NurseListScreen> {
             children: [
               Expanded(
                 child: Container(
-                  height: 54,
+                  height: 52,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
+                    ),
                   ),
                   child: Row(
                     children: [
-                      const SizedBox(width: 16),
-                      const Icon(Iconsax.search_normal_1, color: Color(0xFF94A3B8), size: 20),
-                      const SizedBox(width: 12),
+                      const Icon(
+                        Icons.search_rounded,
+                        color: Color(0xFF94A3B8),
+                        size: 21,
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: TextField(
                           controller: _searchCtrl,
                           onChanged: (_) => _filterNurses(),
-                          style: _kStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 14),
+                          style: _kStyle(
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A),
+                            fontSize: 14,
+                          ),
                           decoration: InputDecoration(
-                            hintText: _tr('search', context),
-                            hintStyle: _kStyle(color: const Color(0xFF94A3B8), fontSize: 13),
+                            filled: false,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                            hintText: 'nursing_search_hint'.tr(),
+                            hintStyle: _kStyle(
+                              color: const Color(0xFF94A3B8),
+                              fontSize: 13,
+                            ),
                             border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
                           ),
                         ),
                       ),
+                      if (_searchCtrl.text.isNotEmpty)
+                        GestureDetector(
+                          onTap: () {
+                            _searchCtrl.clear();
+                            _filterNurses();
+                          },
+                          child: const Icon(
+                            Icons.close_rounded,
+                            color: Color(0xFF94A3B8),
+                            size: 19,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -718,91 +631,131 @@ class _NurseListScreenState extends State<NurseListScreen> {
               const SizedBox(width: 12),
               GestureDetector(
                 onTap: _showAdvancedFilterModal,
-                child: Container(
-                  height: 54,
-                  width: 54,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0D9488),
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF0D9488).withValues(alpha: 0.28),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      height: 52,
+                      width: 52,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0D9488),
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                    ],
-                  ),
-                  child: const Icon(Iconsax.setting_4, color: Colors.white),
+                      child: const Icon(Iconsax.setting_4, color: Colors.white),
+                    ),
+                    if (hasAdvancedFilter)
+                      Positioned(
+                        top: -2,
+                        right: -2,
+                        child: Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF59E0B),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : Colors.white,
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],
-          ).animate().fadeIn(delay: 100.ms).slideY(begin: 0.1),
+          ).animate().fadeIn(delay: 80.ms).slideY(begin: 0.08),
 
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
 
-          // ── Quick Filter Tabs (Horizontal) ──
+          // ── Service Type Tabs (Matches Portal: All | Home Nursing | Clinic | Hospital) ──
           SizedBox(
-            height: 42,
+            height: 40,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              itemCount: _filters.length,
+              itemCount: NursingServiceTypes.filterValues.length,
               itemBuilder: (context, index) {
-                final filter = _filters[index];
-                final isSelected = _selectedFilter == filter;
+                final type = NursingServiceTypes.filterValues[index];
+                final isSelected = _selectedServiceType == type;
                 return GestureDetector(
                   onTap: () {
-                    setState(() => _selectedFilter = filter);
+                    setState(() => _selectedServiceType = type);
                     _filterNurses();
                   },
                   child: Container(
-                    margin: const EdgeInsetsDirectional.only(end: 10),
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    margin: const EdgeInsetsDirectional.only(end: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: isSelected
                           ? const Color(0xFF0D9488)
-                          : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC)),
-                      borderRadius: BorderRadius.circular(22),
+                          : (isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFF8FAFC)),
+                      borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: isSelected
                             ? const Color(0xFF0D9488)
-                            : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                        width: 1.2,
+                            : (isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0)),
+                        width: 1.1,
                       ),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: const Color(0xFF0D9488).withValues(alpha: 0.25),
-                                blurRadius: 8,
-                                offset: const Offset(0, 3),
-                              ),
-                            ]
-                          : null,
                     ),
-                    child: Text(
-                      _tr(filter, context),
-                      style: _kStyle(
-                        color: isSelected
-                            ? Colors.white
-                            : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        fontSize: 13,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (type != NursingServiceTypes.all) ...[
+                          Icon(
+                            NursingServiceTypes.icon(type),
+                            size: 14,
+                            color: isSelected
+                                ? Colors.white
+                                : (isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(
+                          NursingServiceTypes.label(type, localeCode: lang),
+                          style: _kStyle(
+                            color: isSelected
+                                ? Colors.white
+                                : (isDark
+                                    ? const Color(0xFFCBD5E1)
+                                    : const Color(0xFF475569)),
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.w600,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 );
               },
             ),
-          ).animate().fadeIn(delay: 200.ms).slideX(begin: 0.1),
+          ).animate().fadeIn(delay: 140.ms).slideX(begin: 0.06),
         ],
       ),
     );
   }
 
   Widget _buildPremiumNurseCard(Map<String, dynamic> nurse, int index) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final lang = _localeCode(context);
     final userObj = nurse['user'] is Map ? nurse['user'] as Map : nurse;
     final name = context.localizedField(userObj, 'name', fallback: 'nurse'.tr());
     final specialty = context.localizedField(nurse, 'specialty', fallback: '');
+    final normalizedType =
+        NursingServiceTypes.normalizeServiceType(nurse['service_type']);
+    final typeLabel =
+        NursingServiceTypes.label(normalizedType, localeCode: lang);
+    final typeColor = NursingServiceTypes.accentColor(normalizedType);
 
     final fallbackImages = [
       'https://images.unsplash.com/photo-1594824813511-236b283d0cfa?w=400&h=300&fit=crop&crop=face,top&q=80',
@@ -814,7 +767,8 @@ class _NurseListScreenState extends State<NurseListScreen> {
       'https://images.unsplash.com/photo-1651008376811-b90baee60c1f?w=400&h=300&fit=crop&crop=face,top&q=80',
     ];
 
-    final rawImage = nurse['image']?.toString() ?? nurse['image_path']?.toString();
+    final rawImage =
+        nurse['image']?.toString() ?? nurse['image_path']?.toString();
     final isCustomUpload = rawImage != null &&
         rawImage.isNotEmpty &&
         !rawImage.contains('default') &&
@@ -827,51 +781,45 @@ class _NurseListScreenState extends State<NurseListScreen> {
     final isNetworkImg = image.startsWith('http');
     final isAvailable = nurse['is_available'] == true;
     final rating = double.tryParse(nurse['rating']?.toString() ?? '') ?? 0.0;
-    final city = nurse['city'] ?? '';
+    final cityRaw = context.localizedField(nurse, 'city', fallback: 'Erbil');
+    final city = NursingServiceTypes.cityDisplayName(
+      cityRaw.isNotEmpty ? cityRaw : 'Erbil',
+      localeCode: lang,
+    );
 
     return GestureDetector(
       onTap: () {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => NurseDetailsScreen(
-              nurse: nurse,
-            ),
+            builder: (_) => NurseDetailsScreen(nurse: nurse),
           ),
         );
       },
       child: Container(
-        margin: const EdgeInsets.only(bottom: 16),
+        margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white),
-          borderRadius: BorderRadius.circular(22),
+          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: const Color(0xFFE2E8F0).withValues(alpha: 0.8),
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
             width: 1,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // ── Image ──
             ClipRRect(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(16),
               child: SizedBox(
-                width: 96,
-                height: 96,
+                width: 92,
+                height: 92,
                 child: isNetworkImg
                     ? CachedNetworkImage(
                         imageUrl: image,
-                        width: 96,
-                        height: 96,
+                        width: 92,
+                        height: 92,
                         fit: BoxFit.cover,
                         alignment: const Alignment(0, -0.35),
                         errorWidget: (context, url, error) =>
@@ -879,8 +827,8 @@ class _NurseListScreenState extends State<NurseListScreen> {
                       )
                     : Image.asset(
                         image,
-                        width: 96,
-                        height: 96,
+                        width: 92,
+                        height: 92,
                         fit: BoxFit.cover,
                         alignment: const Alignment(0, -0.35),
                         errorBuilder: (context, error, stackTrace) =>
@@ -890,24 +838,60 @@ class _NurseListScreenState extends State<NurseListScreen> {
             ),
             const SizedBox(width: 14),
 
-            // ── Right: Details ──
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 1. Nurse Name & Specialty
-                  Text(
-                    name.isNotEmpty ? name : 'nurse'.tr(),
-                    style: _kStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.bold,
-                      color: (Theme.of(context).brightness == Brightness.dark ? Colors.white : const Color(0xFF0F172A)),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name.isNotEmpty ? name : 'nurse'.tr(),
+                          style: _kStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.bold,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: typeColor.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              NursingServiceTypes.icon(normalizedType),
+                              size: 11.5,
+                              color: typeColor,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              typeLabel,
+                              style: _kStyle(
+                                color: typeColor,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                   if (specialty.isNotEmpty) ...[
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Text(
                       specialty,
                       style: _kStyle(
@@ -921,10 +905,9 @@ class _NurseListScreenState extends State<NurseListScreen> {
                   ],
                   const SizedBox(height: 6),
 
-                  // 2. Middle Row: Location Pin + City + Rating Badge beside it
                   Row(
                     children: [
-                      Icon(
+                      const Icon(
                         Iconsax.location,
                         color: Color(0xFF0D9488),
                         size: 14,
@@ -932,27 +915,27 @@ class _NurseListScreenState extends State<NurseListScreen> {
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
-                          _getLocalizedCityName(
-                              '${city.isNotEmpty ? city : 'Erbil'}', context),
+                          city,
                           style: _kStyle(
-                            color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                             fontSize: 12,
-                            fontWeight: FontWeight.normal,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       const SizedBox(width: 10),
-
-                      // Rating Pill beside location
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 7,
                           vertical: 2.5,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
+                          color: isDark
+                              ? const Color(0xFFD97706).withValues(alpha: 0.2)
+                              : const Color(0xFFFEF3C7),
                           borderRadius: BorderRadius.circular(7),
                         ),
                         child: Row(
@@ -967,7 +950,9 @@ class _NurseListScreenState extends State<NurseListScreen> {
                             Text(
                               rating > 0 ? rating.toStringAsFixed(1) : '4.8',
                               style: _kStyle(
-                                color: const Color(0xFFB45309),
+                                color: isDark
+                                    ? const Color(0xFFFBBF24)
+                                    : const Color(0xFFB45309),
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -977,13 +962,11 @@ class _NurseListScreenState extends State<NurseListScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
 
-                  // 3. Bottom Row: [ Availability Status ] & [ "زیاتر ببینە" Button ]
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // Open / Closed Status Pill in the Bottom Row
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -991,8 +974,13 @@ class _NurseListScreenState extends State<NurseListScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: isAvailable
-                              ? const Color(0xFFECFDF5)
-                              : const Color(0xFFF1F5F9),
+                              ? (isDark
+                                  ? const Color(0xFF10B981)
+                                      .withValues(alpha: 0.16)
+                                  : const Color(0xFFECFDF5))
+                              : (isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF1F5F9)),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(
@@ -1010,12 +998,12 @@ class _NurseListScreenState extends State<NurseListScreen> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              isAvailable
-                                  ? _tr('available_now', context)
-                                  : _tr('unavailable', context),
+                              isAvailable ? 'available'.tr() : 'unavailable'.tr(),
                               style: _kStyle(
                                 color: isAvailable
-                                    ? const Color(0xFF047857)
+                                    ? (isDark
+                                        ? const Color(0xFF34D399)
+                                        : const Color(0xFF047857))
                                     : const Color(0xFF64748B),
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.bold,
@@ -1024,32 +1012,36 @@ class _NurseListScreenState extends State<NurseListScreen> {
                           ],
                         ),
                       ),
-
-                      // "زیاتر ببینە" Button
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDFA),
+                          color: isDark
+                              ? const Color(0xFF0D9488).withValues(alpha: 0.16)
+                              : const Color(0xFFF0FDFA),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              _tr('view_more', context),
+                              'view_more'.tr(),
                               style: _kStyle(
-                                color: const Color(0xFF0D9488),
+                                color: isDark
+                                    ? const Color(0xFF2DD4BF)
+                                    : const Color(0xFF0D9488),
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                             const SizedBox(width: 4),
-                            const Icon(
+                            Icon(
                               Icons.arrow_forward_ios,
-                              color: Color(0xFF0D9488),
+                              color: isDark
+                                  ? const Color(0xFF2DD4BF)
+                                  : const Color(0xFF0D9488),
                               size: 9,
                             ),
                           ],
@@ -1063,22 +1055,25 @@ class _NurseListScreenState extends State<NurseListScreen> {
           ],
         ),
       ),
-    ).animate().fadeIn(delay: (60 * index).ms).slideY(begin: 0.08, end: 0);
+    ).animate().fadeIn(delay: (50 * index).ms).slideY(begin: 0.06, end: 0);
   }
 
   Widget _buildNursePlaceholder(String name) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      width: 96,
-      height: 96,
+      width: 92,
+      height: 92,
       decoration: BoxDecoration(
-        color: const Color(0xFFF0FDFA),
-        borderRadius: BorderRadius.circular(18),
+        color: isDark
+            ? const Color(0xFF0D9488).withValues(alpha: 0.14)
+            : const Color(0xFFF0FDFA),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Iconsax.health, color: Color(0xFF0D9488), size: 32),
+            const Icon(Iconsax.health, color: Color(0xFF0D9488), size: 30),
             if (name.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(

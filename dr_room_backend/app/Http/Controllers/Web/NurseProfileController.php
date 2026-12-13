@@ -46,7 +46,7 @@ class NurseProfileController extends Controller
             'bio_ar' => 'nullable|string',
             'bio_kmr' => 'nullable|string',
             'city' => 'nullable|string|max:100',
-            'service_type' => 'nullable|string|max:100',
+            'service_type' => 'nullable|in:home_nursing,clinic,hospital',
             'address' => 'nullable|string|max:500',
             'address_en' => 'nullable|string|max:500',
             'address_ar' => 'nullable|string|max:500',
@@ -206,7 +206,7 @@ class NurseProfileController extends Controller
                 'fee' => $request->fee ?? $nurse->fee,
                 'experience_years' => $request->filled('experience_years') ? (int) $request->experience_years : $nurse->experience_years,
                 'city' => $request->city ?? $nurse->city,
-                'service_type' => $request->service_type ?? $nurse->service_type,
+                'service_type' => $request->filled('service_type') ? $request->service_type : ($nurse->service_type ?: 'home_nursing'),
                 'phone' => $request->phone,
             ];
             if ($request->has('custom_services')) {

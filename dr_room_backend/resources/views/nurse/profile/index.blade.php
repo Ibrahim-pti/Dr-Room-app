@@ -227,9 +227,10 @@
                     <label for="service_type" class="block text-xs font-bold text-slate-600 mb-1.5">جۆری خزمەتگوزاری سەرەکی</label>
                     <select id="service_type" name="service_type"
                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all font-medium text-slate-700 text-sm">
-                        <option value="home_nursing" {{ old('service_type', $nurse->service_type) == 'home_nursing' ? 'selected' : '' }}>پەرستاری ماڵەوە (Home Nursing)</option>
-                        <option value="clinic" {{ old('service_type', $nurse->service_type) == 'clinic' ? 'selected' : '' }}>کلینیک (Clinic)</option>
-                        <option value="hospital" {{ old('service_type', $nurse->service_type) == 'hospital' ? 'selected' : '' }}>نەخۆشخانە (Hospital)</option>
+                        @php($currentServiceType = old('service_type', $nurse->service_type ?: 'home_nursing'))
+                        <option value="home_nursing" {{ $currentServiceType == 'home_nursing' ? 'selected' : '' }}>پەرستاری ماڵەوە (Home Nursing)</option>
+                        <option value="clinic" {{ $currentServiceType == 'clinic' ? 'selected' : '' }}>کلینیک (Clinic)</option>
+                        <option value="hospital" {{ $currentServiceType == 'hospital' ? 'selected' : '' }}>نەخۆشخانە (Hospital)</option>
                     </select>
                     @error('service_type') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                 </div>

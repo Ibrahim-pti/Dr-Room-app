@@ -1438,5 +1438,21 @@
   "admin_reviews_restored_toast": "هاتە زڤڕاندن.",
   "admin_reviews_deleted_toast": "هاتە ژێبرن.",
   "admin_reviews_delete_title": "ژێبرنا سەنگاندنێ",
-  "admin_reviews_delete_confirm": "ئەڤە دێ بۆ هەمی دەمان هێتە ژێبرن و ناگەڕیت. پشتڕاستی؟"
+  "admin_reviews_delete_confirm": "ئەڤە دێ بۆ هەمی دەمان هێتە ژێبرن و ناگەڕیت. پشتڕاستی؟",
+  "nursing_type_all": "هەمی",
+  "nursing_type_home": "پەرستاریا مالێ",
+  "nursing_type_clinic": "کلینیک",
+  "nursing_type_hospital": "نەخۆشخانە",
+  "nursing_search_hint": "لێگەڕیان بۆ پەرستار یان ناڤەندێ...",
+  "nursing_empty_results": "چو پەرستار یان ناڤەند نەهاتنە دیتن",
+  "nursing_filter_modal_title": "پاژکرنا ناڤەند و پەرستاران",
+  "nursing_filter_by_service_type": "ل دووڤ جۆرێ خزمەتگوزاریێ",
+  "nursing_type_service_label": "جۆرێ خزمەتگوزاریێ",
+  "city_zakho": "زاخۆ",
+  "city_soran": "سۆران",
+  "city_koya": "کۆیە",
+  "city_ranya": "ڕانیە",
+  "city_garmian": "گەرمیان",
+  "city_shaqlawa": "شەقڵاوە",
+  "city_akre": "ئاکرێ"
 }

@@ -57,7 +57,7 @@ class AppController extends Controller
                     'address' => $nurse->address ?? '',
                     'latitude' => $nurse->latitude,
                     'longitude' => $nurse->longitude,
-                    'service_type' => $nurse->service_type ?? 'home_nursing',
+                    'service_type' => $nurse->service_type ?: 'home_nursing',
                     'image' => $imageUrl,
                     'profile_image' => $imageUrl,
                     'is_available' => (bool)($nurse->is_available ?? true),

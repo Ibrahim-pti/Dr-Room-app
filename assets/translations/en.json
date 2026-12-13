@@ -1438,5 +1438,21 @@
   "admin_reviews_restored_toast": "Restored.",
   "admin_reviews_deleted_toast": "Deleted.",
   "admin_reviews_delete_title": "Delete Review",
-  "admin_reviews_delete_confirm": "This will permanently delete the review. Are you sure?"
+  "admin_reviews_delete_confirm": "This will permanently delete the review. Are you sure?",
+  "nursing_type_all": "All",
+  "nursing_type_home": "Home Nursing",
+  "nursing_type_clinic": "Clinic",
+  "nursing_type_hospital": "Hospital",
+  "nursing_search_hint": "Search nurse or health center...",
+  "nursing_empty_results": "No nurses or health centers found",
+  "nursing_filter_modal_title": "Filter Centers & Nurses",
+  "nursing_filter_by_service_type": "By Service Type",
+  "nursing_type_service_label": "Service Type",
+  "city_zakho": "Zakho",
+  "city_soran": "Soran",
+  "city_koya": "Koya",
+  "city_ranya": "Ranya",
+  "city_garmian": "Garmian",
+  "city_shaqlawa": "Shaqlawa",
+  "city_akre": "Akre"
 }

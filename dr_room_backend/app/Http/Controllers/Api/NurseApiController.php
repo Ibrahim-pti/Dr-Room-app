@@ -28,8 +28,18 @@ class NurseApiController extends Controller
         }
 
         // Filter by service_type (home_nursing, clinic, hospital)
-        if ($request->has('service_type') && $request->service_type) {
-            $query->where('service_type', $request->service_type);
+        if ($request->filled('service_type') && strtolower((string) $request->service_type) !== 'all') {
+            $wantedType = self::normalizeServiceType($request->service_type);
+            if ($wantedType === 'home_nursing') {
+                $query->where(function ($q) {
+                    $q->whereRaw('LOWER(service_type) = ?', ['home_nursing'])
+                        ->orWhereRaw('LOWER(service_type) = ?', ['home'])
+                        ->orWhereNull('service_type')
+                        ->orWhere('service_type', '');
+                });
+            } else {
+                $query->whereRaw('LOWER(service_type) = ?', [$wantedType]);
+            }
         }
 
         $nurses = $query->get()->map(function ($nurse) use ($request) {
@@ -45,34 +55,47 @@ class NurseApiController extends Controller
             ->toArray();
 
         // Build city categories with Kurdish/Arabic/English names
-        $cityMap = [
-            'Erbil'         => ['name' => 'هەولێر',     'name_en' => 'Erbil',         'name_ar' => 'أربيل'],
-            'Sulaymaniyah'  => ['name' => 'سلێمانی',    'name_en' => 'Sulaymaniyah',  'name_ar' => 'السليمانية'],
-            'Duhok'         => ['name' => 'دهۆک',       'name_en' => 'Duhok',         'name_ar' => 'دهوك'],
-            'Kirkuk'        => ['name' => 'کەرکووک',    'name_en' => 'Kirkuk',        'name_ar' => 'كركوك'],
-            'Halabja'       => ['name' => 'هەڵەبجە',    'name_en' => 'Halabja',       'name_ar' => 'حلبجة'],
-        ];
+        $cityMap = self::cityTranslationsMap();
 
-        $categories = [];
-
-        // Always include "Home Nursing" category
-        $categories[] = [
-            'id' => 'home_nursing',
-            'name' => 'پەرستاری ماڵ',
-            'name_en' => 'Home Nursing',
-            'name_ar' => 'تمريض منزلي',
-            'type' => 'service_type',
-            'icon' => 'home',
+        $categories = [
+            [
+                'id' => 'home_nursing',
+                'name' => 'پەرستاری ماڵەوە',
+                'name_kmr' => 'پەرستاریا مالێ',
+                'name_en' => 'Home Nursing',
+                'name_ar' => 'تمريض منزلي',
+                'type' => 'service_type',
+                'icon' => 'home',
+            ],
+            [
+                'id' => 'clinic',
+                'name' => 'کلینیک',
+                'name_kmr' => 'کلینیک',
+                'name_en' => 'Clinic',
+                'name_ar' => 'عيادة',
+                'type' => 'service_type',
+                'icon' => 'building',
+            ],
+            [
+                'id' => 'hospital',
+                'name' => 'نەخۆشخانە',
+                'name_kmr' => 'نەخۆشخانە',
+                'name_en' => 'Hospital',
+                'name_ar' => 'مستشفى',
+                'type' => 'service_type',
+                'icon' => 'hospital',
+            ],
         ];
 
         // Add dynamic city categories from DB
         foreach ($cities as $city) {
-            $mapped = $cityMap[$city] ?? ['name' => $city, 'name_en' => $city, 'name_ar' => $city];
+            $mapped = self::findCityEntry($city, $cityMap) ?? ['name' => $city, 'name_en' => $city, 'name_ar' => $city];
             $categories[] = [
                 'id' => $city,
-                'name' => $mapped['name'],
-                'name_en' => $mapped['name_en'],
-                'name_ar' => $mapped['name_ar'],
+                'name' => $mapped['ku'] ?? ($mapped['name'] ?? $city),
+                'name_kmr' => $mapped['kmr'] ?? ($mapped['ku'] ?? ($mapped['name'] ?? $city)),
+                'name_en' => $mapped['en'] ?? ($mapped['name_en'] ?? $city),
+                'name_ar' => $mapped['ar'] ?? ($mapped['name_ar'] ?? $city),
                 'type' => 'city',
                 'icon' => 'location',
             ];
@@ -121,16 +144,19 @@ class NurseApiController extends Controller
         $rawNameEn = $nurse->user->name_en ?? $rawName;
         $rawNameAr = $nurse->user->name_ar ?? '';
         $rawNameKu = $nurse->user->name_kmr ?? ($nurse->user->name_ku ?? '');
+        $rawNameKmr = $nurse->user->name_kmr ?? '';
 
         // Name translation mapping
         $nameMap = [
             'aesha fatih' => [
                 'ku' => 'عائشە فاتیح',
+                'kmr' => 'عایشە فاتیح',
                 'ar' => 'عائشة فاتح',
                 'en' => 'Aesha Fatih',
             ],
             'aesha' => [
                 'ku' => 'عائشە',
+                'kmr' => 'عایشە',
                 'ar' => 'عائشة',
                 'en' => 'Aesha',
             ],
@@ -139,10 +165,12 @@ class NurseApiController extends Controller
         $lowerName = strtolower(trim($rawName ?: $rawNameEn));
         if (isset($nameMap[$lowerName])) {
             $nameKu = $rawNameKu ?: $nameMap[$lowerName]['ku'];
+            $nameKmr = $rawNameKmr ?: ($nameMap[$lowerName]['kmr'] ?? $nameKu);
             $nameAr = $rawNameAr ?: $nameMap[$lowerName]['ar'];
             $nameEn = $nameMap[$lowerName]['en'];
         } else {
             $nameKu = $rawNameKu ?: $rawName;
+            $nameKmr = $rawNameKmr ?: $nameKu;
             $nameAr = $rawNameAr ?: $rawName;
             $nameEn = $rawNameEn ?: $rawName;
         }
@@ -152,38 +180,47 @@ class NurseApiController extends Controller
         $rawSpecEn = $nurse->specialty_en ?? $rawSpec;
         $rawSpecAr = $nurse->specialty_ar ?? '';
         $rawSpecKu = $nurse->specialty_kmr ?? ($nurse->specialty_ku ?? '');
+        $rawSpecKmr = $nurse->specialty_kmr ?? '';
 
         $specLower = strtolower(trim($rawSpec . ' ' . $rawSpecEn));
         if (str_contains($specLower, 'general care') || str_contains($specLower, 'general') || str_contains($specLower, 'چاودێری گشتی') || str_contains($specLower, 'رعاية عامة')) {
             $specKu = $rawSpecKu ?: 'چاودێری گشتی';
+            $specKmr = $rawSpecKmr ?: $specKu;
             $specAr = $rawSpecAr ?: 'رعاية عامة';
             $specEn = 'General Care';
         } elseif (str_contains($specLower, 'sampling') || str_contains($specLower, 'نموونە') || str_contains($specLower, 'سحب')) {
             $specKu = $rawSpecKu ?: 'پسپۆڕی وەرگرتنی نموونە';
+            $specKmr = $rawSpecKmr ?: $specKu;
             $specAr = $rawSpecAr ?: 'أخصائي سحب عينات';
             $specEn = 'Sampling Specialist';
         } elseif (str_contains($specLower, 'wound') || str_contains($specLower, 'dressing') || str_contains($specLower, 'برین') || str_contains($specLower, 'جروح')) {
             $specKu = $rawSpecKu ?: 'چارەسەری برین';
+            $specKmr = $rawSpecKmr ?: $specKu;
             $specAr = $rawSpecAr ?: 'عناية بالجروح';
             $specEn = 'Wound Care';
         } elseif (str_contains($specLower, 'emergency') || str_contains($specLower, 'فریاکەوتن') || str_contains($specLower, 'طوارئ')) {
             $specKu = $rawSpecKu ?: 'فریاکەوتنی خێرا';
+            $specKmr = $rawSpecKmr ?: $specKu;
             $specAr = $rawSpecAr ?: 'طوارئ وإسعافات';
             $specEn = 'Emergency Care';
         } elseif (str_contains($specLower, 'elderly') || str_contains($specLower, 'بەساڵاچوو') || str_contains($specLower, 'مسنين')) {
             $specKu = $rawSpecKu ?: 'چاودێری بەساڵاچووان';
+            $specKmr = $rawSpecKmr ?: $specKu;
             $specAr = $rawSpecAr ?: 'رعاية كبار السن';
             $specEn = 'Elderly Care';
         } elseif (str_contains($specLower, 'pediatric') || str_contains($specLower, 'child') || str_contains($specLower, 'منداڵ') || str_contains($specLower, 'أطفال')) {
             $specKu = $rawSpecKu ?: 'چاودێری منداڵان';
+            $specKmr = $rawSpecKmr ?: $specKu;
             $specAr = $rawSpecAr ?: 'رعاية أطفال';
             $specEn = 'Pediatric Care';
         } elseif (str_contains($specLower, 'injection') || str_contains($specLower, 'cannula') || str_contains($specLower, 'دەرزی') || str_contains($specLower, 'حقن')) {
             $specKu = $rawSpecKu ?: 'لێدانی دەرزی و کانیۆلا';
+            $specKmr = $rawSpecKmr ?: $specKu;
             $specAr = $rawSpecAr ?: 'حقن وتركيب كانيولا';
             $specEn = 'Injections & Cannula';
         } else {
             $specKu = $rawSpecKu ?: $rawSpec;
+            $specKmr = $rawSpecKmr ?: $specKu;
             $specAr = $rawSpecAr ?: $rawSpec;
             $specEn = $rawSpecEn ?: $rawSpec;
         }
@@ -192,32 +229,32 @@ class NurseApiController extends Controller
         $rawBio = $nurse->bio ?? '';
         $rawBioEn = $nurse->bio_en ?? $rawBio;
         $rawBioAr = $nurse->bio_ar ?? '';
-        $rawBioKu = $nurse->bio_kmr ?? ($nurse->bio_ku ?? '');
+        $rawBioKu = $nurse->bio_ku ?? '';
+        $rawBioKmr = $nurse->bio_kmr ?? '';
 
         if (empty($rawBioKu) && (empty($rawBio) || preg_match('/^[a-zA-Z\s,.-]+$/', $rawBio))) {
-            $bioKu = 'پەرستاری پسپۆڕ لە بواری پێشکەشکردنی چاودێری تەندروستی ماڵەوە، لێدانی دەرزی، کانیۆلا، و چاودێریکردنی وردی نەخۆش بە ئەزموونێکی بەرز.';
-            $bioAr = 'ممرض متخصص في تقديم الرعاية الصحية المنزلية وإعطاء المحاليل والعناية بالمرضى بأعلى معايير الجودة.';
-            $bioEn = $rawBioEn ?: 'Specialized registered nurse providing high quality home healthcare, IV infusions, injections, and patient monitoring.';
+            $bioKu = 'پەرستاری پسپۆڕ لە بواری پێشکەشکردنی چاودێری تەندروستی، لێدانی دەرزی، کانیۆلا، و چاودێریکردنی وردی نەخۆش بە ئەزموونێکی بەرز.';
+            $bioKmr = $rawBioKmr ?: 'پەرستارێ پسپۆڕ د پێشکێشکرنا چاڤدێریا تەندروستی، لێدانا دەرزی، کانیۆلا و چاڤدێریا هوور یا نەخۆشان دا ب ئەزموونەکا بلند.';
+            $bioAr = $rawBioAr ?: 'ممرض متخصص في تقديم الرعاية الصحية وإعطاء المحاليل والعناية بالمرضى بأعلى معايير الجودة.';
+            $bioEn = $rawBioEn ?: 'Specialized registered nurse providing high quality healthcare, IV infusions, injections, and patient monitoring.';
         } else {
             $bioKu = $rawBioKu ?: $rawBio;
+            $bioKmr = $rawBioKmr ?: $bioKu;
             $bioAr = $rawBioAr ?: $rawBio;
             $bioEn = $rawBioEn ?: $rawBio;
         }
 
         // City translation
-        $city = $nurse->city ?? 'Erbil';
-        $cityMap = [
-            'Erbil'         => ['ku' => 'هەولێر',     'en' => 'Erbil',         'ar' => 'أربيل'],
-            'Sulaymaniyah'  => ['ku' => 'سلێمانی',    'en' => 'Sulaymaniyah',  'ar' => 'السليمانية'],
-            'Duhok'         => ['ku' => 'دهۆک',       'en' => 'Duhok',         'ar' => 'دهوك'],
-            'Kirkuk'        => ['ku' => 'کەرکووک',    'en' => 'Kirkuk',        'ar' => 'كركوك'],
-            'Halabja'       => ['ku' => 'هەڵەبجە',    'en' => 'Halabja',       'ar' => 'حلبجة'],
-            'Zakho'         => ['ku' => 'زاخۆ',       'en' => 'Zakho',         'ar' => 'زاخو'],
-            'Soran'         => ['ku' => 'سۆران',      'en' => 'Soran',         'ar' => 'سوران'],
-        ];
-        $cityKu = $cityMap[$city]['ku'] ?? $city;
-        $cityAr = $cityMap[$city]['ar'] ?? $city;
-        $cityEn = $cityMap[$city]['en'] ?? $city;
+        $city = $nurse->city ?: 'Erbil';
+        $cityMap = self::cityTranslationsMap();
+        $cityEntry = self::findCityEntry($city, $cityMap);
+        $cityKu = $cityEntry['ku'] ?? $city;
+        $cityKmr = $cityEntry['kmr'] ?? $cityKu;
+        $cityAr = $cityEntry['ar'] ?? $city;
+        $cityEn = $cityEntry['en'] ?? $city;
+
+        $normalizedServiceType = self::normalizeServiceType($nurse->service_type);
+        $serviceTypeLabels = self::serviceTypeTranslations($normalizedServiceType);
 
         // Custom services translation
         $customServices = $nurse->custom_services ?? [];
@@ -268,10 +305,36 @@ class NurseApiController extends Controller
             }, $customServices);
         }
 
-        $selectedName = $lang === 'ar' ? $nameAr : ($lang === 'en' ? $nameEn : $nameKu);
-        $selectedSpecialty = $lang === 'ar' ? $specAr : ($lang === 'en' ? $specEn : $specKu);
-        $selectedBio = $lang === 'ar' ? $bioAr : ($lang === 'en' ? $bioEn : $bioKu);
-        $selectedCity = $lang === 'ar' ? $cityAr : ($lang === 'en' ? $cityEn : $cityKu);
+        $selectedName = match ($lang) {
+            'ar' => $nameAr,
+            'en' => $nameEn,
+            'kmr' => $nameKmr,
+            default => $nameKu,
+        };
+        $selectedSpecialty = match ($lang) {
+            'ar' => $specAr,
+            'en' => $specEn,
+            'kmr' => $specKmr,
+            default => $specKu,
+        };
+        $selectedBio = match ($lang) {
+            'ar' => $bioAr,
+            'en' => $bioEn,
+            'kmr' => $bioKmr,
+            default => $bioKu,
+        };
+        $selectedCity = match ($lang) {
+            'ar' => $cityAr,
+            'en' => $cityEn,
+            'kmr' => $cityKmr,
+            default => $cityKu,
+        };
+        $selectedServiceTypeLabel = match ($lang) {
+            'ar' => $serviceTypeLabels['ar'],
+            'en' => $serviceTypeLabels['en'],
+            'kmr' => $serviceTypeLabels['kmr'],
+            default => $serviceTypeLabels['ku'],
+        };
 
         $image = $nurse->image_path
             ? (str_starts_with($nurse->image_path, 'http') ? $nurse->image_path : asset('storage/' . $nurse->image_path))
@@ -284,31 +347,41 @@ class NurseApiController extends Controller
             'name' => $selectedName ?: $nameKu,
             'name_ku' => $nameKu,
             'name_ckb' => $nameKu,
-            'name_kmr' => $rawNameKu ?: $nameKu,
+            'name_kmr' => $nameKmr,
             'name_ar' => $nameAr,
             'name_en' => $nameEn,
             'specialty' => $selectedSpecialty ?: $specKu,
             'specialty_ku' => $specKu,
             'specialty_ckb' => $specKu,
-            'specialty_kmr' => $specKu,
+            'specialty_kmr' => $specKmr,
             'specialty_ar' => $specAr,
             'specialty_en' => $specEn,
             'bio' => $selectedBio ?: $bioKu,
             'bio_ku' => $bioKu,
+            'bio_kmr' => $bioKmr,
             'bio_ar' => $bioAr,
             'bio_en' => $bioEn,
             'phone' => $nurse->phone ?? '',
             'city' => $selectedCity ?: $cityKu,
             'city_ku' => $cityKu,
+            'city_kmr' => $cityKmr,
             'city_ar' => $cityAr,
             'city_en' => $cityEn,
             'address' => $nurse->address ?? '',
             'address_en' => $nurse->address_en ?? '',
             'address_ar' => $nurse->address_ar ?? '',
-            'address_ku' => $nurse->address_kmr ?? ($cityKu . ' - کوردستان'),
+            'address_ku' => $nurse->address ?: ($cityKu . ' - کوردستان'),
+            'address_ckb' => $nurse->address ?: ($cityKu . ' - کوردستان'),
+            'address_kmr' => $nurse->address_kmr ?: ($nurse->address ?: ($cityKmr . ' - کوردستان')),
             'latitude' => $nurse->latitude,
             'longitude' => $nurse->longitude,
-            'service_type' => $nurse->service_type ?? 'home_nursing',
+            'service_type' => $normalizedServiceType,
+            'service_type_label' => $selectedServiceTypeLabel,
+            'service_type_ku' => $serviceTypeLabels['ku'],
+            'service_type_ckb' => $serviceTypeLabels['ku'],
+            'service_type_kmr' => $serviceTypeLabels['kmr'],
+            'service_type_ar' => $serviceTypeLabels['ar'],
+            'service_type_en' => $serviceTypeLabels['en'],
             'image' => $image,
             'is_available' => $nurse->is_available ?? true,
             'fee' => $nurse->fee,
@@ -320,6 +393,81 @@ class NurseApiController extends Controller
             'completed_appointments' => $nurse->nurseAppointments()
                 ->where('status', 'completed')->count(),
         ];
+    }
+
+    private static function normalizeServiceType(?string $raw): string
+    {
+        $val = strtolower(trim((string) $raw));
+        if ($val === '' || $val === 'home' || $val === 'home_nursing' || str_contains($val, 'home') || str_contains($val, 'ماڵ') || str_contains($val, 'مال') || str_contains($val, 'منزل')) {
+            return 'home_nursing';
+        }
+        if ($val === 'clinic' || str_contains($val, 'clinic') || str_contains($val, 'کلینیک') || str_contains($val, 'سەنتەر') || str_contains($val, 'عياد')) {
+            return 'clinic';
+        }
+        if ($val === 'hospital' || str_contains($val, 'hospital') || str_contains($val, 'نەخۆشخانە') || str_contains($val, 'خەستەخانە') || str_contains($val, 'مستشف')) {
+            return 'hospital';
+        }
+
+        return 'home_nursing';
+    }
+
+    private static function serviceTypeTranslations(string $type): array
+    {
+        return match ($type) {
+            'clinic' => [
+                'ku' => 'کلینیک',
+                'kmr' => 'کلینیک',
+                'ar' => 'عيادة',
+                'en' => 'Clinic',
+            ],
+            'hospital' => [
+                'ku' => 'نەخۆشخانە',
+                'kmr' => 'نەخۆشخانە',
+                'ar' => 'مستشفى',
+                'en' => 'Hospital',
+            ],
+            default => [
+                'ku' => 'پەرستاری ماڵەوە',
+                'kmr' => 'پەرستاریا مالێ',
+                'ar' => 'تمريض منزلي',
+                'en' => 'Home Nursing',
+            ],
+        };
+    }
+
+    private static function cityTranslationsMap(): array
+    {
+        return [
+            'Erbil'        => ['ku' => 'هەولێر',  'kmr' => 'هەولێر',  'en' => 'Erbil',        'ar' => 'أربيل'],
+            'Sulaymaniyah' => ['ku' => 'سلێمانی', 'kmr' => 'سلێمانی', 'en' => 'Sulaymaniyah', 'ar' => 'السليمانية'],
+            'Duhok'        => ['ku' => 'دهۆک',    'kmr' => 'دهۆک',    'en' => 'Duhok',        'ar' => 'دهوك'],
+            'Kirkuk'       => ['ku' => 'کەرکووک', 'kmr' => 'کەرکووک', 'en' => 'Kirkuk',       'ar' => 'كركوك'],
+            'Halabja'      => ['ku' => 'هەڵەبجە', 'kmr' => 'هەڵەبجە', 'en' => 'Halabja',      'ar' => 'حلبجة'],
+            'Zakho'        => ['ku' => 'زاخۆ',    'kmr' => 'زاخۆ',    'en' => 'Zakho',        'ar' => 'زاخو'],
+            'Soran'        => ['ku' => 'سۆران',   'kmr' => 'سۆران',   'en' => 'Soran',        'ar' => 'سوران'],
+            'Koya'         => ['ku' => 'کۆیە',    'kmr' => 'کۆیە',    'en' => 'Koya',         'ar' => 'كويسنجق'],
+            'Ranya'        => ['ku' => 'ڕانیە',   'kmr' => 'ڕانیە',   'en' => 'Ranya',        'ar' => 'رانية'],
+            'Garmian'      => ['ku' => 'گەرمیان', 'kmr' => 'گەرمیان', 'en' => 'Garmian',      'ar' => 'كرميان'],
+            'Shaqlawa'     => ['ku' => 'شەقڵاوە', 'kmr' => 'شەقڵاوە', 'en' => 'Shaqlawa',     'ar' => 'شقلاوة'],
+            'Akre'         => ['ku' => 'ئاکرێ',   'kmr' => 'ئاکرێ',   'en' => 'Akre',         'ar' => 'عقرة'],
+        ];
+    }
+
+    private static function findCityEntry(string $city, array $cityMap): ?array
+    {
+        if (isset($cityMap[$city])) {
+            return $cityMap[$city];
+        }
+        $lower = mb_strtolower(trim($city));
+        foreach ($cityMap as $entry) {
+            foreach ($entry as $variant) {
+                if (mb_strtolower($variant) === $lower) {
+                    return $entry;
+                }
+            }
+        }
+
+        return null;
     }
 
     /**

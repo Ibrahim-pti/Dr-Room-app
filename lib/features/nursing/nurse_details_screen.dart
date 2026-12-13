@@ -12,6 +12,7 @@ import '../../core/utils/localization_extensions.dart';
 import '../lab/lab_details_screen.dart' show ProfileCardWavePainter;
 import '../pharmacy/screens/cart_screen.dart';
 import 'nurse_reviews_screen.dart';
+import 'nursing_service_types.dart';
 
 class NurseDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> nurse;
@@ -205,11 +206,6 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
         if (isKurdish) return 'لابردن';
         if (isArabic) return 'إزالة';
         return 'Clear';
-      case 'home_care_service':
-        if (isBadini) return 'خزمەتگوزارییا پەرستاری ل مال';
-        if (isKurdish) return 'خزمەتگوزاری پەرستاری ماڵەوە';
-        if (isArabic) return 'خدمة تمريض منزلي';
-        return 'Home Nursing Service';
       case 'total':
         if (isBadini) return 'کۆیا گشتی';
         if (isKurdish) return 'کۆی گشتی';
@@ -221,31 +217,6 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
         return 'IQD';
       default:
         return key.tr();
-    }
-  }
-
-  String _cityKurdish(String city) {
-    switch (city.toLowerCase()) {
-      case 'erbil':
-        return 'هەولێر';
-      case 'sulaymaniyah':
-        return 'سلێمانی';
-      case 'duhok':
-        return 'دهۆک';
-      case 'kirkuk':
-        return 'کەرکووک';
-      case 'halabja':
-        return 'هەڵەبجە';
-      case 'zakho':
-        return 'زاخۆ';
-      case 'soran':
-        return 'سۆران';
-      case 'koya':
-        return 'کۆیە';
-      case 'ranya':
-        return 'ڕانیە';
-      default:
-        return city;
     }
   }
 
@@ -273,8 +244,8 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
     cart.setServiceType('nursing', extraFee: 0.0);
 
     final nurseName = nurse['user'] != null
-        ? (nurse['user']['name'] ?? 'پەرستاری ماڵەوە')
-        : (nurse['name'] ?? 'پەرستاری ماڵەوە');
+        ? (nurse['user']['name'] ?? 'nurse'.tr())
+        : (nurse['name'] ?? 'nurse'.tr());
     final nurseId = nurse['id'];
 
     final sortedIndices = _selectedServiceIndices.toList()..sort();
@@ -347,9 +318,17 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
             ? _totalReviews
             : (int.tryParse(nurse['total_reviews']?.toString() ?? '') ?? 0));
     final int nurseId = int.tryParse(nurse['id']?.toString() ?? '0') ?? 0;
+    final lang = Localizations.localeOf(context).languageCode;
+    final String serviceTypeLabel = NursingServiceTypes.label(
+      nurse['service_type'],
+      localeCode: lang,
+    );
     final String rawCity =
         context.localizedField(nurse, 'city', fallback: 'Erbil');
-    final String city = _cityKurdish(rawCity);
+    final String city = NursingServiceTypes.cityDisplayName(
+      rawCity.isNotEmpty ? rawCity : 'Erbil',
+      localeCode: lang,
+    );
     final List<dynamic> customServices =
         nurse['custom_services'] as List<dynamic>? ?? [];
 
@@ -401,7 +380,7 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
               'name': sName.toString(),
               'subtitle': specialty.trim().isNotEmpty
                   ? specialty.trim()
-                  : _tr('home_care_service', context),
+                  : serviceTypeLabel,
               'price': sPrice,
             };
           }).toList()
@@ -410,8 +389,8 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
               'id': 'nurse_${nurseId > 0 ? nurseId : 1}',
               'name': specialty.trim().isNotEmpty
                   ? specialty.trim()
-                  : 'چاودێری گشتی',
-              'subtitle': _tr('home_care_service', context),
+                  : serviceTypeLabel,
+              'subtitle': serviceTypeLabel,
               'price': defaultFee,
             },
           ];
@@ -451,6 +430,7 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
                         name: name,
                         city: city,
                         specialty: specialty,
+                        serviceType: nurse['service_type'],
                         profileImage: image?.toString() ?? '',
                         rating: displayRating.toStringAsFixed(1),
                         reviewsCount: reviewsCount,
@@ -531,13 +511,6 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
                       ? const Color(0xFF334155)
                       : const Color(0xFFE2E8F0),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
               ),
               child: Icon(
                 Icons.arrow_back_ios_new,
@@ -574,13 +547,6 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
                       ? const Color(0xFF334155)
                       : const Color(0xFFE2E8F0),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
               ),
               child: Icon(
                 _isFavorite ? Icons.favorite_rounded : Iconsax.heart,
@@ -794,13 +760,6 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
                     color: const Color(0xFF3B82F6).withValues(alpha: 0.25),
                     width: 1.5,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.14),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
                 ),
                 child: const Icon(
                   Iconsax.health,
@@ -819,6 +778,7 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
     required String name,
     required String city,
     required String specialty,
+    dynamic serviceType,
     required String profileImage,
     required String rating,
     required int reviewsCount,
@@ -864,14 +824,6 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
                         color: const Color(0xFF3B82F6).withValues(alpha: 0.25),
                         width: 1.8,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color:
-                              const Color(0xFF3B82F6).withValues(alpha: 0.12),
-                          blurRadius: 12,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(18),
@@ -901,12 +853,11 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
                       decoration: BoxDecoration(
                         color: isDark ? const Color(0xFF1E293B) : Colors.white,
                         shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 4,
-                          ),
-                        ],
+                        border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0),
+                        ),
                       ),
                       child: const Icon(
                         Icons.verified_rounded,
@@ -984,6 +935,46 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
                 ],
               ],
             ),
+
+            const SizedBox(height: 10),
+
+            Builder(builder: (badgeCtx) {
+              final lang = Localizations.localeOf(badgeCtx).languageCode;
+              final normalizedType =
+                  NursingServiceTypes.normalizeServiceType(serviceType);
+              final typeLabel = NursingServiceTypes.label(
+                normalizedType,
+                localeCode: lang,
+              );
+              final typeColor = NursingServiceTypes.accentColor(normalizedType);
+              return Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: typeColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      NursingServiceTypes.icon(normalizedType),
+                      size: 13,
+                      color: typeColor,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      typeLabel,
+                      style: _kStyle(
+                        fontSize: 11.5,
+                        color: typeColor,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
 
             const SizedBox(height: 14),
 
