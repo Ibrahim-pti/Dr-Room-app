@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:easy_localization/easy_localization.dart';
 
 extension LocalizedContextExtension on BuildContext {
   /// Extracts the localized value from a dynamic Map/Model based on the active locale.
   /// Checks `field_en`, `field_ar`, `field_ckb`, and falls back to `field` with smart translation.
   String localizedField(dynamic item, String fieldName, {String fallback = ''}) {
     if (item == null) return fallback;
-    final lang = this.locale.languageCode.toLowerCase(); // 'ckb', 'ar', 'en', 'kmr'
+    final lang = (Localizations.maybeLocaleOf(this)?.languageCode ?? 'ckb')
+        .toLowerCase(); // 'ckb', 'ar', 'en', 'kmr'
     
     if (item is Map) {
       // If field not directly on item, check nested user object (e.g. nurse['user'])

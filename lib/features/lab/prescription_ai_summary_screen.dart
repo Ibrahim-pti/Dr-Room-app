@@ -1,80 +1,26 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:provider/provider.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
-import '../../core/providers/cart_provider.dart';
-import '../../core/utils/api_client.dart';
 import '../../core/utils/currency.dart';
-import '../../core/utils/localization_extensions.dart';
-import '../pharmacy/screens/cart_screen.dart';
 import '../ai_assistant/services/ai_clinical_service.dart';
+import 'models/prescription_ai_models.dart';
+import 'prescription_select_staff_screen.dart';
 
-class NurseServiceItem {
-  final String id;
-  final String title;
-  final String titleAr;
-  final String titleEn;
-  final String titleKmr;
-  final String subtitle;
-  final double cost;
-  final IconData icon;
-  bool isSelected;
-
-  NurseServiceItem({
-    required this.id,
-    required this.title,
-    required this.titleAr,
-    required this.titleEn,
-    required this.titleKmr,
-    required this.subtitle,
-    required this.cost,
-    required this.icon,
-    this.isSelected = true,
-  });
-
-  String getLocalizedTitle(String lang) {
-    if (lang == 'ar') return titleAr;
-    if (lang == 'en') return titleEn;
-    if (lang == 'kmr') return titleKmr;
-    return title;
-  }
-}
-
-class SelfMedicationItem {
-  final String title;
-  final String titleAr;
-  final String titleEn;
-  final String titleKmr;
-  final String subtitle;
-  final IconData icon;
-
-  SelfMedicationItem({
-    required this.title,
-    required this.titleAr,
-    required this.titleEn,
-    required this.titleKmr,
-    required this.subtitle,
-    required this.icon,
-  });
-
-  String getLocalizedTitle(String lang) {
-    if (lang == 'ar') return titleAr;
-    if (lang == 'en') return titleEn;
-    if (lang == 'kmr') return titleKmr;
-    return title;
-  }
-}
-
-
+export 'models/prescription_ai_models.dart';
 
 class PrescriptionAiSummaryScreen extends StatefulWidget {
   final File prescriptionImage;
   final String serviceType;
   final List<Map<String, dynamic>>? availableProviders;
   final Map<String, dynamic>? initialSelectedProvider;
+  final Future<Map<String, dynamic>> Function(File image, String language)?
+      aiAnalyzeOverride;
+  final Future<List<Map<String, dynamic>>> Function()? providersFetcherOverride;
+  final Future<({String url, String path})?> Function(File image)?
+      uploadPrescriptionOverride;
+  final WidgetBuilder? cartScreenBuilder;
 
   const PrescriptionAiSummaryScreen({
     super.key,
@@ -82,6 +28,10 @@ class PrescriptionAiSummaryScreen extends StatefulWidget {
     this.serviceType = 'nursing',
     this.availableProviders,
     this.initialSelectedProvider,
+    this.aiAnalyzeOverride,
+    this.providersFetcherOverride,
+    this.uploadPrescriptionOverride,
+    this.cartScreenBuilder,
   });
 
   @override
@@ -92,7 +42,7 @@ class PrescriptionAiSummaryScreen extends StatefulWidget {
 class _PrescriptionAiSummaryScreenState
     extends State<PrescriptionAiSummaryScreen> {
   bool _isAnalyzing = true;
-  bool _isLoadingProviders = false;
+  bool _didStartInitialAnalysis = false;
   final double _transportFee = 3000.0;
 
   List<NurseServiceItem> _nurseServices = [];
@@ -101,8 +51,6 @@ class _PrescriptionAiSummaryScreenState
   String? _analysisError;
 
   List<Map<String, dynamic>> _providers = [];
-  Map<String, dynamic>? _selectedProvider;
-  List<Map<String, dynamic>> _labCatalogTests = [];
 
   bool get _isLab => widget.serviceType == 'lab';
 
@@ -110,172 +58,53 @@ class _PrescriptionAiSummaryScreenState
   void initState() {
     super.initState();
     _initProviders();
-    _analyzePrescriptionWithAi();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_didStartInitialAnalysis) {
+      _didStartInitialAnalysis = true;
+      _analyzePrescriptionWithAi();
+    }
   }
 
   void _initProviders() {
     if (widget.availableProviders != null &&
         widget.availableProviders!.isNotEmpty) {
-      _providers = List<Map<String, dynamic>>.from(widget.availableProviders!);
-      _selectedProvider = widget.initialSelectedProvider ?? _providers.first;
-      if (_isLab && _selectedProvider != null) {
-        _fetchLabCatalogTests(_selectedProvider!['id']);
-      }
-    } else {
-      _fetchProviders();
-    }
-  }
-
-  Future<void> _fetchLabCatalogTests(dynamic labId) async {
-    if (!_isLab || labId == null) return;
-    try {
-      final res = await ApiClient.get('/labs/$labId/tests');
-      if (res.statusCode == 200 && mounted) {
-        final decoded = jsonDecode(res.body);
-        final list = decoded is List
-            ? decoded
-            : (decoded is Map ? (decoded['data'] ?? decoded['tests'] ?? []) : []);
-        if (list is List) {
-          setState(() {
-            _labCatalogTests = list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-            _matchLabPrices();
-          });
-        }
-      }
-    } catch (_) {}
-  }
-
-  void _matchLabPrices() {
-    if (!_isLab || _labCatalogTests.isEmpty || _nurseServices.isEmpty) return;
-    final updated = <NurseServiceItem>[];
-    for (final item in _nurseServices) {
-      final candidates = [item.titleEn, item.title, item.id]
-          .map((s) => s.toLowerCase().trim())
-          .where((s) => s.isNotEmpty)
+      // Preload providers for step 2 without ever auto-selecting any staff.
+      _providers = widget.availableProviders!
+          .map(
+            (p) => PrescriptionProviderHelper.normalizeProvider(
+              p,
+              isLab: _isLab,
+            ),
+          )
           .toList();
-      Map<String, dynamic>? matched;
-      for (final t in _labCatalogTests) {
-        final tNames = [
-          (t['name'] ?? '').toString().toLowerCase(),
-          (t['name_en'] ?? '').toString().toLowerCase(),
-          (t['name_ar'] ?? '').toString().toLowerCase(),
-        ];
-        final hit = candidates.any((c) => tNames.any((tn) => tn.isNotEmpty && (tn.contains(c) || c.contains(tn))));
-        if (hit) {
-          matched = t;
-          break;
-        }
-      }
-      if (matched != null) {
-        final price = double.tryParse('${matched['price'] ?? 0}') ?? item.cost;
-        updated.add(NurseServiceItem(
-          id: matched['id']?.toString() ?? item.id,
-          title: item.title,
-          titleAr: item.titleAr,
-          titleEn: item.titleEn,
-          titleKmr: item.titleKmr,
-          subtitle: item.subtitle,
-          cost: price,
-          icon: item.icon,
-          isSelected: item.isSelected,
-        ));
-      } else {
-        updated.add(item);
-      }
+    } else {
+      _prefetchProviders();
     }
-    _nurseServices = updated;
   }
 
-  Future<void> _fetchProviders() async {
-    setState(() => _isLoadingProviders = true);
+  Future<void> _prefetchProviders() async {
     try {
-      List<dynamic> rawStaff = [];
-      if (_isLab) {
-        final labsRes = await ApiClient.get('/labs');
-        if (labsRes.statusCode == 200) {
-          final decoded = jsonDecode(labsRes.body);
-          final list = decoded is List
-              ? decoded
-              : (decoded is Map ? (decoded['labs'] ?? decoded['data'] ?? []) : []);
-          if (list is List) rawStaff = list;
-        }
-      } else {
-        final nursesRes = await ApiClient.get('/nurses');
-        if (nursesRes.statusCode == 200) {
-          final decoded = jsonDecode(nursesRes.body);
-          if (decoded is Map &&
-              decoded['nurses'] is List &&
-              (decoded['nurses'] as List).isNotEmpty) {
-            rawStaff = decoded['nurses'] as List;
-          } else if (decoded is Map &&
-              decoded['data'] is List &&
-              (decoded['data'] as List).isNotEmpty) {
-            rawStaff = decoded['data'] as List;
-          }
-        }
+      final fetched = widget.providersFetcherOverride != null
+          ? (await widget.providersFetcherOverride!())
+                .map(
+                  (p) => PrescriptionProviderHelper.normalizeProvider(
+                    p,
+                    isLab: _isLab,
+                  ),
+                )
+                .toList()
+          : await PrescriptionProviderHelper.fetchProviders(isLab: _isLab);
 
-        if (rawStaff.isEmpty) {
-          final staffRes = await ApiClient.get('/labs/staff');
-          if (staffRes.statusCode == 200) {
-            final decoded = jsonDecode(staffRes.body);
-            if (decoded is Map &&
-                decoded['data'] is List &&
-                (decoded['data'] as List).isNotEmpty) {
-              rawStaff = decoded['data'] as List;
-            }
-          }
-        }
-      }
-
-      if (rawStaff.isNotEmpty && mounted) {
-        setState(() {
-          _providers = rawStaff.map((e) {
-            final s = Map<String, dynamic>.from(e);
-            return {
-              'id': s['id'].toString(),
-              'user_id': s['user_id']?.toString() ?? s['id'].toString(),
-              'nurse_id': s['nurse_id']?.toString() ?? s['id'].toString(),
-              'name': s['name'] ?? '',
-              'name_en': s['name_en'] ?? s['name'] ?? '',
-              'name_ar': s['name_ar'] ?? s['name'] ?? '',
-              'title': s['title'] ??
-                  s['specialty'] ??
-                  (_isLab ? 'تاقیگەی پزیشکی' : 'nursing_verified_nurse'.tr()),
-              'title_en': s['title_en'] ??
-                  s['specialty_en'] ??
-                  (_isLab ? 'Medical Lab' : 'Specialist Nurse'),
-              'title_ar': s['title_ar'] ??
-                  s['specialty_ar'] ??
-                  (_isLab ? 'مختبر طبي' : 'ممرض معتمد'),
-              'specialty': s['specialty'] ??
-                  s['title'] ??
-                  (_isLab ? 'تاقیگەی پزیشکی' : 'nursing_verified_nurse'.tr()),
-              'specialty_en': s['specialty_en'] ??
-                  s['title_en'] ??
-                  (_isLab ? 'Medical Lab' : 'Specialist Nurse'),
-              'specialty_ar': s['specialty_ar'] ??
-                  s['title_ar'] ??
-                  (_isLab ? 'مختبر طبي' : 'ممرض معتمد'),
-              'city': s['city'] ?? s['location'] ?? '',
-              'rating': (s['rating'] as num?)?.toDouble() ?? 5.0,
-              'image': s['image'] ?? s['profile_image'] ?? s['image_path'],
-            };
-          }).toList();
-
-          if (_providers.isNotEmpty && _selectedProvider == null) {
-            _selectedProvider = _providers.first;
-            if (_isLab) {
-              _fetchLabCatalogTests(_selectedProvider!['id']);
-            }
-          }
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _providers = fetched;
+      });
     } catch (e) {
-      debugPrint('Error fetching providers in summary: $e');
-    } finally {
-      if (mounted) {
-        setState(() => _isLoadingProviders = false);
-      }
+      debugPrint('Error prefetching providers in summary: $e');
     }
   }
 
@@ -285,16 +114,19 @@ class _PrescriptionAiSummaryScreenState
       _analysisError = null;
     });
     try {
-      final currentLang = context.locale.languageCode;
-      final aiResult = _isLab
-          ? await AiClinicalVisionService.instance.parsePrescriptionForLab(
-              imageFile: widget.prescriptionImage,
-              language: currentLang,
-            )
-          : await AiClinicalVisionService.instance.parsePrescriptionForNursing(
-              imageFile: widget.prescriptionImage,
-              language: currentLang,
-            );
+      final currentLang =
+          Localizations.maybeLocaleOf(context)?.languageCode ?? 'ckb';
+      final aiResult = widget.aiAnalyzeOverride != null
+          ? await widget.aiAnalyzeOverride!(widget.prescriptionImage, currentLang)
+          : (_isLab
+              ? await AiClinicalVisionService.instance.parsePrescriptionForLab(
+                  imageFile: widget.prescriptionImage,
+                  language: currentLang,
+                )
+              : await AiClinicalVisionService.instance.parsePrescriptionForNursing(
+                  imageFile: widget.prescriptionImage,
+                  language: currentLang,
+                ));
 
       if (mounted) {
         final List<NurseServiceItem> parsedServices = [];
@@ -326,14 +158,20 @@ class _PrescriptionAiSummaryScreenState
                 }
               }
 
+              final fallbackTitle = _isLab
+                  ? 'rx_lab_default_test_title'.tr()
+                  : 'rx_nurse_default_service_title'.tr();
+              final itemTitle = item['title']?.toString() ?? fallbackTitle;
+
               parsedServices.add(
                 NurseServiceItem(
                   id: item['id']?.toString() ?? 'rx_${parsedServices.length}',
-                  title: item['title']?.toString() ?? (_isLab ? 'پشکنینی تاقیگە' : 'لێدانی دەرزی'),
-                  titleAr: item['title_ar']?.toString() ?? item['title']?.toString() ?? (_isLab ? 'فحص مختبري' : 'حقن إبرة'),
-                  titleEn: item['title_en']?.toString() ?? item['title']?.toString() ?? (_isLab ? 'Lab Test' : 'Injection'),
-                  titleKmr: item['title_kmr']?.toString() ?? item['title']?.toString() ?? (_isLab ? 'پشکنینا تاقیگەهێ' : 'لێدانا دەرزیێ'),
-                  subtitle: item['subtitle']?.toString() ?? (_isLab ? '' : 'تێچووی خزمەتگوزاری: ٥,٠٠٠ د.ع'),
+                  title: itemTitle,
+                  titleAr: item['title_ar']?.toString() ?? itemTitle,
+                  titleEn: item['title_en']?.toString() ?? itemTitle,
+                  titleKmr: item['title_kmr']?.toString() ?? itemTitle,
+                  subtitle: item['subtitle']?.toString() ??
+                      (_isLab ? '' : 'rx_default_service_cost_sub'.tr()),
                   cost: (item['cost'] as num?)?.toDouble() ?? (_isLab ? 0.0 : 5000.0),
                   icon: icon,
                   isSelected: true,
@@ -356,12 +194,14 @@ class _PrescriptionAiSummaryScreenState
                 icon = Icons.sanitizer_rounded;
               }
 
+              final selfTitle =
+                  item['title']?.toString() ?? 'rx_self_med_default_title'.tr();
               parsedSelfMeds.add(
                 SelfMedicationItem(
-                  title: item['title']?.toString() ?? 'دەرمانی خۆبەکارھێنان',
-                  titleAr: item['title_ar']?.toString() ?? item['title']?.toString() ?? 'أدوية استخدام ذاتي',
-                  titleEn: item['title_en']?.toString() ?? item['title']?.toString() ?? 'Self Medication',
-                  titleKmr: item['title_kmr']?.toString() ?? item['title']?.toString() ?? 'دەرمانێن بخۆ بکارئینانێ',
+                  title: selfTitle,
+                  titleAr: item['title_ar']?.toString() ?? selfTitle,
+                  titleEn: item['title_en']?.toString() ?? selfTitle,
+                  titleKmr: item['title_kmr']?.toString() ?? selfTitle,
                   subtitle: item['subtitle']?.toString() ?? 'rx_no_nurse_needed'.tr(),
                   icon: icon,
                 ),
@@ -375,7 +215,7 @@ class _PrescriptionAiSummaryScreenState
             (parsedServices.isEmpty && parsedSelfMeds.isEmpty && (summaryText == null || summaryText.isEmpty));
 
         if (failed) {
-          final errMsg = aiResult['error']?.toString() ?? 'نەتوانرا ڕەچەتەکە بخوێنرێتەوە، تکایە دووبارە هەوڵبدەرەوە';
+          final errMsg = aiResult['error']?.toString() ?? 'rx_ai_read_failed'.tr();
           _analysisError = errMsg;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -390,14 +230,13 @@ class _PrescriptionAiSummaryScreenState
           _nurseServices = parsedServices;
           _selfMedications = parsedSelfMeds;
           _patientSummary = (summaryText != null && summaryText.isNotEmpty) ? summaryText : null;
-          if (_isLab) _matchLabPrices();
         });
       }
     } catch (e) {
       debugPrint('Error analyzing prescription with AI: $e');
       if (mounted) {
         setState(() {
-          _analysisError = 'کێشە لە شیکردنەوەی ڕەچەتە ڕوویدا، تکایە دووبارە هەوڵبدەرەوە';
+          _analysisError = 'rx_ai_analyze_error'.tr();
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -438,7 +277,25 @@ class _PrescriptionAiSummaryScreenState
     return _servicesTotal + _currentTransportFee;
   }
 
-  Future<void> _proceedToCheckout() async {
+  void _addGeneralNurseVisitService() {
+    setState(() {
+      _nurseServices.add(
+        NurseServiceItem(
+          id: 'general_nurse_visit',
+          title: 'rx_home_nursing_general_title'.tr(),
+          titleAr: 'rx_home_nursing_general_title'.tr(),
+          titleEn: 'rx_home_nursing_general_title'.tr(),
+          titleKmr: 'rx_home_nursing_general_title'.tr(),
+          subtitle: 'rx_default_service_cost_sub'.tr(),
+          cost: 5000.0,
+          icon: Icons.favorite_rounded,
+          isSelected: true,
+        ),
+      );
+    });
+  }
+
+  void _goToSelectStaff() {
     final selected = _nurseServices.where((s) => s.isSelected).toList();
     if (selected.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -449,7 +306,9 @@ class _PrescriptionAiSummaryScreenState
             borderRadius: BorderRadius.circular(12),
           ),
           content: Text(
-            _isLab ? 'تکایە لایەنی کەم پشکنینێک هەڵبژێرە' : 'rx_no_services_selected'.tr(),
+            _isLab
+                ? 'rx_select_lab_min_one'.tr()
+                : 'rx_no_services_selected'.tr(),
             style: const TextStyle(fontFamily: 'Rabar', fontSize: 13.5),
           ),
         ),
@@ -457,127 +316,21 @@ class _PrescriptionAiSummaryScreenState
       return;
     }
 
-    if (_selectedProvider == null && _providers.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFFEF4444),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          content: Text(
-            _isLab ? 'please_select_lab_first'.tr() : 'rx_please_select_nurse'.tr(),
-            style: const TextStyle(fontFamily: 'Rabar', fontSize: 13.5),
-          ),
-        ),
-      );
-      return;
-    }
-
-    String uploadedUrl = widget.prescriptionImage.path;
-    String uploadedPath = widget.prescriptionImage.path;
-    try {
-      final uploadRes = await ApiClient.uploadMultipart(
-        '/upload/prescription',
-        fileField: 'image',
-        filePath: widget.prescriptionImage.path,
-      );
-      if (uploadRes.statusCode == 200 || uploadRes.statusCode == 201) {
-        final decoded = jsonDecode(uploadRes.body);
-        if (decoded is Map) {
-          uploadedUrl = (decoded['url'] ?? decoded['path'] ?? uploadedUrl).toString();
-          uploadedPath = (decoded['path'] ?? uploadedUrl).toString();
-        }
-      } else {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: const Color(0xFFEF4444),
-            content: Text('error_occurred'.tr(), style: const TextStyle(fontFamily: 'Rabar', color: Colors.white)),
-          ),
-        );
-        return;
-      }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFFEF4444),
-          content: Text('error_occurred'.tr(), style: const TextStyle(fontFamily: 'Rabar', color: Colors.white)),
-        ),
-      );
-      return;
-    }
-
-    if (!mounted) return;
-    final cart = context.read<CartProvider>();
-
-    if (_isLab) {
-      cart.setServiceType('lab', extraFee: 0.0);
-      final labId = _selectedProvider?['id'];
-      final labName = _selectedProvider?['name'] ?? '';
-      final labUserId = _selectedProvider?['user_id'] ?? labId;
-
-      for (final s in selected) {
-        final tName = s.getLocalizedTitle(context.locale.languageCode);
-        cart.addItem(
-          CartItem(
-            id: 'rx_lab_${s.id}_${DateTime.now().millisecondsSinceEpoch}',
-            name: tName,
-            price: s.cost,
-            quantity: 1,
-            extraData: {
-              'prescription_url': uploadedUrl,
-              'prescription_image': uploadedUrl,
-              'prescription_path': uploadedPath,
-              'is_prescription': true,
-              'service_type': 'lab',
-              'lab_id': ?labId,
-              if (labName.toString().isNotEmpty) 'lab_name': labName,
-              'lab_user_id': ?labUserId,
-              'test_id': s.id,
-              'test_name': tName,
-            },
-          ),
-        );
-      }
-    } else {
-      cart.setServiceType('nursing', extraFee: 0.0);
-
-      final staffName = _selectedProvider?['name'] ?? '';
-      final staffId = _selectedProvider?['id'];
-      final nurseId = _selectedProvider?['nurse_id'] ?? staffId;
-      final staffTitle =
-          _selectedProvider?['specialty'] ?? _selectedProvider?['title'];
-
-      for (final s in selected) {
-        cart.addItem(
-          CartItem(
-            id: 'rx_${s.id}_${DateTime.now().millisecondsSinceEpoch}',
-            name: '${s.getLocalizedTitle(context.locale.languageCode)} ($staffName)',
-            price: s.cost,
-            quantity: 1,
-            extraData: {
-              'prescription_url': uploadedUrl,
-              'prescription_image': uploadedUrl,
-              'prescription_path': uploadedPath,
-              'is_prescription': true,
-              'service_type': 'nursing',
-              'transport_fee': _currentTransportFee,
-              'staff_id': staffId,
-              'nurse_id': nurseId,
-              'staff_name': staffName,
-              'staff_title': staffTitle,
-            },
-          ),
-        );
-      }
-    }
-
+    // Never jump straight to payment/cart after AI analysis: always take the
+    // user to the dedicated Select Staff screen first.
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => const CartScreen(),
+        builder: (_) => PrescriptionSelectStaffScreen(
+          prescriptionImage: widget.prescriptionImage,
+          serviceType: widget.serviceType,
+          selectedServices: selected,
+          transportFee: _currentTransportFee,
+          availableProviders: _providers.isNotEmpty ? _providers : null,
+          providersFetcherOverride: widget.providersFetcherOverride,
+          uploadPrescriptionOverride: widget.uploadPrescriptionOverride,
+          cartScreenBuilder: widget.cartScreenBuilder,
+        ),
       ),
     );
   }
@@ -620,7 +373,7 @@ class _PrescriptionAiSummaryScreenState
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final borderColor =
         isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final lang = context.locale.languageCode;
+    final lang = Localizations.maybeLocaleOf(context)?.languageCode ?? 'ckb';
 
     return Scaffold(
       backgroundColor:
@@ -695,6 +448,30 @@ class _PrescriptionAiSummaryScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF7C3AED).withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: const Color(0xFF7C3AED).withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: Text(
+                      'rx_step_review_services'.tr(),
+                      style: const TextStyle(
+                        fontFamily: 'Rabar',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF7C3AED),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
                   // ── 1. Prescription Image Thumbnail & Verification ──
                   GestureDetector(
                     onTap: _showImagePreviewDialog,
@@ -704,14 +481,6 @@ class _PrescriptionAiSummaryScreenState
                         color: cardBg,
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(color: borderColor),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black
-                                .withValues(alpha: isDark ? 0.3 : 0.04),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
                       ),
                       child: Row(
                         children: [
@@ -829,7 +598,7 @@ class _PrescriptionAiSummaryScreenState
                         Expanded(
                           child: Text(
                             _isLab
-                                ? 'پشکنینە دەرهێنراوەکان لە ڕەچەتە'
+                                ? 'rx_lab_tests_extracted_title'.tr()
                                 : 'rx_needs_nurse_section'.tr(),
                             style: TextStyle(
                               fontFamily: 'Rabar',
@@ -851,14 +620,6 @@ class _PrescriptionAiSummaryScreenState
                           color: const Color(0xFF7C3AED).withValues(alpha: 0.25),
                           width: 1.4,
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF7C3AED)
-                                .withValues(alpha: isDark ? 0.2 : 0.04),
-                            blurRadius: 12,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
                       ),
                       child: Column(
                         children: [
@@ -914,14 +675,6 @@ class _PrescriptionAiSummaryScreenState
                         color: cardBg,
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(color: borderColor),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black
-                                .withValues(alpha: isDark ? 0.3 : 0.04),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
                       ),
                       child: Column(
                         children: [
@@ -1019,24 +772,8 @@ class _PrescriptionAiSummaryScreenState
                                     borderRadius: BorderRadius.circular(10)),
                               ),
                               icon: const Icon(Icons.add_rounded, size: 18),
-                              label: Text('خزمەتگوزاری پەرستار بۆ ماڵەوە زیاد بکە (پشکنینی گشتی)'.tr()),
-                              onPressed: () {
-                                setState(() {
-                                  _nurseServices.add(
-                                    NurseServiceItem(
-                                      id: 'general_nurse_visit',
-                                      title: 'پشکنینی نیشانەکان و چاودێری پەرستاری لە ماڵەوە',
-                                      titleAr: 'فحص العلامات الحيوية والرعاية المنزلية',
-                                      titleEn: 'Home Nursing & Vital Signs Check',
-                                      titleKmr: 'پێڤانا نیشانێن ژیانێ و چاڤدێرییا مالێ',
-                                      subtitle: 'تێچووی خزمەتگوزاری: ٥,٠٠٠ د.ع',
-                                      cost: 5000.0,
-                                      icon: Icons.favorite_rounded,
-                                      isSelected: true,
-                                    ),
-                                  );
-                                });
-                              },
+                              label: Text('rx_add_general_home_nursing_btn'.tr()),
+                              onPressed: _addGeneralNurseVisitService,
                             ),
                           ),
                         ],
@@ -1101,8 +838,8 @@ class _PrescriptionAiSummaryScreenState
                                     borderRadius: BorderRadius.circular(10)),
                               ),
                               icon: const Icon(Icons.refresh_rounded, size: 18),
-                              label: const Text('دووبارە شیکردنەوە بە AI',
-                                  style: TextStyle(fontFamily: 'Rabar')),
+                              label: Text('rx_reanalyze_ai'.tr(),
+                                  style: const TextStyle(fontFamily: 'Rabar')),
                               onPressed: _analyzePrescriptionWithAi,
                             ),
                           ),
@@ -1118,24 +855,8 @@ class _PrescriptionAiSummaryScreenState
                                       borderRadius: BorderRadius.circular(10)),
                                 ),
                                 icon: const Icon(Icons.add_rounded, size: 18),
-                                label: Text('خزمەتگوزاری پەرستار بۆ ماڵەوە زیاد بکە (پشکنینی گشتی)'.tr()),
-                                onPressed: () {
-                                  setState(() {
-                                    _nurseServices.add(
-                                      NurseServiceItem(
-                                        id: 'general_nurse_visit',
-                                        title: 'پشکنینی نیشانەکان و چاودێری پەرستاری لە ماڵەوە',
-                                        titleAr: 'فحص العلامات الحيوية والرعاية المنزلية',
-                                        titleEn: 'Home Nursing & Vital Signs Check',
-                                        titleKmr: 'پێڤانا نیشانێن ژیانێ و چاڤدێرییا مالێ',
-                                        subtitle: 'تێچووی خزمەتگوزاری: ٥,٠٠٠ د.ع',
-                                        cost: 5000.0,
-                                        icon: Icons.favorite_rounded,
-                                        isSelected: true,
-                                      ),
-                                    );
-                                  });
-                                },
+                                label: Text('rx_add_general_home_nursing_btn'.tr()),
+                                onPressed: _addGeneralNurseVisitService,
                               ),
                             ),
                           ],
@@ -1144,115 +865,10 @@ class _PrescriptionAiSummaryScreenState
                     ),
                   ],
 
-                  // ── 5. Select Provider Section (Lab or Nurse) ──
+                  // ── 5. Transportation & Pricing Preview ──
                   if (_hasNurseServices) ...[
-                    const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: (_isLab ? const Color(0xFF2563EB) : const Color(0xFF0D9488))
-                                    .withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Icon(
-                                _isLab ? Iconsax.hospital : Iconsax.user,
-                                color: _isLab ? const Color(0xFF2563EB) : const Color(0xFF0D9488),
-                                size: 17,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              _isLab ? 'select_lab_title'.tr() : 'rx_select_nurse_section'.tr(),
-                              style: TextStyle(
-                                fontFamily: 'Rabar',
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: isDark
-                                    ? Colors.white
-                                    : const Color(0xFF0F172A),
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (_selectedProvider != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: (_isLab ? const Color(0xFF2563EB) : const Color(0xFF0D9488))
-                                  .withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              'selected'.tr(),
-                              style: TextStyle(
-                                fontFamily: 'Rabar',
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: _isLab ? const Color(0xFF2563EB) : const Color(0xFF0D9488),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _isLab
-                          ? 'تاقیگەیەک هەڵبژێرە بۆ ناردنی پشکنینەکانی ڕەچەتەکەت'
-                          : 'rx_select_nurse_hint'.tr(),
-                      style: const TextStyle(
-                        fontFamily: 'Rabar',
-                        fontSize: 12,
-                        color: Color(0xFF64748B),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    if (_isLoadingProviders)
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: CircularProgressIndicator(
-                            strokeWidth: 3,
-                            color: _isLab ? const Color(0xFF2563EB) : const Color(0xFF0D9488),
-                          ),
-                        ),
-                      )
-                    else if (_providers.isEmpty)
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: cardBg,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: borderColor),
-                        ),
-                        child: Center(
-                          child: Text(
-                            'no_staff_available'.tr(),
-                            style: const TextStyle(
-                              fontFamily: 'Rabar',
-                              fontSize: 13,
-                              color: Color(0xFF94A3B8),
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      Column(
-                        children: _providers.map((provider) {
-                          return _buildNurseCard(
-                              provider, isDark, borderColor, cardBg);
-                        }).toList(),
-                      ),
-
                     const SizedBox(height: 22),
 
-                    // ── 6. Transportation & Pricing Summary ──
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -1326,7 +942,7 @@ class _PrescriptionAiSummaryScreenState
                               ),
                               Text(
                                 _isLab && _totalCost <= 0
-                                    ? 'نرخ لە تاقیگە دیاری دەکرێت'
+                                    ? 'rx_lab_price_determined_note'.tr()
                                     : Currency.format(_totalCost),
                                 style: TextStyle(
                                   fontFamily: 'Rabar',
@@ -1347,21 +963,13 @@ class _PrescriptionAiSummaryScreenState
               ),
             ),
 
-      // ── Bottom Action Button ──
+      // ── Bottom Action Button -> Dedicated Select Staff Step ──
       bottomNavigationBar: !_hasNurseServices
           ? null
           : Container(
               decoration: BoxDecoration(
                 color: cardBg,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(20)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
-                    blurRadius: 14,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
+                border: Border(top: BorderSide(color: borderColor)),
               ),
               child: SafeArea(
                 child: Padding(
@@ -1378,13 +986,15 @@ class _PrescriptionAiSummaryScreenState
                         ),
                         elevation: 0,
                       ),
-                      onPressed: _proceedToCheckout,
+                      onPressed: _goToSelectStaff,
                       icon: Icon(
-                        _isLab ? Icons.biotech_rounded : Icons.local_hospital_rounded,
+                        _isLab ? Iconsax.hospital : Iconsax.people,
                         size: 20,
                       ),
                       label: Text(
-                        _isLab ? 'ناردنی پشکنینەکان بۆ تاقیگە' : 'rx_confirm_and_call_nurse'.tr(),
+                        _isLab
+                            ? 'rx_next_select_lab'.tr()
+                            : 'rx_next_select_staff'.tr(),
                         style: const TextStyle(
                           fontFamily: 'Rabar',
                           fontSize: 15.5,
@@ -1396,197 +1006,6 @@ class _PrescriptionAiSummaryScreenState
                 ),
               ),
             ),
-    );
-  }
-
-  Widget _buildNurseCard(Map<String, dynamic> nurse, bool isDark,
-      Color borderColor, Color cardBg) {
-    final isSelected = _selectedProvider?['id'] == nurse['id'];
-    final themeColor = _isLab ? const Color(0xFF2563EB) : const Color(0xFF0D9488);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            setState(() {
-              _selectedProvider = nurse;
-            });
-            if (_isLab) {
-              _fetchLabCatalogTests(nurse['id']);
-            }
-          },
-          borderRadius: BorderRadius.circular(16),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: cardBg,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isSelected ? themeColor : borderColor,
-                width: isSelected ? 1.8 : 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: isSelected
-                      ? themeColor.withValues(alpha: 0.1)
-                      : Colors.black.withValues(alpha: isDark ? 0.2 : 0.02),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                _buildNurseAvatar(nurse, isDark, themeColor),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.localizedField(
-                          nurse,
-                          'name',
-                          fallback: nurse['name'] ?? '',
-                        ),
-                        style: TextStyle(
-                          fontFamily: 'Rabar',
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              context.localizedField(
-                                nurse,
-                                'specialty',
-                                fallback: nurse['title'] ??
-                                    'nursing_verified_nurse'.tr(),
-                              ),
-                              style: const TextStyle(
-                                fontFamily: 'Rabar',
-                                fontSize: 12,
-                                color: Color(0xFF64748B),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (nurse['city'] != null &&
-                              nurse['city'].toString().isNotEmpty) ...[
-                            const SizedBox(width: 6),
-                            const Icon(
-                              Iconsax.location,
-                              size: 11,
-                              color: Color(0xFF64748B),
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              nurse['city'].toString(),
-                              style: const TextStyle(
-                                fontFamily: 'Rabar',
-                                fontSize: 11,
-                                color: Color(0xFF64748B),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? themeColor
-                        : (isDark
-                            ? const Color(0xFF334155)
-                            : const Color(0xFFE2E8F0)),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Icon(
-                      isSelected ? Icons.check_rounded : null,
-                      color: Colors.white,
-                      size: 16,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNurseAvatar(
-      Map<String, dynamic> nurse, bool isDark, Color themeColor) {
-    final imageRaw =
-        nurse['image'] ?? nurse['profile_image'] ?? nurse['image_path'];
-    final String imagePath =
-        (imageRaw != null && imageRaw.toString().trim().isNotEmpty)
-            ? imageRaw.toString().trim()
-            : '';
-
-    Widget avatarWidget;
-    if (imagePath.startsWith('assets/')) {
-      avatarWidget = Image.asset(
-        imagePath,
-        width: 46,
-        height: 46,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) =>
-            _buildFallbackAvatar(isDark, themeColor),
-      );
-    } else if (imagePath.isNotEmpty) {
-      avatarWidget = Image.network(
-        ApiClient.getImageUrl(imagePath),
-        width: 46,
-        height: 46,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) =>
-            _buildFallbackAvatar(isDark, themeColor),
-      );
-    } else {
-      avatarWidget = _buildFallbackAvatar(isDark, themeColor);
-    }
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: SizedBox(
-        width: 46,
-        height: 46,
-        child: avatarWidget,
-      ),
-    );
-  }
-
-  Widget _buildFallbackAvatar(bool isDark, Color themeColor) {
-    return Container(
-      width: 46,
-      height: 46,
-      decoration: BoxDecoration(
-        color: themeColor.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Icon(
-        Iconsax.user,
-        color: themeColor,
-        size: 24,
-      ),
     );
   }
 
@@ -1647,7 +1066,9 @@ class _PrescriptionAiSummaryScreenState
                   Text(
                     item.cost > 0
                         ? '${'rx_service_cost_label'.tr()} ${Currency.format(item.cost)}'
-                        : (item.subtitle.isNotEmpty ? item.subtitle : 'نرخ لە تاقیگە دیاری دەکرێت'),
+                        : (item.subtitle.isNotEmpty
+                            ? item.subtitle
+                            : 'rx_lab_price_determined_note'.tr()),
                     style: TextStyle(
                       fontFamily: 'Rabar',
                       fontSize: 12,

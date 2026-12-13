@@ -11,14 +11,29 @@ import '../../core/utils/api_client.dart';
 import '../../core/utils/currency.dart';
 import '../../core/utils/localization_extensions.dart';
 import '../../core/providers/cart_provider.dart';
-import '../checkout/checkout_details_screen.dart';
+import '../nursing/nursing_service_types.dart';
 import '../pharmacy/screens/cart_screen.dart';
 import 'prescription_ai_summary_screen.dart';
 
 class UploadPrescriptionScreen extends StatefulWidget {
   final String serviceType; // 'lab' or 'nursing'
+  final List<Map<String, dynamic>>? availableProvidersOverride;
+  final File? initialImageOverride;
+  final Future<Map<String, dynamic>> Function(File image, String language)?
+  aiAnalyzeOverride;
+  final Future<({String url, String path})?> Function(File image)?
+  uploadPrescriptionOverride;
+  final WidgetBuilder? cartScreenBuilder;
 
-  const UploadPrescriptionScreen({super.key, this.serviceType = 'lab'});
+  const UploadPrescriptionScreen({
+    super.key,
+    this.serviceType = 'lab',
+    this.availableProvidersOverride,
+    this.initialImageOverride,
+    this.aiAnalyzeOverride,
+    this.uploadPrescriptionOverride,
+    this.cartScreenBuilder,
+  });
 
   bool get isNursing => serviceType == 'nursing';
 
@@ -36,6 +51,7 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
   int _selectedTab = 0; // 0: AI Analysis, 1: Select Staff / Lab
   List<Map<String, dynamic>> _providers = [];
   Map<String, dynamic>? _selectedProvider;
+  String _selectedServiceType = NursingServiceTypes.all;
 
   // Lab Tests State
   bool _isLoadingTests = false;
@@ -152,38 +168,43 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
   }
 
   List<Map<String, dynamic>> get _filteredProviders {
-    if (_searchQuery.trim().isEmpty) return _providers;
+    final baseMatches = PrescriptionProviderHelper.filterProviders(
+      _providers,
+      isLab: !widget.isNursing,
+      query: _searchQuery,
+      serviceType: _selectedServiceType,
+    );
+    if (widget.isNursing || _searchQuery.trim().isEmpty) {
+      return baseMatches;
+    }
+
     final q = _searchQuery.toLowerCase().trim();
-
     final hasMatchingTest =
-        !widget.isNursing &&
-        (_tests.any((t) => _testMatchesQuery(t, q)) ||
-            _defaultLabTests.any((t) => _testMatchesQuery(t, q)));
-
-    return _providers.where((p) {
-      final name = (p['name'] ?? '').toString().toLowerCase();
-      final nameEn = (p['name_en'] ?? '').toString().toLowerCase();
-      final nameAr = (p['name_ar'] ?? '').toString().toLowerCase();
-      final city = (p['city'] ?? p['location'] ?? '').toString().toLowerCase();
-      final specialty = (p['specialty'] ?? p['title'] ?? '')
-          .toString()
-          .toLowerCase();
-
-      final matchesProvider =
-          name.contains(q) ||
-          nameEn.contains(q) ||
-          nameAr.contains(q) ||
-          city.contains(q) ||
-          specialty.contains(q);
-
-      return matchesProvider || hasMatchingTest;
-    }).toList();
+        _tests.any((t) => _testMatchesQuery(t, q)) ||
+        _defaultLabTests.any((t) => _testMatchesQuery(t, q));
+    if (hasMatchingTest) {
+      return _providers;
+    }
+    return baseMatches;
   }
 
   @override
   void initState() {
     super.initState();
-    _fetchProviders();
+    _imageFile = widget.initialImageOverride;
+    if (widget.availableProvidersOverride != null) {
+      _providers = widget.availableProvidersOverride!
+          .map(
+            (p) => PrescriptionProviderHelper.normalizeProvider(
+              p,
+              isLab: !widget.isNursing,
+            ),
+          )
+          .toList();
+      _isLoading = false;
+    } else {
+      _fetchProviders();
+    }
   }
 
   @override
@@ -294,82 +315,12 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
   Future<void> _fetchProviders() async {
     setState(() => _isLoading = true);
     try {
-      if (widget.isNursing) {
-        // Fetch specialist nurses from /nurses (fallback to /labs/staff)
-        List<dynamic> rawStaff = [];
-        final nursesRes = await ApiClient.get('/nurses');
-        if (nursesRes.statusCode == 200) {
-          final decoded = jsonDecode(nursesRes.body);
-          if (decoded is Map &&
-              decoded['nurses'] is List &&
-              (decoded['nurses'] as List).isNotEmpty) {
-            rawStaff = decoded['nurses'] as List;
-          } else if (decoded is Map &&
-              decoded['data'] is List &&
-              (decoded['data'] as List).isNotEmpty) {
-            rawStaff = decoded['data'] as List;
-          }
-        }
-
-        if (rawStaff.isEmpty) {
-          final staffRes = await ApiClient.get('/labs/staff');
-          if (staffRes.statusCode == 200) {
-            final decoded = jsonDecode(staffRes.body);
-            if (decoded is Map &&
-                decoded['data'] is List &&
-                (decoded['data'] as List).isNotEmpty) {
-              rawStaff = decoded['data'] as List;
-            }
-          }
-        }
-
-        if (rawStaff.isNotEmpty) {
-          _providers = rawStaff.map((e) {
-            final s = Map<String, dynamic>.from(e);
-            final fee =
-                (s['fee'] as num?)?.toDouble() ??
-                (s['visit_fee'] as num?)?.toDouble() ??
-                15000.0;
-            return {
-              'id': s['id'].toString(),
-              'nurse_id': s['nurse_id']?.toString() ?? s['id'].toString(),
-              'name': s['name'] ?? '',
-              'name_en': s['name_en'] ?? s['name'] ?? '',
-              'name_ar': s['name_ar'] ?? s['name'] ?? '',
-              'title':
-                  s['title'] ?? s['specialty'] ?? 'nursing_verified_nurse'.tr(),
-              'title_en':
-                  s['title_en'] ?? s['specialty_en'] ?? 'Specialist Nurse',
-              'title_ar': s['title_ar'] ?? s['specialty_ar'] ?? 'ممرض معتمد',
-              'specialty':
-                  s['specialty'] ?? s['title'] ?? 'nursing_verified_nurse'.tr(),
-              'specialty_en':
-                  s['specialty_en'] ?? s['title_en'] ?? 'Specialist Nurse',
-              'specialty_ar':
-                  s['specialty_ar'] ?? s['title_ar'] ?? 'ممرض معتمد',
-              'city': s['city'] ?? '',
-              'city_en': s['city_en'] ?? s['city'] ?? '',
-              'city_ar': s['city_ar'] ?? s['city'] ?? '',
-              'rating': (s['rating'] as num?)?.toDouble() ?? 5.0,
-              'fee': fee,
-              'image': s['image'] ?? s['profile_image'] ?? s['image_path'],
-            };
-          }).toList();
-
-          // Keep _selectedProvider as null initially so none is auto-selected
-        }
-      } else {
-        // Fetch laboratories
-        final res = await ApiClient.get('/labs');
-        if (res.statusCode == 200) {
-          final decoded = jsonDecode(res.body);
-          final list = decoded is Map && decoded.containsKey('data')
-              ? (decoded['data'] as List? ?? [])
-              : (decoded is List ? decoded : []);
-          if (list.isNotEmpty) {
-            _providers = list.map((e) => Map<String, dynamic>.from(e)).toList();
-          }
-        }
+      final fetched = await PrescriptionProviderHelper.fetchProviders(
+        isLab: !widget.isNursing,
+      );
+      if (mounted) {
+        _providers = fetched;
+        // Keep _selectedProvider null initially so user must pick explicitly.
       }
     } catch (e) {
       debugPrint('Error loading providers: $e');
@@ -381,35 +332,12 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
   }
 
   String _formatCity(dynamic cityRaw) {
-    final city = cityRaw?.toString().trim() ?? '';
-    final lower = city.toLowerCase();
-    if (lower == 'erbil' ||
-        lower == 'hawler' ||
-        lower == 'hewler' ||
-        lower == 'هەولێر' ||
-        lower == 'أربيل') {
-      return 'city_erbil'.tr();
-    }
-    if (lower == 'sulaymaniyah' ||
-        lower == 'slemany' ||
-        lower == 'slemani' ||
-        lower == 'سلێمانی' ||
-        lower == 'السليمانية') {
-      return 'city_sulaymaniyah'.tr();
-    }
-    if (lower == 'duhok' ||
-        lower == 'dohuk' ||
-        lower == 'دهۆک' ||
-        lower == 'دهوك') {
-      return 'city_duhok'.tr();
-    }
-    if (lower == 'kirkuk' || lower == 'کەرکووک' || lower == 'كركوك') {
-      return 'city_kirkuk'.tr();
-    }
-    if (lower == 'halabja' || lower == 'هەڵەبجە' || lower == 'حلبجة') {
-      return 'city_halabja'.tr();
-    }
-    return city.isNotEmpty ? city : 'city_erbil'.tr();
+    final lang = Localizations.localeOf(context).languageCode;
+    final raw = cityRaw?.toString().trim() ?? '';
+    return NursingServiceTypes.cityDisplayName(
+      raw.isNotEmpty ? raw : 'Erbil',
+      localeCode: lang,
+    );
   }
 
   Widget _buildProviderAvatar(Map<String, dynamic> provider, bool isDark) {
@@ -518,13 +446,6 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
         color: cardBg,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: TextField(
         controller: _searchController,
@@ -557,8 +478,8 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
             color: Color(0xFF94A3B8),
           ),
           prefixIcon: const Icon(
-            Iconsax.search_normal_1,
-            size: 18,
+            Icons.search_rounded,
+            size: 20,
             color: Color(0xFF94A3B8),
           ),
           suffixIcon: _searchController.text.isNotEmpty
@@ -787,15 +708,6 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
                       : borderColor,
                   width: isSelected ? 1.5 : 1,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: isSelected
-                        ? const Color(0xFF2563EB).withValues(alpha: 0.08)
-                        : Colors.black.withValues(alpha: isDark ? 0.2 : 0.02),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
               ),
               child: Material(
                 color: Colors.transparent,
@@ -1052,7 +964,7 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
       return;
     }
 
-    if (!widget.isNursing && _selectedProvider == null) {
+    if (_selectedProvider == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: const Color(0xFFEF4444),
@@ -1061,7 +973,9 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
             borderRadius: BorderRadius.circular(12),
           ),
           content: Text(
-            'please_select_lab_first'.tr(),
+            widget.isNursing
+                ? 'please_select_nurse_first'.tr()
+                : 'please_select_lab_first'.tr(),
             style: const TextStyle(fontFamily: 'Rabar', fontSize: 13.5),
           ),
         ),
@@ -1071,23 +985,12 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
 
     setState(() => _isUploading = true);
 
-    String? uploadedUrl;
-    String? uploadedPath;
+    ({String url, String path})? uploadResult;
 
     try {
-      final uploadRes = await ApiClient.uploadMultipart(
-        '/upload/prescription',
-        fileField: 'image',
-        filePath: _imageFile!.path,
-      );
-
-      if (uploadRes.statusCode == 200) {
-        final decoded = jsonDecode(uploadRes.body);
-        if (decoded['success'] == true) {
-          uploadedUrl = decoded['url'];
-          uploadedPath = decoded['path'];
-        }
-      }
+      uploadResult = widget.uploadPrescriptionOverride != null
+          ? await widget.uploadPrescriptionOverride!(_imageFile!)
+          : await PrescriptionProviderHelper.uploadPrescriptionImage(_imageFile!);
     } catch (e) {
       debugPrint('Error uploading prescription image to server: $e');
     } finally {
@@ -1098,7 +1001,7 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
 
     if (!mounted) return;
 
-    if (uploadedUrl == null && uploadedPath == null) {
+    if (uploadResult == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: const Color(0xFFEF4444),
@@ -1112,42 +1015,32 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
     }
 
     final cart = context.read<CartProvider>();
-    final finalUrl = uploadedUrl ?? uploadedPath;
-    final finalPath = uploadedPath ?? uploadedUrl;
+    final finalUrl = uploadResult.url;
+    final finalPath = uploadResult.path;
 
     if (widget.isNursing) {
-      const fee = 15000.0;
-      cart.setServiceType('nursing', extraFee: 0.0);
-      cart.removeWhere(
-        (item) =>
-            item.extraData?['type'] == 'nursing_prescription' ||
-            item.extraData?['nurse_id'] != null ||
-            item.extraData?['lab_id'] != null ||
-            item.extraData?['pharmacy_id'] != null ||
-            item.extraData?['type'] == 'test',
-      );
-      cart.addItem(
-        CartItem(
-          id: 'prescription_${DateTime.now().millisecondsSinceEpoch}',
-          name: 'nursing_prescription_order_name'.tr(),
-          price: fee,
-          quantity: 1,
-          extraData: {
-            'prescription_path': finalPath,
-            'prescription_url': finalUrl,
-            'prescription_image': finalUrl,
-            'is_prescription': true,
-            'type': 'nursing_prescription',
-            'nurse_broadcast': true,
-          },
-        ),
-      );
-      if (!mounted) return;
-      Navigator.push(
+      final provider = _selectedProvider!;
+      final staffName = PrescriptionProviderHelper.displayName(
         context,
-        MaterialPageRoute(builder: (context) => const CheckoutDetailsScreen()),
+        provider,
       );
-      return;
+      final staffTitle = PrescriptionProviderHelper.displaySpecialty(
+        context,
+        provider,
+        isLab: false,
+      );
+      PrescriptionProviderHelper.addSelectedToCart(
+        cart: cart,
+        isLab: false,
+        services: const [],
+        provider: provider,
+        uploadedUrl: finalUrl,
+        uploadedPath: finalPath,
+        localeCode:
+            Localizations.maybeLocaleOf(context)?.languageCode ?? 'ckb',
+        resolvedStaffName: staffName,
+        resolvedStaffTitle: staffTitle,
+      );
     } else {
       cart.setServiceType('lab', extraFee: 0.0);
       final selectedTests = _tests
@@ -1207,7 +1100,9 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
 
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => const CartScreen()),
+      MaterialPageRoute(
+        builder: widget.cartScreenBuilder ?? (context) => const CartScreen(),
+      ),
     );
   }
 
@@ -1301,15 +1196,6 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
                               : borderColor,
                           width: _imageFile != null ? 2 : 1.5,
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(
-                              alpha: isDark ? 0.3 : 0.04,
-                            ),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
                       ),
                       child: _imageFile == null
                           ? Column(
@@ -1410,17 +1296,6 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
                                     ? const Color(0xFF7C3AED)
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(12),
-                                boxShadow: _selectedTab == 0
-                                    ? [
-                                        BoxShadow(
-                                          color: const Color(
-                                            0xFF7C3AED,
-                                          ).withValues(alpha: 0.3),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ]
-                                    : null,
                               ),
                               child: Center(
                                 child: Row(
@@ -1466,17 +1341,6 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
                                     ? _themeColor
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(12),
-                                boxShadow: _selectedTab == 1
-                                    ? [
-                                        BoxShadow(
-                                          color: _themeColor.withValues(
-                                            alpha: 0.3,
-                                          ),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ]
-                                    : null,
                               ),
                               child: Center(
                                 child: Row(
@@ -1535,15 +1399,6 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
                           ).withValues(alpha: 0.25),
                           width: 1.5,
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(
-                              0xFF7C3AED,
-                            ).withValues(alpha: isDark ? 0.2 : 0.05),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1662,76 +1517,8 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
                         ],
                       ),
                     ),
-                  ] else if (widget.isNursing) ...[
-                    // Broadcast to all available nurses (accepted on nurse side)
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: cardBg,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: _themeColor.withValues(alpha: 0.3),
-                          width: 1.2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: _themeColor.withValues(
-                              alpha: isDark ? 0.15 : 0.05,
-                            ),
-                            blurRadius: 14,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: _themeColor.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Icon(
-                              Iconsax.people,
-                              color: _themeColor,
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'nurse_broadcast_title'.tr(),
-                                  style: TextStyle(
-                                    fontFamily: 'Rabar',
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                    color: isDark
-                                        ? Colors.white
-                                        : const Color(0xFF0F172A),
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'nurse_broadcast_desc'.tr(),
-                                  style: const TextStyle(
-                                    fontFamily: 'Rabar',
-                                    fontSize: 12.5,
-                                    color: Color(0xFF64748B),
-                                    height: 1.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ] else ...[
-                    // ── 2. Select Provider (Lab) ──
+                    // ── 2. Select Provider (Nurse Staff or Lab) ──
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -1792,8 +1579,75 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
                     ),
                     const SizedBox(height: 14),
 
-                    // ── Unified Top Search Bar (تاقیگە یاخود فحس) ──
+                    // ── Unified Top Search Bar ──
                     _buildSearchField(isDark, cardBg, borderColor),
+                    if (widget.isNursing) ...[
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 36,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: NursingServiceTypes.filterValues.length,
+                          itemBuilder: (context, index) {
+                            final type =
+                                NursingServiceTypes.filterValues[index];
+                            final selected = _selectedServiceType == type;
+                            final lang =
+                                Localizations.localeOf(context).languageCode;
+                            return GestureDetector(
+                              onTap: () {
+                                setState(() {
+                                  _selectedServiceType = type;
+                                  final fp = _filteredProviders;
+                                  if (_selectedProvider != null &&
+                                      !fp.any(
+                                        (p) =>
+                                            p['id']?.toString() ==
+                                            _selectedProvider?['id']
+                                                ?.toString(),
+                                      )) {
+                                    _selectedProvider = null;
+                                  }
+                                });
+                              },
+                              child: Container(
+                                margin: const EdgeInsetsDirectional.only(end: 8),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: selected ? _themeColor : cardBg,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color:
+                                        selected ? _themeColor : borderColor,
+                                  ),
+                                ),
+                                child: Text(
+                                  NursingServiceTypes.label(
+                                    type,
+                                    localeCode: lang,
+                                  ),
+                                  style: TextStyle(
+                                    fontFamily: 'Rabar',
+                                    fontSize: 12,
+                                    fontWeight: selected
+                                        ? FontWeight.bold
+                                        : FontWeight.w600,
+                                    color: selected
+                                        ? Colors.white
+                                        : (isDark
+                                            ? const Color(0xFFCBD5E1)
+                                            : const Color(0xFF475569)),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 14),
 
                     // Provider List (Nurses or Laboratories)
@@ -1841,17 +1695,6 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
                                       : borderColor,
                                   width: isSelected ? 1.5 : 1,
                                 ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: isSelected
-                                        ? _themeColor.withValues(alpha: 0.08)
-                                        : Colors.black.withValues(
-                                            alpha: isDark ? 0.2 : 0.02,
-                                          ),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
                               ),
                               child: Row(
                                 children: [
@@ -2038,16 +1881,7 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
           ? Container(
               decoration: BoxDecoration(
                 color: cardBg,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(20),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
-                    blurRadius: 12,
-                    offset: const Offset(0, -3),
-                  ),
-                ],
+                border: Border(top: BorderSide(color: borderColor)),
               ),
               child: SafeArea(
                 child: Padding(
@@ -2108,6 +1942,10 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
                               serviceType: widget.serviceType,
                               availableProviders: _providers,
                               initialSelectedProvider: _selectedProvider,
+                              aiAnalyzeOverride: widget.aiAnalyzeOverride,
+                              uploadPrescriptionOverride:
+                                  widget.uploadPrescriptionOverride,
+                              cartScreenBuilder: widget.cartScreenBuilder,
                             ),
                           ),
                         );
@@ -2144,16 +1982,7 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
           : Container(
               decoration: BoxDecoration(
                 color: cardBg,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(20),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
-                    blurRadius: 12,
-                    offset: const Offset(0, -3),
-                  ),
-                ],
+                border: Border(top: BorderSide(color: borderColor)),
               ),
               child: SafeArea(
                 child: Padding(
@@ -2258,7 +2087,9 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
                                         _selectedTestIds.isNotEmpty &&
                                                 !widget.isNursing
                                             ? '${'continue_checkout'.tr()} • ${Currency.format(_totalTestsPrice)}'
-                                            : 'continue_checkout'.tr(),
+                                            : (widget.isNursing
+                                                ? 'rx_confirm_and_go_cart'.tr()
+                                                : 'continue_checkout'.tr()),
                                         style: const TextStyle(
                                           fontFamily: 'Rabar',
                                           fontSize: 15,
