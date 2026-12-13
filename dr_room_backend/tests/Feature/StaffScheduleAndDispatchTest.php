@@ -124,6 +124,17 @@ class StaffScheduleAndDispatchTest extends TestCase
         $this->assertEquals('00:00', $rows[$eveningStaff->id]['end_time']);
         $this->assertEquals(3, $rows[$eveningStaff->id]['active_days']);
         $this->assertTrue($rows[$eveningStaff->id]['is_on_shift_now']);
+
+        $morningThursday = collect($rows[$morningStaff->id]['days_summary'])->firstWhere('day_of_week', 'Thursday');
+        $morningFriday = collect($rows[$morningStaff->id]['days_summary'])->firstWhere('day_of_week', 'Friday');
+        $this->assertEquals('morning', $morningThursday['shift_key']);
+        $this->assertTrue($morningThursday['is_available']);
+        $this->assertFalse($morningFriday['is_available']);
+
+        $nightSat = collect($rows[$nightStaff->id]['days_summary'])->firstWhere('day_of_week', 'Saturday');
+        $eveningFri = collect($rows[$eveningStaff->id]['days_summary'])->firstWhere('day_of_week', 'Friday');
+        $this->assertEquals('night', $nightSat['shift_key']);
+        $this->assertEquals('evening', $eveningFri['shift_key']);
     }
 
     public function test_scheduled_half_hour_lab_order_dispatches_to_matching_on_shift_driver(): void
@@ -187,6 +198,12 @@ class StaffScheduleAndDispatchTest extends TestCase
         $summaryRes = $this->actingAs($admin)->getJson('/api/admin/schedules/providers?type=driver');
         $summaryRow = collect($summaryRes->json('data'))->firstWhere('id', $staff->id);
         $this->assertFalse($summaryRow['schedule_matches_website']);
+        $thuSummary = collect($summaryRow['days_summary'])->firstWhere('day_of_week', 'Thursday');
+        $wedSummary = collect($summaryRow['days_summary'])->firstWhere('day_of_week', 'Wednesday');
+        $this->assertEquals('custom', $thuSummary['shift_key']);
+        $this->assertEquals('09:00', $thuSummary['start_time']);
+        $this->assertEquals('13:00', $thuSummary['end_time']);
+        $this->assertEquals('full_flex', $wedSummary['shift_key']);
 
         // Driver sees exact same updated Thursday hours in Driver App endpoint
         $driverRes = $this->actingAs($staff)->getJson('/api/driver/schedule');
@@ -254,5 +271,6 @@ class StaffScheduleAndDispatchTest extends TestCase
         $this->assertEquals(1, $summaryRow['upcoming_count']);
         $this->assertEquals('سارا ئەحمەد', $summaryRow['upcoming_orders'][0]['patient_name']);
         $this->assertEquals('2026-11-26 16:00', $summaryRow['upcoming_orders'][0]['scheduled_at']);
+        $this->assertEquals('Thursday', $summaryRow['upcoming_orders'][0]['day_of_week']);
     }
 }

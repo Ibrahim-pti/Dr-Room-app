@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -12,15 +13,20 @@ import '../../core/utils/api_client.dart';
 import '../../core/utils/time_format_utils.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
+import 'staff_schedule_helper.dart';
 
 class AdminStaffScheduleScreen extends StatefulWidget {
   final bool embedded;
   final int? initialDriverId;
 
+  /// Optional preloaded drivers list (primarily for widget tests).
+  final List<Map<String, dynamic>>? initialDrivers;
+
   const AdminStaffScheduleScreen({
     super.key,
     this.embedded = false,
     this.initialDriverId,
+    this.initialDrivers,
   });
 
   @override
@@ -31,37 +37,32 @@ class AdminStaffScheduleScreen extends StatefulWidget {
 class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
   static const _accent = Color(0xFF2563EB);
 
-  static const _dayTranslationKeys = {
-    'Sunday': 'admin_staff_schedule_day_sunday',
-    'Monday': 'admin_staff_schedule_day_monday',
-    'Tuesday': 'admin_staff_schedule_day_tuesday',
-    'Wednesday': 'admin_staff_schedule_day_wednesday',
-    'Thursday': 'admin_staff_schedule_day_thursday',
-    'Friday': 'admin_staff_schedule_day_friday',
-    'Saturday': 'admin_staff_schedule_day_saturday',
-  };
-
-  static const _orderedWeekShort = [
-    ('Saturday', 'admin_staff_schedule_day_short_sat'),
-    ('Sunday', 'admin_staff_schedule_day_short_sun'),
-    ('Monday', 'admin_staff_schedule_day_short_mon'),
-    ('Tuesday', 'admin_staff_schedule_day_short_tue'),
-    ('Wednesday', 'admin_staff_schedule_day_short_wed'),
-    ('Thursday', 'admin_staff_schedule_day_short_thu'),
-    ('Friday', 'admin_staff_schedule_day_short_fri'),
-  ];
-
   final _searchCtrl = TextEditingController();
-  String _filterMode = 'all'; // all | on_shift | online | booked | lab | nurse
+  String _roleFilter = StaffScheduleHelper.roleAll;
+  String _selectedDay = StaffScheduleHelper.resolveTodayDayOfWeek(const []);
+  bool _daySelectedManually = false;
+  String _selectedShift = StaffScheduleHelper.shiftAll;
+  bool _showOffDutyOnEmpty = false;
 
   bool _isLoading = true;
   String? _error;
   List<Map<String, dynamic>> _allDrivers = [];
   bool _openedInitial = false;
 
-  bool get _isDark => ThemeProvider().isDarkMode;
+  String get _localeCode => Localizations.localeOf(context).languageCode;
 
-  String get _localeCode => context.locale.languageCode;
+  @override
+  void initState() {
+    super.initState();
+    final preloaded = widget.initialDrivers;
+    if (preloaded != null) {
+      _allDrivers = preloaded.map((e) => Map<String, dynamic>.from(e)).toList();
+      _selectedDay = StaffScheduleHelper.resolveTodayDayOfWeek(_allDrivers);
+      _isLoading = false;
+    } else {
+      _loadDrivers();
+    }
+  }
 
   @override
   void dispose() {
@@ -69,56 +70,32 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
     super.dispose();
   }
 
-  List<Map<String, dynamic>> get _filteredDrivers {
-    final q = _searchCtrl.text.trim().toLowerCase();
-    return _allDrivers.where((d) {
-      final role = (d['applicant_role'] ?? '').toString().toLowerCase();
-      final duty = (d['duty_status'] ?? '').toString().toLowerCase();
-      final onShift = d['is_on_shift_now'] == true;
-      final upcoming = (d['upcoming_count'] as num?)?.toInt() ?? 0;
+  @override
+  void didUpdateWidget(covariant AdminStaffScheduleScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialDriverId != null &&
+        widget.initialDriverId != oldWidget.initialDriverId) {
+      final match = _allDrivers.where(
+        (d) => (d['id'] as num?)?.toInt() == widget.initialDriverId,
+      );
+      if (match.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _openDriverSheet(match.first);
+        });
+      }
+    }
+  }
 
-      if (_filterMode == 'lab' && role != 'phlebotomist' && role != 'both') {
-        return false;
-      }
-      if (_filterMode == 'nurse' && role != 'mobile_nurse' && role != 'both') {
-        return false;
-      }
-      if (_filterMode == 'on_shift' && !onShift) {
-        return false;
-      }
-      if (_filterMode == 'online' && duty != 'available') {
-        return false;
-      }
-      if (_filterMode == 'booked' && upcoming <= 0) {
-        return false;
-      }
-
-      if (q.isNotEmpty) {
-        final name = (d['name'] ?? '').toString().toLowerCase();
-        final phone = (d['phone'] ?? '').toString().toLowerCase();
-        final city = (d['city'] ?? '').toString().toLowerCase();
-        final neighborhood = (d['neighborhood'] ?? '').toString().toLowerCase();
-        final areas = (d['service_areas'] ?? '').toString().toLowerCase();
-        final upcomingOrders = (d['upcoming_orders'] as List? ?? [])
-            .whereType<Map>()
-            .map((o) => '${o['patient_name'] ?? ''} ${o['patient_phone'] ?? ''}')
-            .join(' ')
-            .toLowerCase();
-        if (!name.contains(q) &&
-            !phone.contains(q) &&
-            !city.contains(q) &&
-            !neighborhood.contains(q) &&
-            !areas.contains(q) &&
-            !upcomingOrders.contains(q)) {
-          return false;
-        }
-      }
-      return true;
-    }).toList();
+  String _dayLabel(dynamic dayOfWeek) {
+    final key =
+        StaffScheduleHelper.dayTranslationKeys[dayOfWeek?.toString() ?? ''];
+    return key != null ? key.tr() : (dayOfWeek?.toString() ?? '');
   }
 
   String _roleLabel(Map<String, dynamic> d) {
-    final role = (d['applicant_role'] ?? 'phlebotomist').toString().toLowerCase();
+    final role = (d['applicant_role'] ?? 'phlebotomist')
+        .toString()
+        .toLowerCase();
     return switch (role) {
       'mobile_nurse' => 'admin_staff_schedule_role_nurse'.tr(),
       'phlebotomist' => 'admin_staff_schedule_role_lab'.tr(),
@@ -129,22 +106,16 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
   }
 
   Color _roleColor(Map<String, dynamic> d) {
-    final role = (d['applicant_role'] ?? 'phlebotomist').toString().toLowerCase();
+    final role = (d['applicant_role'] ?? 'phlebotomist')
+        .toString()
+        .toLowerCase();
     return switch (role) {
       'mobile_nurse' => const Color(0xFF0D9488),
       'phlebotomist' => const Color(0xFF8B5CF6),
-      'both' => const Color(0xFF2563EB),
+      'both' => _accent,
       _ => const Color(0xFF64748B),
     };
   }
-
-  String _shiftTitleOnly(String? s) => switch (s) {
-        'night' => 'شەفتی شەو',
-        'morning' => 'شەفتی بەیانی',
-        'evening' => 'شەفتی ئێوارە',
-        'full_flex' => 'تەواوی ڕۆژ',
-        _ => 'admin_staff_schedule_shift_custom'.tr(),
-      };
 
   String _workDaysLabel(String? w) => switch (w) {
         'daily' => 'admin_staff_schedule_days_daily'.tr(),
@@ -168,33 +139,6 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
           ),
       };
 
-  String _dayLabel(dynamic dayOfWeek) {
-    final key = _dayTranslationKeys[dayOfWeek?.toString() ?? ''];
-    return key != null ? key.tr() : (dayOfWeek?.toString() ?? '');
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _loadDrivers();
-  }
-
-  @override
-  void didUpdateWidget(covariant AdminStaffScheduleScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.initialDriverId != null &&
-        widget.initialDriverId != oldWidget.initialDriverId) {
-      final match = _allDrivers.where(
-        (d) => (d['id'] as num?)?.toInt() == widget.initialDriverId,
-      );
-      if (match.isNotEmpty) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _openDriverSheet(match.first);
-        });
-      }
-    }
-  }
-
   Future<void> _loadDrivers() async {
     setState(() {
       _isLoading = true;
@@ -211,6 +155,10 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
             .toList();
         setState(() {
           _allDrivers = list;
+          if (!_daySelectedManually) {
+            _selectedDay = StaffScheduleHelper.resolveTodayDayOfWeek(list);
+          }
+          _ensureValidSelectedShift();
           _isLoading = false;
         });
 
@@ -241,6 +189,41 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
     }
   }
 
+  void _ensureValidSelectedShift() {
+    final shifts = StaffScheduleHelper.dynamicShiftsForDay(
+      _allDrivers,
+      dayOfWeek: _selectedDay,
+      roleFilter: _roleFilter,
+    );
+    if (!shifts.any((s) => s.key == _selectedShift)) {
+      _selectedShift = StaffScheduleHelper.shiftAll;
+    }
+  }
+
+  void _selectRole(String role) {
+    setState(() {
+      _roleFilter = role;
+      _showOffDutyOnEmpty = false;
+      _ensureValidSelectedShift();
+    });
+  }
+
+  void _selectDay(String day) {
+    setState(() {
+      _selectedDay = day;
+      _daySelectedManually = true;
+      _selectedShift = StaffScheduleHelper.shiftAll;
+      _showOffDutyOnEmpty = false;
+    });
+  }
+
+  void _selectShift(String shiftKey) {
+    setState(() {
+      _selectedShift = shiftKey;
+      _showOffDutyOnEmpty = false;
+    });
+  }
+
   Future<void> _openDriverSheet(Map<String, dynamic> summary) async {
     final userId = (summary['id'] as num).toInt();
     await showModalBottomSheet<void>(
@@ -250,10 +233,13 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
       builder: (_) => _DriverScheduleDetailSheet(
         userId: userId,
         summary: summary,
+        initialSelectedDay: _selectedDay,
         dayLabel: _dayLabel,
         roleLabel: _roleLabel(summary),
         roleColor: _roleColor(summary),
-        shiftLabel: _shiftTitleOnly(summary['availability_shift']?.toString()),
+        shiftLabel: StaffScheduleHelper.shiftTitleKey(
+          summary['availability_shift']?.toString(),
+        ).tr(),
         workDaysLabel: _workDaysLabel(summary['work_days']?.toString()),
         onSaved: _loadDrivers,
       ),
@@ -262,14 +248,34 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final rows = _filteredDrivers;
+    final todayDow = StaffScheduleHelper.resolveTodayDayOfWeek(_allDrivers);
+    final shiftTabs = StaffScheduleHelper.dynamicShiftsForDay(
+      _allDrivers,
+      dayOfWeek: _selectedDay,
+      roleFilter: _roleFilter,
+    );
+
+    final rows = StaffScheduleHelper.filterDrivers(
+      _allDrivers,
+      roleFilter: _roleFilter,
+      selectedDay: _selectedDay,
+      selectedShift: _selectedShift,
+      query: _searchCtrl.text,
+      includeOffDuty: _showOffDutyOnEmpty,
+    );
+
+    final offDutyRoleCount = _allDrivers
+        .where(
+          (d) =>
+              StaffScheduleHelper.matchesRoleFilter(d, _roleFilter) &&
+              !StaffScheduleHelper.isWorkingOnDay(d, _selectedDay),
+        )
+        .length;
+
     final onShiftCount =
         _allDrivers.where((d) => d['is_on_shift_now'] == true).length;
     final onlineCount =
         _allDrivers.where((d) => d['duty_status'] == 'available').length;
-    final bookedCount = _allDrivers
-        .where((d) => ((d['upcoming_count'] as num?)?.toInt() ?? 0) > 0)
-        .length;
 
     final body = _isLoading
         ? const Center(child: CircularProgressIndicator())
@@ -295,169 +301,28 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                   children: [
-                    // Header + Refresh
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: _accent.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            Iconsax.calendar_tick,
-                            color: _accent,
-                            size: 18,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'خشتەی کاتی کارکردنی ستاف',
-                                style: AdminUi.title.copyWith(fontSize: 14),
-                              ),
-                              Text(
-                                'کاتی ١٢ سەعاتی • ناوی ستاف و نۆرەدارەکان',
-                                style: AdminUi.subtitle.copyWith(fontSize: 11),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'نوێکردنەوە',
-                          onPressed: _loadDrivers,
-                          icon: Icon(
-                            Icons.refresh_rounded,
-                            size: 20,
-                            color: _accent,
-                          ),
-                        ),
-                      ],
-                    ),
+                    _buildHeaderBanner(),
                     const SizedBox(height: 10),
-
-                    // 3 Clean KPI Summary Tiles
-                    Row(
-                      children: [
-                        _kpiTile(
-                          label: 'کۆی ستاف',
-                          value: '${_allDrivers.length}',
-                          icon: Iconsax.people,
-                          color: _accent,
-                        ),
-                        const SizedBox(width: 8),
-                        _kpiTile(
-                          label: 'لە دەوامدا',
-                          value: '$onShiftCount',
-                          icon: Iconsax.clock,
-                          color: const Color(0xFF10B981),
-                        ),
-                        const SizedBox(width: 8),
-                        _kpiTile(
-                          label: 'ئۆنلاین لە ئەپ',
-                          value: '$onlineCount',
-                          icon: Iconsax.wifi,
-                          color: const Color(0xFF0EA5E9),
-                        ),
-                      ],
-                    ),
+                    _buildKpiRow(onShiftCount, onlineCount),
                     const SizedBox(height: 12),
-
-                    // Clean Search Field (crisp search icon)
-                    TextField(
-                      controller: _searchCtrl,
-                      onChanged: (_) => setState(() {}),
-                      style: TextStyle(
-                        fontFamily: 'Rabar',
-                        fontSize: 12.5,
-                        color: AppColors.getTextTitle(context),
-                      ),
-                      decoration: InputDecoration(
-                        hintText: 'گەڕان بە ناوی ستاف، نەخۆش، ژمارە، یان ناوچە...',
-                        hintStyle: AdminUi.subtitle.copyWith(fontSize: 12),
-                        prefixIcon: Icon(
-                          Icons.search_rounded,
-                          size: 20,
-                          color: AppColors.getTextSubtitle(context),
-                        ),
-                        suffixIcon: _searchCtrl.text.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.close_rounded, size: 18),
-                                onPressed: () =>
-                                    setState(() => _searchCtrl.clear()),
-                              )
-                            : null,
-                        filled: true,
-                        fillColor: AppColors.getSurface(context),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide:
-                              BorderSide(color: AppColors.getBorder(context)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide:
-                              BorderSide(color: AppColors.getBorder(context)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide:
-                              const BorderSide(color: _accent, width: 1.4),
-                        ),
-                      ),
-                    ),
+                    _buildSearchField(),
                     const SizedBox(height: 10),
-
-                    // Filter Chips
-                    SizedBox(
-                      height: 36,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        children: [
-                          _filterChip('all', 'هەمووی (${_allDrivers.length})'),
-                          _filterChip('on_shift', 'لە دەوام ($onShiftCount)'),
-                          _filterChip('online', 'ئۆنلاین ($onlineCount)'),
-                          _filterChip('booked', 'نۆرەدار ($bookedCount)'),
-                          _filterChip('lab', 'تاقیگە'),
-                          _filterChip('nurse', 'پەرستار'),
-                        ],
-                      ),
-                    ),
+                    _buildRoleFilterBar(),
+                    const SizedBox(height: 14),
+                    _buildWeekDaysSelector(todayDow),
                     const SizedBox(height: 12),
-
+                    _buildDynamicShiftsSelector(shiftTabs),
+                    const SizedBox(height: 12),
                     if (rows.isEmpty)
-                      Container(
-                        decoration: AdminUi.cardDecoration,
-                        padding: const EdgeInsets.all(24),
-                        child: Center(
-                          child: Text(
-                            _allDrivers.isEmpty
-                                ? 'admin_staff_schedule_no_providers'.tr(
-                                    args: [
-                                      'admin_staff_schedule_section_driver_single'
-                                          .tr(),
-                                    ],
-                                  )
-                                : 'هیچ ستافێک بەم فلتەرە نەدۆزرایەوە',
-                            style: AdminUi.subtitle,
-                          ),
-                        ),
-                      )
+                      _buildEmptyState(offDutyRoleCount)
                     else
-                      ...rows.map(_buildStaffCard),
+                      ...rows.map((d) => _buildStaffCard(d, todayDow)),
                   ],
                 ),
               );
 
     if (widget.embedded) {
-      return body;
+      return Material(type: MaterialType.transparency, child: body);
     }
 
     return Scaffold(
@@ -471,6 +336,516 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
         showBackButton: true,
       ),
       body: body,
+    );
+  }
+
+  Widget _buildHeaderBanner() {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: _accent.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: const Icon(
+            Iconsax.calendar_tick,
+            color: _accent,
+            size: 18,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'admin_staff_schedule_header_title'.tr(),
+                style: AdminUi.title.copyWith(fontSize: 14),
+              ),
+              Text(
+                'admin_staff_schedule_header_sub'.tr(),
+                style: AdminUi.subtitle.copyWith(fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'admin_staff_schedule_refresh'.tr(),
+          onPressed: _loadDrivers,
+          icon: const Icon(
+            Icons.refresh_rounded,
+            size: 20,
+            color: _accent,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildKpiRow(int onShiftCount, int onlineCount) {
+    return Row(
+      children: [
+        _kpiTile(
+          label: 'admin_staff_schedule_kpi_total'.tr(),
+          value: '${_allDrivers.length}',
+          icon: Iconsax.people,
+          color: _accent,
+        ),
+        const SizedBox(width: 8),
+        _kpiTile(
+          label: 'admin_staff_schedule_kpi_on_shift'.tr(),
+          value: '$onShiftCount',
+          icon: Iconsax.clock,
+          color: const Color(0xFF10B981),
+        ),
+        const SizedBox(width: 8),
+        _kpiTile(
+          label: 'admin_staff_schedule_kpi_online'.tr(),
+          value: '$onlineCount',
+          icon: Iconsax.wifi,
+          color: const Color(0xFF0EA5E9),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSearchField() {
+    return Container(
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: AppColors.getSurface(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.getBorder(context)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.search_rounded,
+            size: 20,
+            color: AppColors.getTextSubtitle(context),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: (_) => setState(() {}),
+              style: TextStyle(
+                fontFamily: 'Rabar',
+                fontSize: 12.5,
+                color: AppColors.getTextTitle(context),
+              ),
+              decoration: InputDecoration(
+                hintText: 'admin_staff_schedule_search_hint'.tr(),
+                hintStyle: AdminUi.subtitle.copyWith(fontSize: 12),
+                isDense: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+              ),
+            ),
+          ),
+          if (_searchCtrl.text.isNotEmpty)
+            GestureDetector(
+              onTap: () => setState(() => _searchCtrl.clear()),
+              child: Icon(
+                Icons.close_rounded,
+                size: 18,
+                color: AppColors.getTextSubtitle(context),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Only 3 clean role filter pills: All | Lab | Nurse.
+  Widget _buildRoleFilterBar() {
+    return Row(
+      children: StaffScheduleHelper.roleFilters.map((roleKey) {
+        final selected = _roleFilter == roleKey;
+        final count = StaffScheduleHelper.countForRole(_allDrivers, roleKey);
+        final label = StaffScheduleHelper.roleTranslationKey(roleKey).tr();
+
+        return Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: GestureDetector(
+              onTap: () => _selectRole(roleKey),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: selected ? _accent : AppColors.getSurface(context),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: selected ? _accent : AppColors.getBorder(context),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: selected
+                              ? Colors.white
+                              : AppColors.getTextTitle(context),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? Colors.white.withValues(alpha: 0.22)
+                            : _accent.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '$count',
+                        style: GoogleFonts.poppins(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                          color: selected ? Colors.white : _accent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildWeekDaysSelector(String todayDow) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Iconsax.calendar_1, size: 15, color: _accent),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'admin_staff_schedule_days_section'.tr(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AdminUi.title.copyWith(fontSize: 13),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                _dayLabel(_selectedDay),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: 'Rabar',
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.bold,
+                  color: _accent,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          key: const Key('staff_schedule_days_list'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: StaffScheduleHelper.saturdayToFridayDays.map((day) {
+              final isSelected = _selectedDay == day;
+              final isToday = todayDow == day;
+              final count = StaffScheduleHelper.countWorkingOnDay(
+                _allDrivers,
+                dayOfWeek: day,
+                roleFilter: _roleFilter,
+              );
+
+              return Padding(
+                padding: const EdgeInsetsDirectional.only(end: 7),
+                child: GestureDetector(
+                  onTap: () => _selectDay(day),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    constraints: const BoxConstraints(minWidth: 78, minHeight: 58),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? _accent
+                          : AppColors.getSurface(context),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isSelected
+                            ? _accent
+                            : (isToday
+                                ? _accent.withValues(alpha: 0.45)
+                                : AppColors.getBorder(context)),
+                        width: isToday && !isSelected ? 1.3 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _dayLabel(day),
+                              style: TextStyle(
+                                fontFamily: 'Rabar',
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: isSelected
+                                    ? Colors.white
+                                    : AppColors.getTextTitle(context),
+                              ),
+                            ),
+                            if (isToday) ...[
+                              const SizedBox(width: 5),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? Colors.white.withValues(alpha: 0.22)
+                                      : _accent.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  'admin_staff_schedule_today'.tr(),
+                                  style: TextStyle(
+                                    fontFamily: 'Rabar',
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    color: isSelected ? Colors.white : _accent,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '$count',
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: isSelected
+                                ? Colors.white.withValues(alpha: 0.9)
+                                : (count > 0
+                                    ? const Color(0xFF059669)
+                                    : AppColors.getTextSubtitle(context)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDynamicShiftsSelector(List<ShiftTabInfo> shiftTabs) {
+    final locale = _localeCode;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Iconsax.clock, size: 15, color: Color(0xFF0D9488)),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'admin_staff_schedule_shifts_section'.tr(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AdminUi.title.copyWith(fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          key: const Key('staff_schedule_shifts_list'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: shiftTabs.map((tab) {
+              final selected = _selectedShift == tab.key;
+              final title = StaffScheduleHelper.shiftTitleKey(tab.key).tr();
+              final hasRange =
+                  tab.key != StaffScheduleHelper.shiftAll &&
+                  tab.key != StaffScheduleHelper.shiftCustom &&
+                  tab.startTime != null &&
+                  tab.endTime != null;
+              final range12 = hasRange
+                  ? TimeFormatUtils.format12Range(
+                      tab.startTime,
+                      tab.endTime,
+                      localeCode: locale,
+                    )
+                  : null;
+
+              const chipColor = Color(0xFF0D9488);
+
+              return Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: GestureDetector(
+                  onTap: () => _selectShift(tab.key),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    constraints: const BoxConstraints(minHeight: 50),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? chipColor
+                          : AppColors.getSurface(context),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: selected
+                            ? chipColor
+                            : AppColors.getBorder(context),
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              title,
+                              style: TextStyle(
+                                fontFamily: 'Rabar',
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.bold,
+                                color: selected
+                                    ? Colors.white
+                                    : AppColors.getTextTitle(context),
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? Colors.white.withValues(alpha: 0.22)
+                                    : chipColor.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              child: Text(
+                                '${tab.count}',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: selected ? Colors.white : chipColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (range12 != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            range12,
+                            style: TextStyle(
+                              fontFamily: 'Rabar',
+                              fontSize: 10,
+                              color: selected
+                                  ? Colors.white.withValues(alpha: 0.88)
+                                  : AppColors.getTextSubtitle(context),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmptyState(int offDutyRoleCount) {
+    return Container(
+      decoration: AdminUi.cardDecoration,
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          Icon(
+            Iconsax.calendar_remove,
+            size: 32,
+            color: AppColors.getTextSubtitle(context),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _allDrivers.isEmpty
+                ? 'admin_staff_schedule_no_providers'.tr(
+                    args: ['admin_staff_schedule_section_driver_single'.tr()],
+                  )
+                : 'admin_staff_schedule_no_match'.tr(),
+            textAlign: TextAlign.center,
+            style: AdminUi.subtitle,
+          ),
+          if (!_showOffDutyOnEmpty &&
+              offDutyRoleCount > 0 &&
+              _searchCtrl.text.trim().isEmpty) ...[
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: () => setState(() => _showOffDutyOnEmpty = true),
+              child: Text(
+                'admin_staff_schedule_show_off_staff'
+                    .tr(args: ['$offDutyRoleCount']),
+                style: const TextStyle(
+                  fontFamily: 'Rabar',
+                  fontWeight: FontWeight.bold,
+                  color: _accent,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -526,36 +901,6 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _filterChip(String id, String label) {
-    final selected = _filterMode == id;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 6),
-      child: GestureDetector(
-        onTap: () => setState(() => _filterMode = id),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: selected ? _accent : AppColors.getSurface(context),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: selected ? _accent : AppColors.getBorder(context),
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontFamily: 'Rabar',
-              fontSize: 11.5,
-              fontWeight: FontWeight.bold,
-              color: selected ? Colors.white : AppColors.getTextTitle(context),
-            ),
-          ),
         ),
       ),
     );
@@ -631,35 +976,48 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
     );
   }
 
-  Widget _buildStaffCard(Map<String, dynamic> d) {
+  Widget _buildStaffCard(Map<String, dynamic> d, String todayDow) {
     final roleColor = _roleColor(d);
     final roleText = _roleLabel(d);
     final (dutyLabel, dutyColor) = _dutyInfo(d['duty_status']?.toString());
     final locale = _localeCode;
 
-    final start = (d['today_start_time'] ?? d['start_time'] ?? '08:00').toString();
-    final end = (d['today_end_time'] ?? d['end_time'] ?? '22:00').toString();
-    final fallbackStart = (d['start_time'] ?? '08:00').toString();
-    final fallbackEnd = (d['end_time'] ?? '22:00').toString();
-    final todayIsOpen = d['today_is_available'] != false;
-    final todayRange12 = TimeFormatUtils.format12Range(
-      todayIsOpen ? start : fallbackStart,
-      todayIsOpen ? end : fallbackEnd,
+    final dayInfo = StaffScheduleHelper.dayScheduleFor(d, _selectedDay);
+    final dayIsOpen = dayInfo['is_available'] == true;
+    final dayStart = dayInfo['start_time'].toString();
+    final dayEnd = dayInfo['end_time'].toString();
+    final dayShiftKey = dayInfo['shift_key'].toString();
+    final daySlotMinutes = (dayInfo['slot_minutes'] as num?)?.toInt() ?? 60;
+    final daySlotCapacity = (dayInfo['slot_capacity'] as num?)?.toInt() ?? 2;
+
+    final dayRange12 = TimeFormatUtils.format12Range(
+      dayStart,
+      dayEnd,
       localeCode: locale,
     );
 
-    final matchesWebsite = d['schedule_matches_website'] != false;
-    final activeDaysCount = (d['active_days'] as num?)?.toInt() ?? 7;
+    final isViewingToday = _selectedDay == todayDow;
     final isOnShiftNow = d['is_on_shift_now'] == true;
-    final shiftStr = matchesWebsite
-        ? _shiftTitleOnly(d['availability_shift']?.toString())
-        : 'خشتەی تایبەت ($activeDaysCount ڕۆژ)';
-    final workDaysStr = matchesWebsite
-        ? _workDaysLabel(d['work_days']?.toString())
-        : '${d['slot_minutes'] ?? 60} خولەک · ${d['slot_capacity'] ?? 2}/کات';
+    final shiftBadgeLabel = !dayIsOpen
+        ? (isViewingToday
+            ? 'admin_staff_schedule_off_today'.tr()
+            : 'admin_staff_schedule_off'.tr())
+        : (isViewingToday
+            ? (isOnShiftNow
+                ? 'admin_staff_schedule_on_shift_now'.tr()
+                : 'admin_staff_schedule_outside_hours'.tr())
+            : StaffScheduleHelper.shiftTitleKey(dayShiftKey).tr());
+    final shiftBadgeColor = !dayIsOpen
+        ? const Color(0xFFEF4444)
+        : (isViewingToday
+            ? (isOnShiftNow
+                ? const Color(0xFF059669)
+                : const Color(0xFF64748B))
+            : const Color(0xFF0D9488));
 
-    final slotMinutes = (d['slot_minutes'] as num?)?.toInt() ?? 60;
-    final slotCapacity = (d['slot_capacity'] as num?)?.toInt() ?? 2;
+    final dayShiftTitle = StaffScheduleHelper.shiftTitleKey(dayShiftKey).tr();
+    final workDaysStr = _workDaysLabel(d['work_days']?.toString());
+
     final upcoming = (d['upcoming_count'] as num?)?.toInt() ?? 0;
     final upcomingOrders = (d['upcoming_orders'] as List? ?? [])
         .whereType<Map>()
@@ -677,7 +1035,6 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
       if (areas.isNotEmpty && areas != neighborhood) areas,
     ].join(' • ');
 
-    final todayDow = (d['today_day_of_week'] ?? '').toString();
     final daysMap = <String, bool>{};
     for (final item in (d['days_summary'] as List? ?? [])) {
       if (item is Map) {
@@ -692,19 +1049,10 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
         color: AppColors.getSurface(context),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isOnShiftNow
+          color: (isViewingToday && isOnShiftNow && dayIsOpen)
               ? const Color(0xFF10B981).withValues(alpha: 0.35)
               : AppColors.getBorder(context),
         ),
-        boxShadow: _isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
       ),
       child: InkWell(
         onTap: () => _openDriverSheet(d),
@@ -714,7 +1062,6 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Top Row: Avatar + Full Name + Phone + Action Pill
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -725,7 +1072,9 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          name.isNotEmpty ? name : 'ستاف',
+                          name.isNotEmpty
+                              ? name
+                              : 'admin_staff_schedule_staff_default'.tr(),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: AdminUi.title.copyWith(
@@ -741,16 +1090,7 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
                           children: [
                             _miniTag(roleText, roleColor),
                             _miniTag(dutyLabel, dutyColor),
-                            _miniTag(
-                              !todayIsOpen
-                                  ? 'ئەمڕۆ پشوو'
-                                  : (isOnShiftNow ? 'لە دەوام' : 'دەرەوەی کات'),
-                              !todayIsOpen
-                                  ? const Color(0xFFEF4444)
-                                  : (isOnShiftNow
-                                      ? const Color(0xFF059669)
-                                      : const Color(0xFF64748B)),
-                            ),
+                            _miniTag(shiftBadgeLabel, shiftBadgeColor),
                           ],
                         ),
                         if (phone.isNotEmpty || locationLine.isNotEmpty) ...[
@@ -779,7 +1119,8 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
                               if (phone.isNotEmpty && locationLine.isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 5),
+                                    horizontal: 5,
+                                  ),
                                   child: Text(
                                     '•',
                                     style: TextStyle(
@@ -807,56 +1148,51 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 5,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: (upcoming > 0
+                              ? const Color(0xFF10B981)
+                              : _accent)
+                          .withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          upcoming > 0
+                              ? 'admin_staff_schedule_slot_count'
+                                  .tr(args: ['$upcoming'])
+                              : 'admin_staff_schedule_view_times'.tr(),
+                          style: TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: upcoming > 0
+                                ? const Color(0xFF059669)
+                                : _accent,
+                          ),
                         ),
-                        decoration: BoxDecoration(
-                          color: (upcoming > 0
-                                  ? const Color(0xFF10B981)
-                                  : _accent)
-                              .withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(10),
+                        const SizedBox(width: 3),
+                        Icon(
+                          Icons.chevron_left_rounded,
+                          size: 16,
+                          color: upcoming > 0
+                              ? const Color(0xFF059669)
+                              : _accent,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              upcoming > 0
-                                  ? 'admin_staff_schedule_slot_count'
-                                      .tr(args: ['$upcoming'])
-                                  : 'admin_staff_schedule_view_times'.tr(),
-                              style: TextStyle(
-                                fontFamily: 'Rabar',
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: upcoming > 0
-                                    ? const Color(0xFF059669)
-                                    : _accent,
-                              ),
-                            ),
-                            const SizedBox(width: 3),
-                            Icon(
-                              Icons.chevron_left_rounded,
-                              size: 16,
-                              color: upcoming > 0
-                                  ? const Color(0xFF059669)
-                                  : _accent,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 11),
 
-              // 12-Hour Schedule Highlight Box
+              // 12-Hour Schedule Highlight Box for the Selected Day
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -871,21 +1207,22 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
                     Row(
                       children: [
                         Icon(
-                          todayIsOpen ? Iconsax.clock : Iconsax.moon,
+                          dayIsOpen ? Iconsax.clock : Iconsax.moon,
                           size: 16,
-                          color: todayIsOpen ? _accent : const Color(0xFFEF4444),
+                          color: dayIsOpen ? _accent : const Color(0xFFEF4444),
                         ),
                         const SizedBox(width: 7),
                         Expanded(
                           child: Text(
-                            todayIsOpen
-                                ? todayRange12
-                                : 'ئەمڕۆ پشووە • کاتی ئاسایی: $todayRange12',
+                            dayIsOpen
+                                ? dayRange12
+                                : 'admin_staff_schedule_off_day_note'
+                                    .tr(args: [dayRange12]),
                             style: TextStyle(
                               fontFamily: 'Rabar',
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
-                              color: todayIsOpen
+                              color: dayIsOpen
                                   ? _accent
                                   : const Color(0xFFDC2626),
                             ),
@@ -898,7 +1235,7 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            '$shiftStr · $workDaysStr',
+                            '$dayShiftTitle · $workDaysStr',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -909,7 +1246,8 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
                           ),
                         ),
                         Text(
-                          'نۆرە: $slotMinutes خولەک · $slotCapacity/کات',
+                          'admin_staff_schedule_slot_meta'
+                              .tr(args: ['$daySlotMinutes', '$daySlotCapacity']),
                           style: TextStyle(
                             fontFamily: 'Rabar',
                             fontSize: 10.5,
@@ -924,10 +1262,11 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
               ),
               const SizedBox(height: 10),
 
-              // 7-Day Availability Strip (highlights Today)
+              // 7-Day Availability Strip (highlights Selected Day & Today)
               Row(
-                children: _orderedWeekShort.map((pair) {
+                children: StaffScheduleHelper.orderedWeekShort.map((pair) {
                   final isOpen = daysMap[pair.$1] ?? true;
+                  final isSelectedCol = _selectedDay == pair.$1;
                   final isTodayCol = todayDow == pair.$1;
                   return Expanded(
                     child: Container(
@@ -937,14 +1276,18 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
                         color: (isOpen ? const Color(0xFF10B981) : Colors.grey)
                             .withValues(alpha: isOpen ? 0.13 : 0.1),
                         borderRadius: BorderRadius.circular(7),
-                        border: isTodayCol
+                        border: isSelectedCol
                             ? Border.all(
                                 color: isOpen
                                     ? const Color(0xFF059669)
                                     : const Color(0xFF64748B),
-                                width: 1.3,
+                                width: 1.4,
                               )
-                            : null,
+                            : (isTodayCol
+                                ? Border.all(
+                                    color: _accent.withValues(alpha: 0.45),
+                                  )
+                                : null),
                       ),
                       child: Text(
                         pair.$2.tr(),
@@ -961,107 +1304,114 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
                 }).toList(),
               ),
 
-              // Upcoming Booked People Preview (Shows Patient Names & 12h Times!)
               if (upcomingOrders.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(11),
-                    border: Border.all(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.22),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            Iconsax.user_tick,
-                            size: 14,
-                            color: Color(0xFF059669),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'نۆرە گیراوەکان ($upcoming):',
-                            style: const TextStyle(
-                              fontFamily: 'Rabar',
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF059669),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          ...upcomingOrders.take(3).map((o) {
-                            final pName =
-                                (o['patient_name'] ?? 'نەخۆش').toString();
-                            final t12 = TimeFormatUtils.extract12TimeFromDateTime(
-                              o['scheduled_at']?.toString(),
-                              localeCode: locale,
-                            );
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.getSurface(context),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: const Color(0xFF10B981)
-                                      .withValues(alpha: 0.25),
-                                ),
-                              ),
-                              child: Text(
-                                t12.isNotEmpty ? '$pName • $t12' : pName,
-                                style: TextStyle(
-                                  fontFamily: 'Rabar',
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.getTextTitle(context),
-                                ),
-                              ),
-                            );
-                          }),
-                          if (upcoming > 3)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF059669)
-                                    .withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                '+${upcoming - 3} کەسی تر',
-                                style: const TextStyle(
-                                  fontFamily: 'Rabar',
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF059669),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+                _buildUpcomingOrdersBox(upcomingOrders, upcoming, locale),
               ],
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildUpcomingOrdersBox(
+    List<Map<String, dynamic>> upcomingOrders,
+    int upcoming,
+    String locale,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF10B981).withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(
+          color: const Color(0xFF10B981).withValues(alpha: 0.22),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Iconsax.user_tick,
+                size: 14,
+                color: Color(0xFF059669),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'admin_staff_schedule_upcoming_orders_count'
+                    .tr(args: ['$upcoming']),
+                style: const TextStyle(
+                  fontFamily: 'Rabar',
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF059669),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              ...upcomingOrders.take(3).map((o) {
+                final pName = (o['patient_name'] ??
+                        'admin_staff_schedule_patient_default'.tr())
+                    .toString();
+                final t12 = TimeFormatUtils.extract12TimeFromDateTime(
+                  o['scheduled_at']?.toString(),
+                  localeCode: locale,
+                );
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.getSurface(context),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Text(
+                    t12.isNotEmpty ? '$pName • $t12' : pName,
+                    style: TextStyle(
+                      fontFamily: 'Rabar',
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.getTextTitle(context),
+                    ),
+                  ),
+                );
+              }),
+              if (upcoming > 3)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF059669).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    'admin_staff_schedule_more_people'
+                        .tr(args: ['${upcoming - 3}']),
+                    style: const TextStyle(
+                      fontFamily: 'Rabar',
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF059669),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -1089,6 +1439,7 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
 class _DriverScheduleDetailSheet extends StatefulWidget {
   final int userId;
   final Map<String, dynamic> summary;
+  final String initialSelectedDay;
   final String Function(dynamic) dayLabel;
   final String roleLabel;
   final Color roleColor;
@@ -1099,6 +1450,7 @@ class _DriverScheduleDetailSheet extends StatefulWidget {
   const _DriverScheduleDetailSheet({
     required this.userId,
     required this.summary,
+    required this.initialSelectedDay,
     required this.dayLabel,
     required this.roleLabel,
     required this.roleColor,
@@ -1123,7 +1475,7 @@ class _DriverScheduleDetailSheetState
 
   bool get _isDark => ThemeProvider().isDarkMode;
 
-  String get _localeCode => context.locale.languageCode;
+  String get _localeCode => Localizations.localeOf(context).languageCode;
 
   @override
   void initState() {
@@ -1137,21 +1489,29 @@ class _DriverScheduleDetailSheetState
       _error = null;
     });
     try {
-      final res = await ApiClient.get('/admin/schedules/driver/${widget.userId}');
+      final res =
+          await ApiClient.get('/admin/schedules/driver/${widget.userId}');
       if (!mounted) return;
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body)['data'] as Map<String, dynamic>? ?? {};
+        final orderedWeek = StaffScheduleHelper.orderWeekRows(
+          (data['week'] as List? ?? [])
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList(),
+        );
+        final avail = (data['availability'] as List? ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+        final matchedIdx = avail.indexWhere(
+          (a) => a['day_of_week']?.toString() == widget.initialSelectedDay,
+        );
         setState(() {
-          _week = (data['week'] as List? ?? [])
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-          _availability = (data['availability'] as List? ?? [])
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
+          _week = orderedWeek;
+          _availability = avail;
           _upcoming = (data['upcoming'] as List? ?? [])
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
-          if (_selectedDayIdx >= _availability.length) _selectedDayIdx = 0;
+          _selectedDayIdx = matchedIdx >= 0 ? matchedIdx : 0;
           _loading = false;
         });
       } else {
@@ -1193,9 +1553,13 @@ class _DriverScheduleDetailSheetState
 
   Future<void> _editDay(Map<String, dynamic> dayRow) async {
     TimeOfDay start = _parseTime(
-        dayRow['start_time']?.toString(), const TimeOfDay(hour: 8, minute: 0));
+      dayRow['start_time']?.toString(),
+      const TimeOfDay(hour: 8, minute: 0),
+    );
     TimeOfDay end = _parseTime(
-        dayRow['end_time']?.toString(), const TimeOfDay(hour: 22, minute: 0));
+      dayRow['end_time']?.toString(),
+      const TimeOfDay(hour: 22, minute: 0),
+    );
     bool isAvail = dayRow['is_available'] == true || dayRow['is_available'] == 1;
     int slotMinutes = (dayRow['slot_minutes'] as num?)?.toInt() ?? 60;
     int slotCapacity = (dayRow['slot_capacity'] as num?)?.toInt() ?? 2;
@@ -1206,6 +1570,13 @@ class _DriverScheduleDetailSheetState
     final accent = widget.roleColor;
     final locale = _localeCode;
 
+    const presets = [
+      StaffScheduleHelper.shiftMorning,
+      StaffScheduleHelper.shiftEvening,
+      StaffScheduleHelper.shiftNight,
+      StaffScheduleHelper.shiftFullFlex,
+    ];
+
     await AdminUi.formSheet(
       context: context,
       title: 'admin_staff_schedule_sheet_title'
@@ -1213,8 +1584,16 @@ class _DriverScheduleDetailSheetState
       subtitle: 'admin_staff_schedule_sheet_sub'.tr(),
       submitLabel: 'admin_staff_schedule_save'.tr(),
       builder: (setSheetState, setError) {
+        final activePreset = StaffScheduleHelper.classifyShift(
+          _formatTimeApi(start),
+          _formatTimeApi(end),
+        );
+
         Widget timeBox(
-            String label, TimeOfDay value, ValueChanged<TimeOfDay> onPick) {
+          String label,
+          TimeOfDay value,
+          ValueChanged<TimeOfDay> onPick,
+        ) {
           return Expanded(
             child: InkWell(
               onTap: () async {
@@ -1222,7 +1601,8 @@ class _DriverScheduleDetailSheetState
                   context: context,
                   initialTime: value,
                   builder: (ctx, child) => MediaQuery(
-                    data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: false),
+                    data:
+                        MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: false),
                     child: child ?? const SizedBox.shrink(),
                   ),
                 );
@@ -1306,18 +1686,55 @@ class _DriverScheduleDetailSheetState
             ),
           ),
           const SizedBox(height: 12),
+          Text('admin_staff_schedule_quick_shift'.tr(), style: AdminUi.subtitle),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: presets.map((presetKey) {
+              final selected = activePreset == presetKey;
+              final bounds = StaffScheduleHelper.shiftPresetBounds(presetKey)!;
+              return ChoiceChip(
+                label: Text(
+                  StaffScheduleHelper.shiftTitleKey(presetKey).tr(),
+                  style: const TextStyle(fontFamily: 'Rabar', fontSize: 12),
+                ),
+                selected: selected,
+                selectedColor: accent.withValues(alpha: 0.16),
+                labelStyle: TextStyle(
+                  color: selected ? accent : AdminUi.title.color,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                ),
+                onSelected: (_) {
+                  setSheetState(() {
+                    start = _parseTime(bounds.$1, start);
+                    end = _parseTime(bounds.$2, end);
+                  });
+                },
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
-              timeBox('admin_staff_schedule_start_time'.tr(), start,
-                  (v) => start = v),
+              timeBox(
+                'admin_staff_schedule_start_time'.tr(),
+                start,
+                (v) => start = v,
+              ),
               const SizedBox(width: 10),
               timeBox(
-                  'admin_staff_schedule_end_time'.tr(), end, (v) => end = v),
+                'admin_staff_schedule_end_time'.tr(),
+                end,
+                (v) => end = v,
+              ),
             ],
           ),
           const SizedBox(height: 14),
-          Text('admin_staff_schedule_slot_duration'.tr(),
-              style: AdminUi.subtitle),
+          Text(
+            'admin_staff_schedule_slot_duration'.tr(),
+            style: AdminUi.subtitle,
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -1325,8 +1742,10 @@ class _DriverScheduleDetailSheetState
             children: [15, 30, 45, 60, 90, 120].map((m) {
               final selected = slotMinutes == m;
               return ChoiceChip(
-                label: Text('$m ${'admin_staff_schedule_minutes'.tr()}',
-                    style: const TextStyle(fontFamily: 'Rabar', fontSize: 12)),
+                label: Text(
+                  '$m ${'admin_staff_schedule_minutes'.tr()}',
+                  style: const TextStyle(fontFamily: 'Rabar', fontSize: 12),
+                ),
                 selected: selected,
                 selectedColor: accent.withValues(alpha: 0.16),
                 labelStyle: TextStyle(
@@ -1356,13 +1775,18 @@ class _DriverScheduleDetailSheetState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('admin_staff_schedule_orders_per_slot'.tr(),
-                          style: const TextStyle(
-                              fontFamily: 'Rabar',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600)),
-                      Text('admin_staff_schedule_orders_per_slot_sub'.tr(),
-                          style: AdminUi.subtitle.copyWith(fontSize: 11)),
+                      Text(
+                        'admin_staff_schedule_orders_per_slot'.tr(),
+                        style: const TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        'admin_staff_schedule_orders_per_slot_sub'.tr(),
+                        style: AdminUi.subtitle.copyWith(fontSize: 11),
+                      ),
                     ],
                   ),
                 ),
@@ -1372,8 +1796,10 @@ class _DriverScheduleDetailSheetState
                       : null,
                   icon: const Icon(Icons.remove_circle_outline),
                 ),
-                Text('$slotCapacity',
-                    style: AdminUi.title.copyWith(fontSize: 16)),
+                Text(
+                  '$slotCapacity',
+                  style: AdminUi.title.copyWith(fontSize: 16),
+                ),
                 IconButton(
                   onPressed: slotCapacity < 20
                       ? () => setSheetState(() => slotCapacity++)
@@ -1388,7 +1814,8 @@ class _DriverScheduleDetailSheetState
             controller: maxDailyCtrl,
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
-                labelText: 'admin_staff_schedule_max_daily'.tr()),
+              labelText: 'admin_staff_schedule_max_daily'.tr(),
+            ),
           ),
           const SizedBox(height: 8),
           CheckboxListTile(
@@ -1396,8 +1823,10 @@ class _DriverScheduleDetailSheetState
             value: applyToAll,
             activeColor: accent,
             onChanged: (v) => setSheetState(() => applyToAll = v ?? false),
-            title: Text('admin_staff_schedule_apply_all'.tr(),
-                style: const TextStyle(fontFamily: 'Rabar', fontSize: 12.5)),
+            title: Text(
+              'admin_staff_schedule_apply_all'.tr(),
+              style: const TextStyle(fontFamily: 'Rabar', fontSize: 12.5),
+            ),
           ),
         ];
       },
@@ -1429,9 +1858,11 @@ class _DriverScheduleDetailSheetState
             final data =
                 jsonDecode(res.body)['data'] as Map<String, dynamic>? ?? {};
             setState(() {
-              _week = (data['week'] as List? ?? _week)
-                  .map((e) => Map<String, dynamic>.from(e as Map))
-                  .toList();
+              _week = StaffScheduleHelper.orderWeekRows(
+                (data['week'] as List? ?? _week)
+                    .map((e) => Map<String, dynamic>.from(e as Map))
+                    .toList(),
+              );
               _availability = (data['availability'] as List? ?? _availability)
                   .map((e) => Map<String, dynamic>.from(e as Map))
                   .toList();
@@ -1526,7 +1957,9 @@ class _DriverScheduleDetailSheetState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          name.isNotEmpty ? name : 'ستاف',
+                          name.isNotEmpty
+                              ? name
+                              : 'admin_staff_schedule_staff_default'.tr(),
                           style: AdminUi.title.copyWith(fontSize: 15.5),
                         ),
                         Text(
@@ -1559,7 +1992,6 @@ class _DriverScheduleDetailSheetState
                           controller: scrollCtrl,
                           padding: const EdgeInsets.all(16),
                           children: [
-                            // Website registration summary card
                             Container(
                               decoration: AdminUi.cardDecoration,
                               padding: const EdgeInsets.all(14),
@@ -1568,8 +2000,11 @@ class _DriverScheduleDetailSheetState
                                 children: [
                                   Row(
                                     children: [
-                                      Icon(Iconsax.global,
-                                          size: 16, color: accent),
+                                      Icon(
+                                        Iconsax.global,
+                                        size: 16,
+                                        color: accent,
+                                      ),
                                       const SizedBox(width: 6),
                                       Text(
                                         'admin_staff_schedule_website_info'.tr(),
@@ -1603,7 +2038,6 @@ class _DriverScheduleDetailSheetState
                             ),
                             const SizedBox(height: 16),
 
-                            // Live slots section (12-hour)
                             if (_availability.isNotEmpty) ...[
                               Text(
                                 'admin_staff_schedule_booked_tab'.tr(),
@@ -1632,7 +2066,9 @@ class _DriverScheduleDetailSheetState
                                       child: Container(
                                         width: 86,
                                         padding: const EdgeInsets.symmetric(
-                                            horizontal: 6, vertical: 6),
+                                          horizontal: 6,
+                                          vertical: 6,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: active
                                               ? accent
@@ -1658,7 +2094,8 @@ class _DriverScheduleDetailSheetState
                                                   ? 'admin_staff_schedule_today'
                                                       .tr()
                                                   : widget.dayLabel(
-                                                      d['day_of_week']),
+                                                      d['day_of_week'],
+                                                    ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
@@ -1700,7 +2137,6 @@ class _DriverScheduleDetailSheetState
                               const SizedBox(height: 16),
                             ],
 
-                            // Upcoming scheduled orders (shows full patient name, phone & 12h time!)
                             Text(
                               '${'admin_staff_schedule_upcoming_title'.tr()} (${_upcoming.length})',
                               style: AdminUi.title,
@@ -1730,8 +2166,12 @@ class _DriverScheduleDetailSheetState
                                 final isLab = o['is_lab'] == true;
                                 final isNursing = o['is_nursing'] == true;
                                 final typeBadge = isLab
-                                    ? 'تاقیگە'
-                                    : (isNursing ? 'پەرستاری' : 'دەرمان');
+                                    ? 'admin_staff_schedule_role_lab'.tr()
+                                    : (isNursing
+                                        ? 'admin_staff_schedule_order_type_nursing'
+                                            .tr()
+                                        : 'admin_staff_schedule_order_type_pharmacy'
+                                            .tr());
                                 final dt12 = TimeFormatUtils.format12DateTime(
                                   o['scheduled_at']?.toString(),
                                   localeCode: locale,
@@ -1750,8 +2190,11 @@ class _DriverScheduleDetailSheetState
                                           borderRadius:
                                               BorderRadius.circular(11),
                                         ),
-                                        child: Icon(Iconsax.user_tick,
-                                            color: accent, size: 18),
+                                        child: Icon(
+                                          Iconsax.user_tick,
+                                          color: accent,
+                                          size: 18,
+                                        ),
                                       ),
                                       const SizedBox(width: 10),
                                       Expanded(
@@ -1778,10 +2221,10 @@ class _DriverScheduleDetailSheetState
                                                   ),
                                                   decoration: BoxDecoration(
                                                     color: accent.withValues(
-                                                        alpha: 0.1),
+                                                      alpha: 0.1,
+                                                    ),
                                                     borderRadius:
-                                                        BorderRadius.circular(
-                                                            6),
+                                                        BorderRadius.circular(6),
                                                   ),
                                                   child: Text(
                                                     typeBadge,
@@ -1834,9 +2277,10 @@ class _DriverScheduleDetailSheetState
                               }),
                             const SizedBox(height: 16),
 
-                            // Weekly editable schedule (12-hour format)
-                            Text('admin_staff_schedule_weekly_tab'.tr(),
-                                style: AdminUi.title),
+                            Text(
+                              'admin_staff_schedule_weekly_tab'.tr(),
+                              style: AdminUi.title,
+                            ),
                             const SizedBox(height: 8),
                             ..._week.map((row) {
                               final isAvail = row['is_available'] == true ||
@@ -1852,6 +2296,14 @@ class _DriverScheduleDetailSheetState
                                   (row['slot_minutes'] as num?)?.toInt() ?? 60;
                               final sCap =
                                   (row['slot_capacity'] as num?)?.toInt() ?? 2;
+                              final rowShiftKey =
+                                  StaffScheduleHelper.classifyShift(
+                                row['start_time'],
+                                row['end_time'],
+                              );
+                              final rowShiftTitle =
+                                  StaffScheduleHelper.shiftTitleKey(rowShiftKey)
+                                      .tr();
 
                               return InkWell(
                                 onTap: () => _editDay(row),
@@ -1868,7 +2320,9 @@ class _DriverScheduleDetailSheetState
                                     ),
                                   ),
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 11),
+                                    horizontal: 14,
+                                    vertical: 11,
+                                  ),
                                   child: Row(
                                     children: [
                                       Icon(
@@ -1888,7 +2342,8 @@ class _DriverScheduleDetailSheetState
                                               children: [
                                                 Text(
                                                   widget.dayLabel(
-                                                      row['day_of_week']),
+                                                    row['day_of_week'],
+                                                  ),
                                                   style: AdminUi.title
                                                       .copyWith(fontSize: 13),
                                                 ),
@@ -1902,13 +2357,15 @@ class _DriverScheduleDetailSheetState
                                                     ),
                                                     decoration: BoxDecoration(
                                                       color: accent.withValues(
-                                                          alpha: 0.12),
+                                                        alpha: 0.12,
+                                                      ),
                                                       borderRadius:
                                                           BorderRadius.circular(
                                                               6),
                                                     ),
                                                     child: Text(
-                                                      'ئەمڕۆ',
+                                                      'admin_staff_schedule_today'
+                                                          .tr(),
                                                       style: TextStyle(
                                                         fontFamily: 'Rabar',
                                                         fontSize: 9.5,
@@ -1923,7 +2380,7 @@ class _DriverScheduleDetailSheetState
                                             ),
                                             if (isAvail)
                                               Text(
-                                                'نۆرە: $sMin خولەک · $sCap/کات',
+                                                '$rowShiftTitle · ${'admin_staff_schedule_slot_meta'.tr(args: ['$sMin', '$sCap'])}',
                                                 style: AdminUi.subtitle
                                                     .copyWith(fontSize: 10.5),
                                               ),
@@ -1942,8 +2399,11 @@ class _DriverScheduleDetailSheetState
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      Icon(Iconsax.edit,
-                                          size: 16, color: accent),
+                                      Icon(
+                                        Iconsax.edit,
+                                        size: 16,
+                                        color: accent,
+                                      ),
                                     ],
                                   ),
                                 ),

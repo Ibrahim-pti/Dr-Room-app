@@ -248,7 +248,7 @@ class ProviderSlotService
                 foreach (array_keys($matched) as $uid) {
                     $upcomingByDriver[$uid] = ($upcomingByDriver[$uid] ?? 0) + 1;
                     $upcomingListByDriver[$uid] ??= [];
-                    if (count($upcomingListByDriver[$uid]) < 6) {
+                    if (count($upcomingListByDriver[$uid]) < 20) {
                         $upcomingListByDriver[$uid][] = $formattedOrder;
                     }
                 }
@@ -271,8 +271,8 @@ class ProviderSlotService
 
             if ($type === 'driver') {
                 $profile = $u->driver?->resolvedFieldProfile() ?? [];
-                $shift = $profile['availability_shift'] ?? 'full_flex';
-                $workDays = $profile['work_days'] ?? 'daily';
+                $shift = ($profile['availability_shift'] ?? '') ?: 'full_flex';
+                $workDays = ($profile['work_days'] ?? '') ?: 'daily';
                 $tpl = self::driverScheduleTemplate($shift, $workDays);
                 $tplStart = substr($tpl['start_time'], 0, 5);
                 $tplEnd = substr($tpl['end_time'], 0, 5);
@@ -325,9 +325,13 @@ class ProviderSlotService
                     'active_days' => count($openRows),
                     'days_summary' => array_map(fn ($r) => [
                         'day_of_week' => $r['day_of_week'],
-                        'is_available' => $r['is_available'],
+                        'is_available' => (bool) $r['is_available'],
                         'start_time' => $r['start_time'],
                         'end_time' => $r['end_time'],
+                        'shift_key' => $r['shift_key'],
+                        'slot_minutes' => (int) $r['slot_minutes'],
+                        'slot_capacity' => (int) $r['slot_capacity'],
+                        'max_daily_orders' => (int) $r['max_daily_orders'],
                     ], $week),
                     'has_custom_schedule' => $hasCustom,
                     'upcoming_count' => (int) ($upcomingCounts->get($u->id) ?? 0),
@@ -379,19 +383,37 @@ class ProviderSlotService
         }, self::DAYS);
     }
 
+    /** Classify canonical 24h start/end bounds into a named shift key. */
+    public static function classifyShift(?string $start, ?string $end): string
+    {
+        $s = substr(trim((string) $start), 0, 5);
+        $e = substr(trim((string) $end), 0, 5);
+
+        return match ("$s-$e") {
+            '00:00-08:00' => 'night',
+            '08:00-16:00' => 'morning',
+            '16:00-00:00' => 'evening',
+            '08:00-22:00' => 'full_flex',
+            default => 'custom',
+        };
+    }
+
     private static function normalizeRow(?array $row, string $day, int $userId, string $type, ?array $driverTemplate = null): array
     {
         $d = self::DEFAULTS[$type];
         $defaultStart = $driverTemplate['start_time'] ?? $d['start_time'];
         $defaultEnd = $driverTemplate['end_time'] ?? $d['end_time'];
         $defaultAvail = $driverTemplate ? in_array($day, $driverTemplate['open_days'], true) : true;
+        $startTime = substr((string) ($row['start_time'] ?? $defaultStart), 0, 5);
+        $endTime = substr((string) ($row['end_time'] ?? $defaultEnd), 0, 5);
 
         return [
             'user_id' => $userId,
             'provider_type' => $type,
             'day_of_week' => $day,
-            'start_time' => substr((string) ($row['start_time'] ?? $defaultStart), 0, 5),
-            'end_time' => substr((string) ($row['end_time'] ?? $defaultEnd), 0, 5),
+            'start_time' => $startTime,
+            'end_time' => $endTime,
+            'shift_key' => self::classifyShift($startTime, $endTime),
             'is_available' => (bool) ($row['is_available'] ?? $defaultAvail),
             'slot_minutes' => (int) ($row['slot_minutes'] ?? $d['slot_minutes']),
             'slot_capacity' => (int) ($row['slot_capacity'] ?? $d['slot_capacity']),
@@ -721,13 +743,17 @@ class ProviderSlotService
             $patientPhone = trim((string) ($o->patient?->phone ?? ''));
         }
 
+        $scheduledLocal = self::parseLocal($o->scheduled_at);
+
         return [
             'id' => $o->id,
             'service_type' => $o->service_type,
             'is_lab' => $o->isLabService(),
             'is_nursing' => $o->isNursingService(),
             'status' => $o->status,
-            'scheduled_at' => self::parseLocal($o->scheduled_at)->format('Y-m-d H:i'),
+            'scheduled_at' => $scheduledLocal->format('Y-m-d H:i'),
+            'day_of_week' => $scheduledLocal->format('l'),
+            'date' => $scheduledLocal->toDateString(),
             'patient_name' => $patientName !== '' ? $patientName : 'نەخۆش',
             'patient_phone' => $patientPhone !== '' ? $patientPhone : null,
             'address' => $o->resolvePatientLocation()['address'] ?: null,
