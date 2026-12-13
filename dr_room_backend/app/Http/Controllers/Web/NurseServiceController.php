@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Services\NurseServiceCatalog;
 use App\Services\TranslationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -49,8 +50,9 @@ class NurseServiceController extends Controller
             ->values();
 
         $presets = self::DEFAULT_PRESETS;
+        $placeSuggestions = NurseServiceCatalog::presetOptions();
 
-        return view('nurse.services.index', compact('user', 'nurse', 'nursingCategories', 'presets'));
+        return view('nurse.services.index', compact('user', 'nurse', 'nursingCategories', 'presets', 'placeSuggestions'));
     }
 
     public function update(Request $request)
@@ -69,6 +71,10 @@ class NurseServiceController extends Controller
             'custom_services.*.name_kmr' => 'nullable|string|max:255',
             'custom_services.*.name_en' => 'nullable|string|max:255',
             'custom_services.*.name_ar' => 'nullable|string|max:255',
+            'custom_services.*.place' => 'nullable|string|max:255',
+            'custom_services.*.place_kmr' => 'nullable|string|max:255',
+            'custom_services.*.place_en' => 'nullable|string|max:255',
+            'custom_services.*.place_ar' => 'nullable|string|max:255',
             'custom_services.*.price' => 'nullable|numeric|min:0',
         ]);
 
@@ -99,12 +105,25 @@ class NurseServiceController extends Controller
                     Log::error('Nurse service translation failed: ' . $e->getMessage());
                 }
 
+                $placeFields = NurseServiceCatalog::resolvePlaceTranslations(
+                    $cs['place'] ?? null,
+                    $cs['place_kmr'] ?? null,
+                    $cs['place_ar'] ?? null,
+                    $cs['place_en'] ?? null,
+                    $nurse,
+                    true
+                );
+
                 $customServicesList[] = [
                     'category' => $category,
                     'name' => $name,
                     'name_kmr' => $nameKmr,
                     'name_en' => $nameEn,
                     'name_ar' => $nameAr,
+                    'place' => $placeFields['place_ku'],
+                    'place_kmr' => $placeFields['place_kmr'],
+                    'place_en' => $placeFields['place_en'],
+                    'place_ar' => $placeFields['place_ar'],
                     'price' => isset($cs['price']) && $cs['price'] !== '' ? (float) $cs['price'] : 0,
                 ];
             }
@@ -145,11 +164,24 @@ class NurseServiceController extends Controller
                         }
                     }
 
+                    $placeFields = NurseServiceCatalog::resolvePlaceTranslations(
+                        $cs['place'] ?? null,
+                        $cs['place_kmr'] ?? null,
+                        $cs['place_ar'] ?? null,
+                        $cs['place_en'] ?? null,
+                        Auth::user()?->nurse,
+                        true
+                    );
+
                     $translated[$idx] = [
                         'name' => $kurdish,
                         'name_kmr' => $kmr,
                         'name_en' => $en,
                         'name_ar' => $ar,
+                        'place' => $placeFields['place_ku'],
+                        'place_kmr' => $placeFields['place_kmr'],
+                        'place_en' => $placeFields['place_en'],
+                        'place_ar' => $placeFields['place_ar'],
                     ];
                 }
             }

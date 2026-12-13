@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Nurse;
 use App\Models\NurseAppointment;
+use App\Services\NurseServiceCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -123,22 +124,30 @@ class NurseApiController extends Controller
         ]);
     }
 
+    private static function detectLang(?Request $request): string
+    {
+        if (!$request) {
+            return 'ckb';
+        }
+        $hdr = strtolower($request->query('lang') ?: $request->header('Accept-Language', 'ckb'));
+        if (str_contains($hdr, 'kmr')) {
+            return 'kmr';
+        }
+        if (str_contains($hdr, 'ar')) {
+            return 'ar';
+        }
+        if (str_contains($hdr, 'en')) {
+            return 'en';
+        }
+        return 'ckb';
+    }
+
     /**
      * Format and localize a nurse record.
      */
     public function formatNurse($nurse, $request = null)
     {
-        $lang = 'ckb';
-        if ($request) {
-            $hdr = strtolower($request->query('lang') ?: $request->header('Accept-Language', 'ckb'));
-            if (str_contains($hdr, 'kmr')) {
-                $lang = 'kmr';
-            } elseif (str_contains($hdr, 'ar')) {
-                $lang = 'ar';
-            } elseif (str_contains($hdr, 'en')) {
-                $lang = 'en';
-            }
-        }
+        $lang = self::detectLang($request);
 
         $rawName = $nurse->user->name ?? '';
         $rawNameEn = $nurse->user->name_en ?? $rawName;
@@ -259,50 +268,10 @@ class NurseApiController extends Controller
         // Custom services translation
         $customServices = $nurse->custom_services ?? [];
         if (is_array($customServices)) {
-            $customServices = array_map(function ($cs) use ($lang) {
-                if (!is_array($cs)) return $cs;
-                $n = $cs['name'] ?? '';
-                $nLower = strtolower(trim($n));
-                $nKu = $cs['name_ku'] ?? ($cs['name_ckb'] ?? '');
-                $nKmr = $cs['name_kmr'] ?? '';
-                $nAr = $cs['name_ar'] ?? '';
-                $nEn = $cs['name_en'] ?? $n;
-
-                if (str_contains($nLower, 'cannula')) {
-                    $nKu = $nKu ?: 'دانانی کانیۆلا و دەرزی دەمار';
-                    $nAr = $nAr ?: 'تركيب كانيولا وريدية';
-                    $nEn = 'IV Cannula Insertion';
-                } elseif (str_contains($nLower, 'injection')) {
-                    $nKu = $nKu ?: 'لێدانی دەرزی (ماسولکە یان دەمار)';
-                    $nAr = $nAr ?: 'حقن (عضلي / وريدي)';
-                    $nEn = 'Injections (IM / IV)';
-                } elseif (str_contains($nLower, 'serum') || str_contains($nLower, 'fluid')) {
-                    $nKu = $nKu ?: 'بەستنی موغەزی (سیرۆم)';
-                    $nAr = $nAr ?: 'إعطاء مغذي ومحاليل وريدية';
-                    $nEn = 'IV Fluid Infusion';
-                } elseif (str_contains($nLower, 'dressing') || str_contains($nLower, 'wound')) {
-                    $nKu = $nKu ?: 'پاککردنەوە و پانسمانی برین';
-                    $nAr = $nAr ?: 'تضميد وتعقيم الجروح';
-                    $nEn = 'Wound Dressing & Care';
-                } elseif (str_contains($nLower, 'vitals') || str_contains($nLower, 'pressure')) {
-                    $nKu = $nKu ?: 'پێوانی پەستان، شەکرە و ئۆکسجین';
-                    $nAr = $nAr ?: 'قياس الضغط والسكر والعلامات الحيوية';
-                    $nEn = 'Vital Signs Check';
-                }
-
-                $cs['name_ku'] = $nKu ?: $n;
-                $cs['name_ckb'] = $nKu ?: $n;
-                $cs['name_kmr'] = $nKmr ?: ($nKu ?: $n);
-                $cs['name_ar'] = $nAr ?: $n;
-                $cs['name_en'] = $nEn ?: $n;
-                $cs['name'] = match ($lang) {
-                    'ar' => $cs['name_ar'],
-                    'en' => $cs['name_en'],
-                    'kmr' => $cs['name_kmr'],
-                    default => $cs['name_ku'],
-                };
-                return $cs;
-            }, $customServices);
+            $customServices = array_map(
+                fn ($cs) => is_array($cs) ? self::formatCustomServiceEntry($cs, $nurse, $lang) : $cs,
+                $customServices
+            );
         }
 
         $selectedName = match ($lang) {
@@ -470,121 +439,138 @@ class NurseApiController extends Controller
         return null;
     }
 
-    /**
-     * Get the list of available nursing services.
-     */
-    public function getServices()
+    private static function formatCustomServiceEntry(array $cs, ?Nurse $nurse, string $lang): array
     {
-        $services = [
-            [
-                'id' => 'injection',
-                'name' => 'لێدانی دەرزی (ماسولکە یان دەمار)',
-                'name_en' => 'Injections (IM / IV)',
-                'name_ar' => 'حقن (عضلي / وريدي)',
-                'description' => 'دەرزی ماسولکە، دەمار، یان ژێر پێست لە ماڵەوە',
-                'icon' => 'health',
-                'price' => 15000,
-                'duration' => '١٥ خولەک',
-                'duration_en' => '15 min',
-                'duration_ar' => '١٥ دقيقة',
-            ],
-            [
-                'id' => 'cannula',
-                'name' => 'دانانی کانیۆلا و دەرزی دەمار',
-                'name_en' => 'IV Cannula Insertion',
-                'name_ar' => 'تركيب كانيولا وريدية',
-                'description' => 'دانان و چاودێریکردنی کانیۆلای دەمار بە شێوەیەکی پڕۆفیشناڵ',
-                'icon' => 'activity',
-                'price' => 20000,
-                'duration' => '٢٠ خولەک',
-                'duration_en' => '20 min',
-                'duration_ar' => '٢٠ دقيقة',
-            ],
-            [
-                'id' => 'serum',
-                'name' => 'بەستنی موغەزی (سیرۆم)',
-                'name_en' => 'IV Fluid Infusion (Serum)',
-                'name_ar' => 'إعطاء مغذي ومحاليل وريدية',
-                'description' => 'بەستنی سیرۆم و چاودێری ڤیتامین و دەرمان بە دەمار',
-                'icon' => 'drop',
-                'price' => 20000,
-                'duration' => '٤٥ خولەک',
-                'duration_en' => '45 min',
-                'duration_ar' => '٤٥ دقيقة',
-            ],
-            [
-                'id' => 'dressing',
-                'name' => 'پاککردنەوە و پانسمانی برین',
-                'name_en' => 'Wound Cleaning & Dressing',
-                'name_ar' => 'تنظيف وتضميد الجروح',
-                'description' => 'پاککردنەوە و پێچانەوەی برین و دوای نەشتەرگەری',
-                'icon' => 'shield_tick',
-                'price' => 25000,
-                'duration' => '٣٠ خولەک',
-                'duration_en' => '30 min',
-                'duration_ar' => '٣٠ دقيقة',
-            ],
-            [
-                'id' => 'checkup',
-                'name' => 'پێوانی پەستان، شەکرە و ئۆکسجین',
-                'name_en' => 'Vital Signs Monitoring Check',
-                'name_ar' => 'فحص الضغط والسكر والأكسجين',
-                'description' => 'پشکنینی سەرەتایی، پەستانی خوێن، و چاودێری نیشانە ژیانییەکان',
-                'icon' => 'heart',
-                'price' => 10000,
-                'duration' => '١٥ خولەک',
-                'duration_en' => '15 min',
-                'duration_ar' => '١٥ دقيقة',
-            ],
-            [
-                'id' => 'catheter',
-                'name' => 'دانان یان گۆڕینی سۆندەی میز (کاسیتەر)',
-                'name_en' => 'Urinary Catheter Care',
-                'name_ar' => 'تركيب أو تبديل القسطرة البولية',
-                'description' => 'دانان و چاودێری سۆندەی میز بە شێوازێکی پزیشکی و پاکژ',
-                'icon' => 'activity',
-                'price' => 25000,
-                'duration' => '٣٠ خولەک',
-                'duration_en' => '30 min',
-                'duration_ar' => '٣٠ دقيقة',
-            ],
-            [
-                'id' => 'physiotherapy',
-                'name' => 'ڕاهێنانی فیزیۆتێراپی و چارەسەری سروشتی',
-                'name_en' => 'Physical Therapy & Rehabilitation',
-                'name_ar' => 'العلاج الطبيعي والتأهيل البدني',
-                'description' => 'ڕاهێنانی جەستەیی بۆ دوای نەشتەرگەری و جەڵتە و لاوازی ماسولکە',
-                'icon' => 'blend',
-                'price' => 35000,
-                'duration' => '٤٥ خولەک',
-                'duration_en' => '45 min',
-                'duration_ar' => '٤٥ دقيقة',
-            ],
-            [
-                'id' => 'elderly_hygiene',
-                'name' => 'چاودێری پاکوخاوێنی و خۆشوشتنی نەخۆش لە جێگە',
-                'name_en' => 'Bedbound Patient Hygiene & Bathing',
-                'name_ar' => 'العناية بالنظافة والاستحمام للمريض طريح الفراش',
-                'description' => 'خۆشوشتن و خاوێنکردنەوەی نەخۆشی بێدەسەڵات لەناو جێگە',
-                'icon' => 'scissor',
-                'price' => 30000,
-                'duration' => '٤٥ خولەک',
-                'duration_en' => '45 min',
-                'duration_ar' => '٤٥ دقيقة',
-            ],
-        ];
+        $n = $cs['name'] ?? '';
+        $nLower = strtolower(trim($n));
+        $nKu = $cs['name_ku'] ?? ($cs['name_ckb'] ?? '');
+        $nKmr = $cs['name_kmr'] ?? '';
+        $nAr = $cs['name_ar'] ?? '';
+        $nEn = $cs['name_en'] ?? $n;
 
-        // Ensure unique services by name and id
-        $uniqueServices = [];
+        if (str_contains($nLower, 'cannula')) {
+            $nKu = $nKu ?: 'دانانی کانیۆلا و دەرزی دەمار';
+            $nAr = $nAr ?: 'تركيب كانيولا وريدية';
+            $nEn = 'IV Cannula Insertion';
+        } elseif (str_contains($nLower, 'injection')) {
+            $nKu = $nKu ?: 'لێدانی دەرزی (ماسولکە یان دەمار)';
+            $nAr = $nAr ?: 'حقن (عضلي / وريدي)';
+            $nEn = 'Injections (IM / IV)';
+        } elseif (str_contains($nLower, 'serum') || str_contains($nLower, 'fluid')) {
+            $nKu = $nKu ?: 'بەستنی موغەزی (سیرۆم)';
+            $nAr = $nAr ?: 'إعطاء مغذي ومحاليل وريدية';
+            $nEn = 'IV Fluid Infusion';
+        } elseif (str_contains($nLower, 'dressing') || str_contains($nLower, 'wound')) {
+            $nKu = $nKu ?: 'پاککردنەوە و پانسمانی برین';
+            $nAr = $nAr ?: 'تضميد وتعقيم الجروح';
+            $nEn = 'Wound Dressing & Care';
+        } elseif (str_contains($nLower, 'vitals') || str_contains($nLower, 'pressure')) {
+            $nKu = $nKu ?: 'پێوانی پەستان، شەکرە و ئۆکسجین';
+            $nAr = $nAr ?: 'قياس الضغط والسكر والعلامات الحيوية';
+            $nEn = 'Vital Signs Check';
+        }
+
+        $cs['name_ku'] = $nKu ?: $n;
+        $cs['name_ckb'] = $nKu ?: $n;
+        $cs['name_kmr'] = $nKmr ?: ($nKu ?: $n);
+        $cs['name_ar'] = $nAr ?: $n;
+        $cs['name_en'] = $nEn ?: $n;
+        $cs['name'] = NurseServiceCatalog::pickByLang($cs, 'name', $lang);
+
+        $placeFields = NurseServiceCatalog::resolvePlaceTranslations(
+            $cs['place'] ?? ($cs['location'] ?? ($cs['provider_label'] ?? null)),
+            $cs['place_kmr'] ?? null,
+            $cs['place_ar'] ?? null,
+            $cs['place_en'] ?? null,
+            $nurse
+        );
+        $cs['place_ku'] = $placeFields['place_ku'];
+        $cs['place_ckb'] = $placeFields['place_ckb'];
+        $cs['place_kmr'] = $placeFields['place_kmr'];
+        $cs['place_ar'] = $placeFields['place_ar'];
+        $cs['place_en'] = $placeFields['place_en'];
+        $cs['place'] = NurseServiceCatalog::pickByLang($placeFields, 'place', $lang);
+
+        return $cs;
+    }
+
+    /**
+     * Get the list of available nursing services synced from approved nurse
+     * dashboards plus baseline catalog entries.
+     */
+    public function getServices(Request $request)
+    {
+        $lang = self::detectLang($request);
+        $services = [];
         $seenNames = [];
-        foreach ($services as $s) {
-            $normalizedName = trim(mb_strtolower($s['name']));
-            if (!isset($seenNames[$normalizedName])) {
-                $seenNames[$normalizedName] = true;
-                $uniqueServices[] = $s;
+
+        $approvedNurses = Nurse::where('is_approved', true)
+            ->with(['user:id,name,name_kmr,name_ar,name_en'])
+            ->get();
+
+        foreach ($approvedNurses as $nurse) {
+            $customList = $nurse->custom_services ?? [];
+            if (!is_array($customList)) {
+                continue;
+            }
+            foreach ($customList as $idx => $rawCs) {
+                if (!is_array($rawCs) || trim((string) ($rawCs['name'] ?? '')) === '') {
+                    continue;
+                }
+                $formatted = self::formatCustomServiceEntry($rawCs, $nurse, $lang);
+                $dedupeKey = trim(mb_strtolower($formatted['name_ku'] ?? $formatted['name']));
+                if ($dedupeKey === '' || isset($seenNames[$dedupeKey])) {
+                    continue;
+                }
+                $seenNames[$dedupeKey] = true;
+
+                $catLower = mb_strtolower((string) ($rawCs['category'] ?? '') . ' ' . ($formatted['name_en'] ?? ''));
+                $icon = 'health';
+                if (str_contains($catLower, 'cannula') || str_contains($catLower, 'کانیۆلا') || str_contains($catLower, 'catheter')) {
+                    $icon = 'activity';
+                } elseif (str_contains($catLower, 'serum') || str_contains($catLower, 'سیرۆم') || str_contains($catLower, 'fluid')) {
+                    $icon = 'drop';
+                } elseif (str_contains($catLower, 'dressing') || str_contains($catLower, 'برین') || str_contains($catLower, 'wound')) {
+                    $icon = 'shield_tick';
+                } elseif (str_contains($catLower, 'pressure') || str_contains($catLower, 'vital') || str_contains($catLower, 'پەستان')) {
+                    $icon = 'heart';
+                }
+
+                $services[] = [
+                    'id' => "nurse_{$nurse->id}_svc_{$idx}",
+                    'name' => $formatted['name'],
+                    'name_ku' => $formatted['name_ku'],
+                    'name_ckb' => $formatted['name_ckb'],
+                    'name_kmr' => $formatted['name_kmr'],
+                    'name_ar' => $formatted['name_ar'],
+                    'name_en' => $formatted['name_en'],
+                    'category' => $rawCs['category'] ?? '',
+                    'place' => $formatted['place'],
+                    'place_ku' => $formatted['place_ku'],
+                    'place_ckb' => $formatted['place_ckb'],
+                    'place_kmr' => $formatted['place_kmr'],
+                    'place_ar' => $formatted['place_ar'],
+                    'place_en' => $formatted['place_en'],
+                    'description' => $formatted['place'],
+                    'icon' => $icon,
+                    'price' => (float) ($rawCs['price'] ?? 0),
+                    'nurse_id' => $nurse->id,
+                    'nurse_name' => $nurse->user?->name ?? '',
+                    'service_type' => self::normalizeServiceType($nurse->service_type),
+                ];
             }
         }
-        $services = $uniqueServices;
+
+        foreach (NurseServiceCatalog::baselineServices() as $s) {
+            $dedupeKey = trim(mb_strtolower($s['name_ku'] ?? $s['name']));
+            if (isset($seenNames[$dedupeKey])) {
+                continue;
+            }
+            $seenNames[$dedupeKey] = true;
+            $s['name'] = NurseServiceCatalog::pickByLang($s, 'name', $lang);
+            $s['place'] = NurseServiceCatalog::pickByLang($s, 'place', $lang);
+            $services[] = $s;
+        }
 
         return response()->json([
             'success' => true,

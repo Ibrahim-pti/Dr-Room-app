@@ -939,6 +939,7 @@
   "nursing_visits": "visits",
   "nursing_visit_fee": "Visit fee:",
   "nursing_duration": "Duration:",
+  "nursing_default_place": "Independent Nurse • Home Care",
   "nursing_reviews": "reviews",
   "nursing_all_nurses": "Nurses",
   "nursing_verified_nurse": "Certified Nurse",

@@ -372,15 +372,18 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
               'name',
               fallback: cs['name']?.toString() ?? '',
             );
+            final sPlace = context.localizedField(cs, 'place');
             final sPrice = cs['price'] != null
                 ? (double.tryParse(cs['price'].toString()) ?? defaultFee)
                 : defaultFee;
             return {
               'id': 'nurse_${nurseId > 0 ? nurseId : 1}_srv_$idx',
               'name': sName.toString(),
-              'subtitle': specialty.trim().isNotEmpty
-                  ? specialty.trim()
-                  : serviceTypeLabel,
+              'subtitle': sPlace.isNotEmpty
+                  ? sPlace
+                  : (specialty.trim().isNotEmpty
+                      ? specialty.trim()
+                      : serviceTypeLabel),
               'price': sPrice,
             };
           }).toList()

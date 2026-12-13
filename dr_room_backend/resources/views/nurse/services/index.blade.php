@@ -57,6 +57,12 @@
     @endforeach
 </datalist>
 
+<datalist id="nurse-places-list">
+    @foreach(($placeSuggestions ?? []) as $placeOption)
+        <option value="{{ $placeOption }}">
+    @endforeach
+</datalist>
+
 <form id="services-form" action="{{ route('nurse.services.update') }}" method="POST" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 md:p-8 w-full">
     @csrf
     @method('PUT')
@@ -117,6 +123,28 @@
                         </button>
                     </div>
                 </div>
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center mt-3 pt-3 border-t border-slate-200/70">
+                    <div class="md:col-span-3">
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">شوێنی ئەنجامدان / جۆری پەرستار (سۆرانی)</label>
+                        <input type="text" list="nurse-places-list" name="custom_services[{{ $cIdx }}][place]" value="{{ $csRow['place'] ?? '' }}" placeholder="پەرستاری سەربەخۆ، کلینیک، ماڵەوە..."
+                            class="service-place-ku-input w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">شوێن (بادینی)</label>
+                        <input type="text" name="custom_services[{{ $cIdx }}][place_kmr]" value="{{ $csRow['place_kmr'] ?? '' }}" placeholder="پەرستارێ سەربەخۆ"
+                            class="service-place-kmr-input w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">شوێن (ئینگلیزی)</label>
+                        <input type="text" name="custom_services[{{ $cIdx }}][place_en]" value="{{ $csRow['place_en'] ?? '' }}" dir="ltr" placeholder="Independent Nurse / Clinic"
+                            class="service-place-en-input w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">شوێن (عەرەبی)</label>
+                        <input type="text" name="custom_services[{{ $cIdx }}][place_ar]" value="{{ $csRow['place_ar'] ?? '' }}" dir="rtl" placeholder="ممرض مستقل / عيادة"
+                            class="service-place-ar-input w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
+                    </div>
+                </div>
             </div>
         @endforeach
     </div>
@@ -140,7 +168,7 @@
             .replace(/>/g, '&gt;');
     }
 
-    function addCustomServiceRow(name = '', nameKmr = '', nameEn = '', nameAr = '', price = '', category = '') {
+    function addCustomServiceRow(name = '', nameKmr = '', nameEn = '', nameAr = '', price = '', category = '', place = '', placeKmr = '', placeEn = '', placeAr = '') {
         const container = document.getElementById('custom-services-container');
         if (!container) return;
 
@@ -182,6 +210,28 @@
                     <button type="button" onclick="removeCustomServiceRow(this)" class="p-2.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer" title="سڕینەوە">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                     </button>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center mt-3 pt-3 border-t border-slate-200/70">
+                <div class="md:col-span-3">
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">شوێنی ئەنجامدان / جۆری پەرستار (سۆرانی)</label>
+                    <input type="text" list="nurse-places-list" name="custom_services[${customServiceRowIdx}][place]" value="${escapeHtmlAttr(place)}" placeholder="پەرستاری سەربەخۆ، کلینیک، ماڵەوە..."
+                        class="service-place-ku-input w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">شوێن (بادینی)</label>
+                    <input type="text" name="custom_services[${customServiceRowIdx}][place_kmr]" value="${escapeHtmlAttr(placeKmr)}" placeholder="پەرستارێ سەربەخۆ"
+                        class="service-place-kmr-input w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">شوێن (ئینگلیزی)</label>
+                    <input type="text" name="custom_services[${customServiceRowIdx}][place_en]" value="${escapeHtmlAttr(placeEn)}" dir="ltr" placeholder="Independent Nurse / Clinic"
+                        class="service-place-en-input w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">شوێن (عەرەبی)</label>
+                    <input type="text" name="custom_services[${customServiceRowIdx}][place_ar]" value="${escapeHtmlAttr(placeAr)}" dir="rtl" placeholder="ممرض مستقل / عيادة"
+                        class="service-place-ar-input w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
                 </div>
             </div>
         `;
@@ -227,12 +277,20 @@
             const bInput = row.querySelector('.service-badini-input');
             const eInput = row.querySelector('.service-english-input');
             const aInput = row.querySelector('.service-arabic-input');
-            if (kInput && kInput.value.trim()) {
+            const pKuInput = row.querySelector('.service-place-ku-input');
+            const pKmrInput = row.querySelector('.service-place-kmr-input');
+            const pEnInput = row.querySelector('.service-place-en-input');
+            const pArInput = row.querySelector('.service-place-ar-input');
+            if ((kInput && kInput.value.trim()) || (pKuInput && pKuInput.value.trim())) {
                 customServicesPayload.push({
-                    name: kInput.value.trim(),
+                    name: kInput ? kInput.value.trim() : '',
                     name_kmr: bInput ? bInput.value.trim() : '',
                     name_en: eInput ? eInput.value.trim() : '',
                     name_ar: aInput ? aInput.value.trim() : '',
+                    place: pKuInput ? pKuInput.value.trim() : '',
+                    place_kmr: pKmrInput ? pKmrInput.value.trim() : '',
+                    place_en: pEnInput ? pEnInput.value.trim() : '',
+                    place_ar: pArInput ? pArInput.value.trim() : '',
                 });
             }
         });
@@ -264,7 +322,8 @@
                 let payloadIdx = 0;
                 customServiceRows.forEach(row => {
                     const kInput = row.querySelector('.service-kurdish-input');
-                    if (!kInput || !kInput.value.trim()) return;
+                    const pKuInput = row.querySelector('.service-place-ku-input');
+                    if ((!kInput || !kInput.value.trim()) && (!pKuInput || !pKuInput.value.trim())) return;
 
                     const item = json.data.custom_services_translated[payloadIdx++];
                     if (!item) return;
@@ -272,10 +331,16 @@
                     const bInput = row.querySelector('.service-badini-input');
                     const eInput = row.querySelector('.service-english-input');
                     const aInput = row.querySelector('.service-arabic-input');
+                    const pKmrInput = row.querySelector('.service-place-kmr-input');
+                    const pEnInput = row.querySelector('.service-place-en-input');
+                    const pArInput = row.querySelector('.service-place-ar-input');
 
                     if (bInput && item.name_kmr) bInput.value = item.name_kmr;
                     if (eInput && item.name_en) eInput.value = item.name_en;
                     if (aInput && item.name_ar) aInput.value = item.name_ar;
+                    if (pKmrInput && item.place_kmr) pKmrInput.value = item.place_kmr;
+                    if (pEnInput && item.place_en) pEnInput.value = item.place_en;
+                    if (pArInput && item.place_ar) pArInput.value = item.place_ar;
                 });
             }
         } catch (err) {

@@ -14,7 +14,10 @@ import 'nurse_list_screen.dart';
 
 
 class NursingHubScreen extends StatefulWidget {
-  const NursingHubScreen({super.key});
+  /// Optional preloaded price list items (primarily for widget tests).
+  final List<Map<String, dynamic>>? initialPriceList;
+
+  const NursingHubScreen({super.key, this.initialPriceList});
 
   @override
   State<NursingHubScreen> createState() => _NursingHubScreenState();
@@ -31,22 +34,59 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
   @override
   void initState() {
     super.initState();
-    _fetchDynamicData();
+    final preloadedPrices = widget.initialPriceList;
+    if (preloadedPrices != null) {
+      _nursingPriceList = preloadedPrices
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } else {
+      _fetchDynamicData();
+    }
   }
 
   // Helper method to retrieve localized string for API items
   String _getLocalized(Map<String, dynamic> item, String key) {
-    final lang = context.locale.languageCode;
-    if (lang == 'ar' && item['${key}_ar'] != null && item['${key}_ar'].toString().trim().isNotEmpty) {
-      return item['${key}_ar'].toString();
+    final lang = Localizations.localeOf(context).languageCode.toLowerCase();
+    if (lang == 'ar' &&
+        item['${key}_ar'] != null &&
+        item['${key}_ar'].toString().trim().isNotEmpty) {
+      return item['${key}_ar'].toString().trim();
     }
-    if (lang == 'en' && item['${key}_en'] != null && item['${key}_en'].toString().trim().isNotEmpty) {
-      return item['${key}_en'].toString();
+    if (lang == 'en' &&
+        item['${key}_en'] != null &&
+        item['${key}_en'].toString().trim().isNotEmpty) {
+      return item['${key}_en'].toString().trim();
     }
-    if (lang == 'ckb' && item['${key}_ku'] != null && item['${key}_ku'].toString().trim().isNotEmpty) {
-      return item['${key}_ku'].toString();
+    if (lang == 'kmr' &&
+        item['${key}_kmr'] != null &&
+        item['${key}_kmr'].toString().trim().isNotEmpty) {
+      return item['${key}_kmr'].toString().trim();
     }
-    return (item[key] ?? item['${key}_ku'] ?? item['${key}_en'] ?? '').toString();
+    if ((lang == 'ckb' || lang == 'ku') &&
+        item['${key}_ku'] != null &&
+        item['${key}_ku'].toString().trim().isNotEmpty) {
+      return item['${key}_ku'].toString().trim();
+    }
+    if ((lang == 'ckb' || lang == 'ku') &&
+        item['${key}_ckb'] != null &&
+        item['${key}_ckb'].toString().trim().isNotEmpty) {
+      return item['${key}_ckb'].toString().trim();
+    }
+    return (item[key] ?? item['${key}_ku'] ?? item['${key}_en'] ?? '')
+        .toString()
+        .trim();
+  }
+
+  String _resolveServicePlace(Map<String, dynamic> item) {
+    for (final key in ['place', 'location', 'provider_label', 'description']) {
+      final val = _getLocalized(item, key);
+      if (val.isNotEmpty) {
+        return val;
+      }
+    }
+    final cat = (item['category'] ?? '').toString().trim();
+    if (cat.isNotEmpty) return cat;
+    return 'nursing_default_place'.tr();
   }
 
   String _getStaffName(Map<String, dynamic> staff) {
@@ -141,13 +181,6 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
               color: const Color(0xFF0D9488).withValues(alpha: 0.2),
               width: 1.5,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(14.5),
@@ -267,12 +300,19 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
             dynamicServices.add({
               'id': s['id']?.toString() ?? 'nurse_svc_${dynamicServices.length}',
               'name': s['name'] ?? '',
+              'name_ku': s['name_ku'] ?? s['name'] ?? '',
+              'name_ckb': s['name_ckb'] ?? s['name'] ?? '',
+              'name_kmr': s['name_kmr'] ?? s['name'] ?? '',
               'name_en': s['name_en'] ?? s['name'] ?? '',
               'name_ar': s['name_ar'] ?? s['name'] ?? '',
               'price': price,
-              'duration': s['duration'] ?? '٢٠ خولەک',
-              'duration_en': s['duration_en'] ?? '20 min',
-              'duration_ar': s['duration_ar'] ?? '٢٠ دقيقة',
+              'category': s['category'] ?? '',
+              'place': s['place'] ?? s['location'] ?? s['provider_label'] ?? '',
+              'place_ku': s['place_ku'] ?? s['place_ckb'] ?? s['place'] ?? '',
+              'place_ckb': s['place_ckb'] ?? s['place_ku'] ?? s['place'] ?? '',
+              'place_kmr': s['place_kmr'] ?? s['place'] ?? '',
+              'place_en': s['place_en'] ?? s['place'] ?? '',
+              'place_ar': s['place_ar'] ?? s['place'] ?? '',
               'icon': icon,
               'description': s['description'] ?? '',
             });
@@ -299,9 +339,6 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
               Iconsax.heart,
               Iconsax.firstline,
             ];
-            final durations = ['١٥ خولەک', '٢٠ خولەک', '٣٠ خولەک', '٤٥ خولەک', '١ کاتژمێر'];
-            final durationsEn = ['15 min', '20 min', '30 min', '45 min', '1 hr'];
-            final durationsAr = ['١٥ دقيقة', '٢٠ دقيقة', '٣٠ دقيقة', '٤٥ دقيقة', 'ساعة'];
             final prices = [10000.0, 15000.0, 20000.0, 25000.0, 30000.0, 12000.0, 18000.0];
 
             final List<Map<String, dynamic>> dynamicServices = [];
@@ -309,19 +346,21 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
               final cat = decoded[i];
               final id = 'cat_nurse_${cat['id']}';
               final name = cat['name']?.toString() ?? '';
+              final nameKmr = cat['name_kmr']?.toString() ?? name;
               final nameEn = cat['name_en']?.toString() ?? name;
               final nameAr = cat['name_ar']?.toString() ?? name;
+              final catDesc = cat['description']?.toString().trim() ?? '';
 
               dynamicServices.add({
                 'id': id,
                 'api_id': cat['id'],
                 'name': name,
+                'name_kmr': nameKmr,
                 'name_en': nameEn,
                 'name_ar': nameAr,
                 'price': prices[i % prices.length],
-                'duration': durations[i % durations.length],
-                'duration_en': durationsEn[i % durationsEn.length],
-                'duration_ar': durationsAr[i % durationsAr.length],
+                'place': catDesc,
+                'description': catDesc,
                 'icon': icons[i % icons.length],
               });
             }
@@ -435,19 +474,6 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
     }
   }
 
-  void _toggleServiceInCart(Map<String, dynamic> service) {
-    final cart = Provider.of<CartProvider>(context, listen: false);
-    final id = service['id'].toString();
-    final isAdded = cart.items.any((i) => i.id == id);
-
-    if (isAdded) {
-      cart.removeItem(id);
-    } else {
-      _addServiceToCart(service);
-    }
-    setState(() {});
-  }
-
   void _addServiceToCart(Map<String, dynamic> service) {
     final cart = Provider.of<CartProvider>(context, listen: false);
     cart.setServiceType('nursing');
@@ -462,9 +488,7 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
       quantity: 1,
       extraData: {
         'type': 'nursing_service',
-        'duration': service['duration'],
-        'duration_en': service['duration_en'],
-        'duration_ar': service['duration_ar'],
+        'place': _resolveServicePlace(service),
       },
     ));
     setState(() {});
@@ -821,7 +845,7 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
                       decoration: InputDecoration(
                         hintText: 'nursing_search_staff'.tr(),
                         hintStyle: const TextStyle(fontFamily: 'Rabar', fontSize: 13, color: Color(0xFF94A3B8)),
-                        prefixIcon: const Icon(Iconsax.search_normal_1, size: 18, color: Color(0xFF94A3B8)),
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF94A3B8)),
                         border: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(vertical: 11),
                       ),
@@ -875,15 +899,6 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
                                             : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                                         width: isSelected ? 1.8 : 1,
                                       ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: isSelected
-                                              ? const Color(0xFF10B981).withValues(alpha: 0.12)
-                                              : Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 3),
-                                        ),
-                                      ],
                                     ),
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1116,10 +1131,16 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
         return StatefulBuilder(
           builder: (context, setModalState) {
             final filtered = _nursingPriceList.where((item) {
-              final q = query.toLowerCase();
+              final q = query.trim().toLowerCase();
+              if (q.isEmpty) return true;
               return item['name'].toString().toLowerCase().contains(q) ||
+                  (item['name_kmr'] ?? '').toString().toLowerCase().contains(q) ||
                   (item['name_en'] ?? '').toString().toLowerCase().contains(q) ||
-                  (item['name_ar'] ?? '').toString().toLowerCase().contains(q);
+                  (item['name_ar'] ?? '').toString().toLowerCase().contains(q) ||
+                  (item['place'] ?? '').toString().toLowerCase().contains(q) ||
+                  (item['place_kmr'] ?? '').toString().toLowerCase().contains(q) ||
+                  (item['place_en'] ?? '').toString().toLowerCase().contains(q) ||
+                  (item['place_ar'] ?? '').toString().toLowerCase().contains(q);
             }).toList();
 
             return Container(
@@ -1180,9 +1201,13 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
                       decoration: InputDecoration(
                         hintText: 'nursing_search_service'.tr(),
                         hintStyle: const TextStyle(fontFamily: 'Rabar', fontSize: 13, color: Color(0xFF94A3B8)),
-                        prefixIcon: const Icon(Iconsax.search_normal_1, size: 18, color: Color(0xFF94A3B8)),
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF94A3B8)),
+                        isDense: true,
+                        filled: false,
                         border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                     ),
                   ),
@@ -1202,7 +1227,7 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
                             itemBuilder: (context, idx) {
                               final item = filtered[idx];
                               final localizedName = _getLocalized(item, 'name');
-                              final localizedDuration = _getLocalized(item, 'duration');
+                              final localizedPlace = _resolveServicePlace(item);
                               final cart = Provider.of<CartProvider>(context, listen: false);
                               final serviceId = item['id'].toString();
                               final itemQty = cart.getItemQuantity(serviceId);
@@ -1229,7 +1254,7 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
                                         color: const Color(0xFFF59E0B).withValues(alpha: 0.1),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
-                                      child: Icon(item['icon'] as IconData, color: const Color(0xFFF59E0B), size: 20),
+                                      child: Icon((item['icon'] as IconData?) ?? Iconsax.health, color: const Color(0xFFF59E0B), size: 20),
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
@@ -1245,10 +1270,31 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
                                               color: isDark ? Colors.white : const Color(0xFF0F172A),
                                             ),
                                           ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            '${'nursing_duration'.tr()} $localizedDuration',
-                                            style: const TextStyle(fontFamily: 'Rabar', fontSize: 11, color: Color(0xFF64748B)),
+                                          const SizedBox(height: 4),
+                                          Row(
+                                            children: [
+                                              const Icon(
+                                                Iconsax.location,
+                                                size: 13,
+                                                color: Color(0xFF0D9488),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Expanded(
+                                                child: Text(
+                                                  localizedPlace,
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontFamily: 'Rabar',
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: isDark
+                                                        ? const Color(0xFF94A3B8)
+                                                        : const Color(0xFF475569),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ],
                                       ),
@@ -1436,7 +1482,7 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
                       decoration: InputDecoration(
                         hintText: 'nursing_search_packages'.tr(),
                         hintStyle: const TextStyle(fontFamily: 'Rabar', fontSize: 13, color: Color(0xFF94A3B8)),
-                        prefixIcon: const Icon(Iconsax.search_normal_1, size: 18, color: Color(0xFF94A3B8)),
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF94A3B8)),
                         border: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(vertical: 11),
                       ),
@@ -1470,13 +1516,6 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
                                     color: (pkg['color'] as Color).withValues(alpha: 0.35),
                                     width: 1.5,
                                   ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1810,13 +1849,6 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
                         end: Alignment.centerLeft,
                       ),
                       borderRadius: BorderRadius.circular(18),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF0D9488).withValues(alpha: 0.38),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
                     ),
                     child: Row(
                       children: [
@@ -1906,18 +1938,6 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
                     : const Color(0xFFE2E8F0),
                 width: 1.2,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: color.withValues(alpha: isDark ? 0.12 : 0.05),
-                  blurRadius: 16,
-                  offset: const Offset(0, 5),
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.02),
-                  blurRadius: 4,
-                  offset: const Offset(0, 1),
-                ),
-              ],
             ),
             child: Row(
               children: [
@@ -1961,13 +1981,6 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
                                 : Colors.white,
                             width: 2.2,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: color.withValues(alpha: 0.45),
-                              blurRadius: 5,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
                         ),
                         alignment: Alignment.center,
                         child: Text(

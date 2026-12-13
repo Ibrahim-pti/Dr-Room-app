@@ -36,10 +36,15 @@ class NurseProfileController extends Controller
             'specialties.*.name_ar' => 'nullable|string|max:255',
             'specialties.*.name_kmr' => 'nullable|string|max:255',
             'custom_services' => 'nullable|array',
+            'custom_services.*.category' => 'nullable|string|max:255',
             'custom_services.*.name' => 'nullable|string|max:255',
             'custom_services.*.name_en' => 'nullable|string|max:255',
             'custom_services.*.name_ar' => 'nullable|string|max:255',
             'custom_services.*.name_kmr' => 'nullable|string|max:255',
+            'custom_services.*.place' => 'nullable|string|max:255',
+            'custom_services.*.place_kmr' => 'nullable|string|max:255',
+            'custom_services.*.place_en' => 'nullable|string|max:255',
+            'custom_services.*.place_ar' => 'nullable|string|max:255',
             'custom_services.*.price' => 'nullable|numeric|min:0',
             'bio' => 'nullable|string',
             'bio_en' => 'nullable|string',
@@ -91,11 +96,24 @@ class NurseProfileController extends Controller
         if ($request->has('custom_services') && is_array($request->custom_services)) {
             foreach ($request->custom_services as $cs) {
                 if (!empty($cs['name'])) {
+                    $placeFields = \App\Services\NurseServiceCatalog::resolvePlaceTranslations(
+                        $cs['place'] ?? null,
+                        $cs['place_kmr'] ?? null,
+                        $cs['place_ar'] ?? null,
+                        $cs['place_en'] ?? null,
+                        \Illuminate\Support\Facades\Auth::user()?->nurse,
+                        true
+                    );
                     $customServicesList[] = [
+                        'category' => trim($cs['category'] ?? ''),
                         'name' => trim($cs['name']),
                         'name_en' => trim($cs['name_en'] ?? ''),
                         'name_ar' => trim($cs['name_ar'] ?? ''),
                         'name_kmr' => trim($cs['name_kmr'] ?? ''),
+                        'place' => $placeFields['place_ku'],
+                        'place_kmr' => $placeFields['place_kmr'],
+                        'place_en' => $placeFields['place_en'],
+                        'place_ar' => $placeFields['place_ar'],
                         'price' => !empty($cs['price']) ? (float)$cs['price'] : 0,
                     ];
                 }
@@ -321,11 +339,23 @@ class NurseProfileController extends Controller
                         if (!$ar) $ar = \App\Services\TranslationService::translate($kurdish, 'ar');
                         if (!$kmr) $kmr = \App\Services\TranslationService::translate($kurdish, 'ku');
                     }
+                    $placeFields = \App\Services\NurseServiceCatalog::resolvePlaceTranslations(
+                        $cs['place'] ?? null,
+                        $cs['place_kmr'] ?? null,
+                        $cs['place_ar'] ?? null,
+                        $cs['place_en'] ?? null,
+                        \Illuminate\Support\Facades\Auth::user()?->nurse,
+                        true
+                    );
                     $csList[$idx] = [
                         'name' => $kurdish,
                         'name_en' => $en,
                         'name_ar' => $ar,
                         'name_kmr' => $kmr,
+                        'place' => $placeFields['place_ku'],
+                        'place_kmr' => $placeFields['place_kmr'],
+                        'place_en' => $placeFields['place_en'],
+                        'place_ar' => $placeFields['place_ar'],
                     ];
                 }
                 $translations['custom_services_translated'] = $csList;

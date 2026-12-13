@@ -48,6 +48,7 @@ class NurseServicesTest extends TestCase
                         'name_kmr' => 'دانانا کانیۆلا',
                         'name_en' => 'IV Cannula',
                         'name_ar' => 'تركيب كانيولا',
+                        'place' => 'پەرستاری سەربەخۆ',
                         'price' => 15000,
                     ],
                 ],
@@ -58,7 +59,29 @@ class NurseServicesTest extends TestCase
         $this->assertCount(1, $nurse->custom_services);
         $this->assertSame('دەرزی و سیرۆم', $nurse->custom_services[0]['category']);
         $this->assertSame('دانانی کانیۆلا', $nurse->custom_services[0]['name']);
+        $this->assertSame('پەرستاری سەربەخۆ', $nurse->custom_services[0]['place']);
+        $this->assertSame('پەرستارێ سەربەخۆ', $nurse->custom_services[0]['place_kmr']);
+        $this->assertSame('Independent Nurse', $nurse->custom_services[0]['place_en']);
+        $this->assertSame('ممرض مستقل', $nurse->custom_services[0]['place_ar']);
         $this->assertSame(15000.0, (float) $nurse->custom_services[0]['price']);
+
+        // Translate endpoint translates place presets alongside service names
+        $this->actingAs($nurseUser, 'web')
+            ->postJson(route('nurse.services.translate'), [
+                'custom_services' => [
+                    [
+                        'name' => 'دانانی کانیۆلا',
+                        'name_kmr' => 'دانانا کانیۆلا',
+                        'name_en' => 'IV Cannula',
+                        'name_ar' => 'تركيب كانيولا',
+                        'place' => 'پەرستاری سەربەخۆ',
+                    ],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.custom_services_translated.0.place_kmr', 'پەرستارێ سەربەخۆ')
+            ->assertJsonPath('data.custom_services_translated.0.place_en', 'Independent Nurse')
+            ->assertJsonPath('data.custom_services_translated.0.place_ar', 'ممرض مستقل');
 
         // Updating profile must NOT wipe custom_services managed on the standalone services page
         $this->actingAs($nurseUser, 'web')
@@ -86,7 +109,7 @@ class NurseServicesTest extends TestCase
         $nurse->refresh();
         $this->assertCount(1, $nurse->custom_services);
 
-        // API continues to serve custom_services properly across languages
+        // API continues to serve custom_services properly across languages including place
         $this->withHeaders(['Accept-Language' => 'kmr'])
             ->getJson("/api/nurses/{$nurse->id}?lang=kmr")
             ->assertOk()
@@ -94,7 +117,50 @@ class NurseServicesTest extends TestCase
             ->assertJsonPath('nurse.custom_services.0.name_kmr', 'دانانا کانیۆلا')
             ->assertJsonPath('nurse.custom_services.0.name_en', 'IV Cannula')
             ->assertJsonPath('nurse.custom_services.0.name_ar', 'تركيب كانيولا')
+            ->assertJsonPath('nurse.custom_services.0.place', 'پەرستارێ سەربەخۆ')
+            ->assertJsonPath('nurse.custom_services.0.place_en', 'Independent Nurse')
             ->assertJsonPath('nurse.custom_services.0.price', 15000);
+
+        // /api/nursing/services merges dashboard services with localized place and zero duration labels
+        $clinicUser = User::create([
+            'name' => 'کلینیکی ڕۆژ',
+            'name_kmr' => 'کلینیکا ڕۆژ',
+            'name_en' => 'Roj Clinic',
+            'name_ar' => 'عيادة روج',
+            'phone' => '07504441199',
+            'role' => 'nurse',
+            'status' => 'approved',
+            'password' => Hash::make('nurse123456'),
+        ]);
+        Nurse::create([
+            'user_id' => $clinicUser->id,
+            'phone' => '07504441199',
+            'specialty' => 'Wound Care',
+            'city' => 'Erbil',
+            'service_type' => 'clinic',
+            'is_approved' => true,
+            'is_available' => true,
+            'custom_services' => [
+                [
+                    'category' => 'پانسمانی برین',
+                    'name' => 'پانسمانی تایبەت',
+                    'name_kmr' => 'پانسمانا تایبەت',
+                    'name_en' => 'Special Dressing',
+                    'name_ar' => 'تضميد خاص',
+                    'price' => 22000,
+                ],
+            ],
+        ]);
+
+        $svcsCkb = $this->getJson('/api/nursing/services?lang=ckb')->assertOk();
+        $svcsCkb->assertJsonPath('services.0.place', 'پەرستاری سەربەخۆ');
+        $svcsCkb->assertJsonPath('services.1.place', 'کلینیک • کلینیکی ڕۆژ');
+        $this->assertArrayNotHasKey('duration', $svcsCkb->json('services.0'));
+
+        $svcsEn = $this->getJson('/api/nursing/services?lang=en')->assertOk();
+        $svcsEn->assertJsonPath('services.0.place', 'Independent Nurse');
+        $svcsEn->assertJsonPath('services.1.place', 'Clinic • Roj Clinic');
+        $svcsEn->assertJsonPath('services.2.place', 'At Home • Independent Nurse');
     }
 
     public function test_nurse_appointments_and_patients_pages_render_local_baghdad_time_and_aligned_tables(): void
