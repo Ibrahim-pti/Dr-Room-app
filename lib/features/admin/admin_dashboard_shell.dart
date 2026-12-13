@@ -37,7 +37,7 @@ class _AdminDashboardShellState extends State<AdminDashboardShell> {
         _NavItem(icon: Iconsax.profile_2user, label: 'admin_health_centers'.tr(), screen: const AdminNursesScreen(isRoot: true)),
       if (AdminPermissions.can(AdminPermissions.manageProviders))
         const _NavItem(icon: Iconsax.microscope, label: 'تاقیگەکان', screen: AdminLabsScreen(isRoot: true)),
-      _NavItem(icon: Iconsax.setting_2, label: 'ڕێکخستن', screen: AdminMenuScreen()),
+      _NavItem(icon: Iconsax.setting_2, label: 'admin_menu_title'.tr(), screen: AdminMenuScreen()),
     ];
     return all;
   }

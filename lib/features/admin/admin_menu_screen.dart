@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -15,7 +16,6 @@ import 'admin_expenses_screen.dart';
 import 'admin_lab_results_screen.dart';
 import 'admin_report_settings_screen.dart';
 import 'admin_patients_screen.dart';
-import 'admin_recruitment_options_screen.dart';
 import 'admin_staff_screen.dart';
 import 'admin_activity_log_screen.dart';
 import 'admin_ui.dart';
@@ -43,9 +43,9 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
   Future<void> _logout() async {
     final confirmed = await AdminUi.confirm(
       context,
-      title: 'چوونەدەرەوە لە هەژمار',
-      message: 'ئایا دڵنیایت دەتەوێت لە هەژماری ئەدمین بچیتە دەرەوە؟',
-      confirmLabel: 'بەڵێ، چوونەدەرەوە',
+      title: 'admin_menu_logout_title'.tr(),
+      message: 'admin_menu_logout_confirm_msg'.tr(),
+      confirmLabel: 'admin_menu_logout_confirm_btn'.tr(),
     );
     if (!confirmed || !mounted) return;
 
@@ -79,28 +79,28 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
   List<Map<String, dynamic>> _visibleSections() {
     final all = [
       {
-        'sectionTitle': 'ڕێکخستنی سیستەم و قالبەکان',
+        'sectionTitle': 'admin_menu_sec_system'.tr(),
         'items': [
           {
-            'title': 'دیزاین و لۆگۆی ڕاپۆرتەکان',
+            'title': 'admin_menu_report_branding'.tr(),
             'permission': AdminPermissions.manageContent,
-            'subtitle': 'ڕێکخستنی سەرپەڕە، لۆگۆ و مۆری فەرمی ئەنجامەکان',
+            'subtitle': 'admin_menu_report_branding_sub'.tr(),
             'icon': Iconsax.document_filter,
             'color': const Color(0xFF6366F1),
             'screen': const AdminReportSettingsScreen(),
           },
           {
-            'title': 'کرێی خزمەتگوزاری',
+            'title': 'service_fee'.tr(),
             'permission': AdminPermissions.manageContent,
-            'subtitle': 'دیاریکردنی کرێی داواکارییەکان یان کردنی بە خۆڕایی',
+            'subtitle': 'admin_menu_service_fee_sub'.tr(),
             'icon': Iconsax.receipt_item,
             'color': const Color(0xFF2563EB),
             'screen': const AdminServiceFeeScreen(),
           },
           {
-            'title': 'سیستەمی کۆمیشن',
+            'title': 'admin_menu_commission'.tr(),
             'permission': AdminPermissions.viewPayments,
-            'subtitle': 'دیاریکردنی ڕێژەی قازانج و پشکی تاقیگە و پەرستار',
+            'subtitle': 'admin_menu_commission_sub'.tr(),
             'icon': Iconsax.percentage_square,
             'color': const Color(0xFF10B981),
             'screen': const AdminCommissionScreen(),
@@ -108,28 +108,28 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
         ],
       },
       {
-        'sectionTitle': 'چاودێری پشکنین و هەڵسەنگاندن',
+        'sectionTitle': 'admin_menu_sec_monitoring'.tr(),
         'items': [
           {
-            'title': 'چاودێری ئەنجامی پشکنینەکان',
+            'title': 'lab_results_monitor'.tr(),
             'permission': AdminPermissions.manageOrders,
-            'subtitle': 'دڵنیابوونەوە لە ناردنی فایلی PDF بۆ نەخۆش',
+            'subtitle': 'admin_menu_lab_results_sub'.tr(),
             'icon': Iconsax.document_text,
             'color': const Color(0xFF0284C7),
             'screen': const AdminLabResultsScreen(),
           },
           {
-            'title': 'هەڵسەنگاندن و کۆمێنتەکان',
+            'title': 'admin_menu_reviews'.tr(),
             'permission': AdminPermissions.manageReviews,
-            'subtitle': 'شاردنەوە و سڕینەوەی کۆمێنتی نەگونجاو',
+            'subtitle': 'admin_menu_reviews_sub'.tr(),
             'icon': Iconsax.star,
             'color': const Color(0xFFD97706),
             'screen': const AdminReviewsScreen(),
           },
           {
-            'title': 'فریاکەوتن و حاڵەتی لەناکاو',
+            'title': 'admin_menu_emergency'.tr(),
             'permission': AdminPermissions.manageContent,
-            'subtitle': 'بەڕێوەبردنی ژمارە و نەخۆشخانەکانی فریاکەوتن',
+            'subtitle': 'admin_menu_emergency_sub'.tr(),
             'icon': Icons.emergency,
             'color': const Color(0xFFEF4444),
             'screen': const AdminEmergencyScreen(),
@@ -137,12 +137,12 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
         ],
       },
       {
-        'sectionTitle': 'دارایی، بودجە و مەساریف',
+        'sectionTitle': 'admin_menu_sec_finance'.tr(),
         'items': [
           {
-            'title': 'بودجە و خەرجییەکان',
+            'title': 'budget_and_expenses'.tr(),
             'permission': AdminPermissions.viewPayments,
-            'subtitle': 'پۆلێنکردنی خەرجییەکان و قازانجی پوخت',
+            'subtitle': 'admin_menu_expenses_sub'.tr(),
             'icon': Iconsax.moneys,
             'color': const Color(0xFFF97316),
             'screen': const AdminExpensesScreen(),
@@ -150,45 +150,38 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
         ],
       },
       {
-        'sectionTitle': 'ئەدمین، ستاف و پاراستن',
+        'sectionTitle': 'admin_menu_sec_admin_staff'.tr(),
         'items': [
           {
-            'title': 'بەڕێوەبردنی نەخۆشەکان',
+            'title': 'admin_menu_patients'.tr(),
             'permission': AdminPermissions.manageUsers,
-            'subtitle': 'دۆسیەی پزیشکی، لۆکەیشن، بلۆککردن و نۆتیفیکەیشن',
+            'subtitle': 'admin_menu_patients_sub'.tr(),
             'icon': Iconsax.profile_2user,
             'color': const Color(0xFF0D9488),
             'screen': const AdminPatientsScreen(),
           },
           {
-            'title': 'بڕوانامە و شارەزایی تیمی گەڕۆک',
-            'permission': AdminPermissions.manageProviders,
-            'subtitle': 'زیادکردن، گۆڕین و وەرگێڕانی ئاستی خوێندن و شارەزاییەکان',
-            'icon': Iconsax.book_1,
-            'color': const Color(0xFFEA580C),
-            'screen': const AdminRecruitmentOptionsScreen(),
-          },
-          {
-            'title': 'ستاف و بەڕێوەبەران',
+            'title': 'admin_menu_staff'.tr(),
             'permission': AdminPermissions.manageStaff,
-            'subtitle': 'زیادکردنی ئەدمین و دەسەڵاتەکان',
+            'subtitle': 'admin_menu_staff_sub'.tr(),
             'icon': Iconsax.shield_security,
             'color': const Color(0xFF6366F1),
             'screen': const AdminStaffScreen(),
           },
           {
-            'title': 'تۆماری چالاکییەکان',
+            'title': 'admin_menu_activity_log'.tr(),
             'permission': AdminPermissions.viewLogs,
-            'subtitle': 'بینینی هەموو کردەوە و گۆڕانکارییەکانی ستاف',
+            'subtitle': 'admin_menu_activity_log_sub'.tr(),
             'icon': Iconsax.task,
             'color': const Color(0xFF8B5CF6),
             'screen': const AdminActivityLogScreen(),
           },
           {
-            'title': 'چوونەدەرەوە',
-            'subtitle': 'چوونەدەرەوە لە هەژماری ئەدمین',
+            'title': 'log_out'.tr(),
+            'subtitle': 'admin_menu_logout_sub'.tr(),
             'icon': Iconsax.logout,
             'color': AppColors.error,
+            'isDestructive': true,
             'action': _logout,
           },
         ],
@@ -215,8 +208,8 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
     return Scaffold(
       backgroundColor: AppColors.getBackground(context),
       appBar: AdminAppBar(
-        title: 'ڕێکخستن',
-        subtitle: 'ڕێکخستنەکانی هەژمار',
+        title: 'admin_menu_title'.tr(),
+        subtitle: 'admin_menu_subtitle'.tr(),
         icon: Iconsax.setting_2,
         iconColor: AppColors.primary,
         iconBackgroundColor: AppColors.primary.withValues(alpha: 0.1),
@@ -297,15 +290,9 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
                                           borderRadius: BorderRadius.circular(
                                             20,
                                           ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black.withValues(
-                                                alpha: 0.03,
-                                              ),
-                                              blurRadius: 10,
-                                              offset: const Offset(0, 4),
-                                            ),
-                                          ],
+                                          border: Border.all(
+                                            color: AppColors.getBorder(context),
+                                          ),
                                         ),
                                         child: Row(
                                           children: [
@@ -336,10 +323,8 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
                                                     style: TextStyle(
                                                       fontFamily: 'Rabar',
                                                       color:
-                                                          item['title'] ==
-                                                                  'چوونەدەرەوە' ||
-                                                              item['title'] ==
-                                                                  'سڕینەوەی هەژمار'
+                                                          item['isDestructive'] ==
+                                                                  true
                                                           ? AppColors.error
                                                           : AppColors.getTextTitle(
                                                               context,

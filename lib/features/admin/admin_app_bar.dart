@@ -42,13 +42,11 @@ class AdminAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       decoration: BoxDecoration(
         color: AppColors.getBackground(context),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+        border: Border(
+          bottom: BorderSide(
+            color: AppColors.getBorder(context).withValues(alpha: 0.6),
           ),
-        ],
+        ),
       ),
       child: Row(
         children: [
@@ -63,13 +61,6 @@ class AdminAppBar extends StatelessWidget implements PreferredSizeWidget {
                   color: AppColors.getSurface(context),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.getBorder(context)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.02),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
                 ),
                 child: Icon(
                   Icons.arrow_back_ios_new_rounded,
