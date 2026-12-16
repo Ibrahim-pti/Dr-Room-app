@@ -27,24 +27,45 @@ class NursingServiceTypes {
     return 'ckb';
   }
 
+  /// Normalizes Kurdish/Arabic Unicode variants so search and city filters
+  /// match consistently across keyboards (`ھ`/`ه`, `ە`, `ك`/`ک`, `ي`/`ى`/`ی`,
+  /// `ڕ`/`ر`, `ڵ`/`ل`, `ۆ`/`و`, `ێ`/`ی`, ZWNJ, and diacritics).
+  static String foldForMatch(dynamic raw) {
+    var s = (raw ?? '').toString().toLowerCase().trim();
+    if (s.isEmpty) return '';
+    s = s
+        .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u0640\u200C\u200D]'), '')
+        .replaceAll('\u06BE', 'ه') // ھ -> ه
+        .replaceAll('ك', 'ک')
+        .replaceAll('ي', 'ی')
+        .replaceAll('ى', 'ی')
+        .replaceAll('ێ', 'ی')
+        .replaceAll('ؤ', 'و')
+        .replaceAll('ۆ', 'و')
+        .replaceAll('وو', 'و')
+        .replaceAll('ڕ', 'ر')
+        .replaceAll('ڵ', 'ل')
+        .replaceAll('ە', 'ه')
+        .replaceAll('ة', 'ه')
+        .replaceAll(RegExp(r'[أإآ]'), 'ا');
+    return s.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
   /// Normalizes any backend/legacy `service_type` string to one of
   /// `home_nursing`, `clinic`, or `hospital`.
   static String normalizeServiceType(dynamic raw) {
     final val = (raw ?? '').toString().toLowerCase().trim();
-    if (val.isEmpty ||
-        val == 'home' ||
-        val == homeNursing ||
-        val.contains('home') ||
-        val.contains('ماڵ') ||
-        val.contains('مال') ||
-        val.contains('منزل')) {
-      return homeNursing;
-    }
     if (val == clinic ||
         val.contains('clinic') ||
         val.contains('کلینیک') ||
         val.contains('سەنتەر') ||
         val.contains('عياد')) {
+      if (val.contains('home') ||
+          val.contains('ماڵ') ||
+          val.contains('مال') ||
+          val.contains('منزل')) {
+        return homeNursing;
+      }
       return clinic;
     }
     if (val == hospital ||
@@ -54,7 +75,63 @@ class NursingServiceTypes {
         val.contains('مستشف')) {
       return hospital;
     }
+    if (val.isEmpty ||
+        val == 'home' ||
+        val == homeNursing ||
+        val.contains('home') ||
+        val.contains('ماڵ') ||
+        val.contains('مال') ||
+        val.contains('منزل')) {
+      return homeNursing;
+    }
     return homeNursing;
+  }
+
+  /// Extracts every canonical service type a nurse record supports.
+  static Set<String> extractServiceTypes(Map<String, dynamic> nurse) {
+    final candidates = [
+      nurse['service_type'],
+      nurse['service_type_en'],
+      nurse['service_type_ku'],
+      nurse['service_type_ckb'],
+      nurse['service_type_kmr'],
+      nurse['service_type_ar'],
+      nurse['service_type_label'],
+    ]
+        .map((v) => (v ?? '').toString().trim())
+        .where((v) => v.isNotEmpty)
+        .toList();
+
+    final raw = candidates.isNotEmpty ? candidates.first : '';
+    final lower = raw.toLowerCase();
+    final matched = <String>{};
+
+    if (lower.contains('clinic') ||
+        lower.contains('کلینیک') ||
+        lower.contains('سەنتەر') ||
+        lower.contains('عياد')) {
+      matched.add(clinic);
+    }
+    if (lower.contains('hospital') ||
+        lower.contains('نەخۆشخانە') ||
+        lower.contains('خەستەخانە') ||
+        lower.contains('مستشف')) {
+      matched.add(hospital);
+    }
+    if (raw.isEmpty ||
+        lower == 'home' ||
+        lower == homeNursing ||
+        lower.contains('home') ||
+        lower.contains('ماڵ') ||
+        lower.contains('مال') ||
+        lower.contains('منزل')) {
+      matched.add(homeNursing);
+    }
+
+    if (matched.isEmpty) {
+      matched.add(normalizeServiceType(raw));
+    }
+    return matched;
   }
 
   static String translationKey(String value) => switch (value) {
@@ -117,14 +194,21 @@ class NursingServiceTypes {
       kmr: 'هەولێر',
       ar: 'أربيل',
       en: 'Erbil',
-      aliases: ['erbil', 'hewler', 'هەولێر', 'أربيل', 'اربيل'],
+      aliases: ['erbil', 'hewler', 'هەولێر', 'هولير', 'أربيل', 'اربيل'],
     ),
     'sulaymaniyah': (
       ckb: 'سلێمانی',
       kmr: 'سلێمانی',
       ar: 'السليمانية',
       en: 'Sulaymaniyah',
-      aliases: ['sulaymaniyah', 'slemani', 'سلێمانی', 'السليمانية'],
+      aliases: [
+        'sulaymaniyah',
+        'slemani',
+        'سلێمانی',
+        'سليماني',
+        'السليمانية',
+        'سليمانية',
+      ],
     ),
     'duhok': (
       ckb: 'دهۆک',
@@ -138,14 +222,14 @@ class NursingServiceTypes {
       kmr: 'کەرکووک',
       ar: 'كركوك',
       en: 'Kirkuk',
-      aliases: ['kirkuk', 'کەرکووک', 'كركوك'],
+      aliases: ['kirkuk', 'کەرکووک', 'کەرکوک', 'كرکوک', 'كركوك'],
     ),
     'halabja': (
       ckb: 'هەڵەبجە',
       kmr: 'هەڵەبجە',
       ar: 'حلبجة',
       en: 'Halabja',
-      aliases: ['halabja', 'هەڵەبجە', 'حلبجة'],
+      aliases: ['halabja', 'هەڵەبجە', 'هەلەبجە', 'هلەبجە', 'حلبجة', 'حلبجه'],
     ),
     'zakho': (
       ckb: 'زاخۆ',
@@ -201,23 +285,47 @@ class NursingServiceTypes {
   /// Maps any localized or English city string to a stable key (`erbil`, etc.).
   static String canonicalCityKey(dynamic raw) {
     final lower = (raw ?? '').toString().toLowerCase().trim();
-    if (lower.isEmpty || lower == all || lower == 'هەمووی' || lower == 'هەمی' || lower == 'الكل') {
+    final folded = foldForMatch(raw);
+    if (folded.isEmpty ||
+        folded == all ||
+        folded == foldForMatch('هەمووی') ||
+        folded == foldForMatch('هەموو شارەکان') ||
+        folded == foldForMatch('هەمی') ||
+        folded == foldForMatch('هەمی باژێر') ||
+        folded == foldForMatch('الكل') ||
+        folded == foldForMatch('جميع المدن') ||
+        folded == foldForMatch('all cities')) {
       return all;
     }
     for (final entry in _cities.entries) {
+      if (folded == entry.key) {
+        return entry.key;
+      }
       for (final alias in entry.value.aliases) {
-        if (lower == alias || lower.contains(alias)) {
+        final foldedAlias = foldForMatch(alias);
+        if (lower == alias ||
+            lower.contains(alias) ||
+            folded == foldedAlias ||
+            folded.contains(foldedAlias)) {
           return entry.key;
         }
       }
     }
-    return lower;
+    return folded;
   }
+
+  static String allCitiesLabel({String localeCode = 'ckb'}) =>
+      switch (_normLocale(localeCode)) {
+        'kmr' => 'هەمی باژێر',
+        'ar' => 'جميع المدن',
+        'en' => 'All Cities',
+        _ => 'هەموو شارەکان',
+      };
 
   static String cityDisplayName(dynamic raw, {String localeCode = 'ckb'}) {
     final lang = _normLocale(localeCode);
     final key = canonicalCityKey(raw);
-    if (key == all) return label(all, localeCode: lang);
+    if (key == all) return allCitiesLabel(localeCode: lang);
     final found = _cities[key];
     if (found != null) {
       return switch (lang) {
@@ -230,12 +338,27 @@ class NursingServiceTypes {
     return (raw ?? '').toString();
   }
 
+  static String _firstNonEmptyCity(Map<String, dynamic> n) {
+    for (final candidate in [
+      n['city'],
+      n['city_ku'],
+      n['city_ckb'],
+      n['city_kmr'],
+      n['city_ar'],
+      n['city_en'],
+    ]) {
+      final str = (candidate ?? '').toString().trim();
+      if (str.isNotEmpty) return str;
+    }
+    return '';
+  }
+
   /// Extracts unique canonical city keys from a nurse list, preserving `all` first.
   static List<String> extractCityKeys(List<Map<String, dynamic>> nurses) {
     final seen = <String>{};
     final result = <String>[all];
     for (final n in nurses) {
-      final raw = (n['city'] ?? n['city_en'] ?? n['city_ku'] ?? '').toString().trim();
+      final raw = _firstNonEmptyCity(n);
       if (raw.isEmpty) continue;
       final key = canonicalCityKey(raw);
       if (key != all && seen.add(key)) {
@@ -251,17 +374,22 @@ class NursingServiceTypes {
     String selectedServiceType = all,
     String selectedCity = all,
   }) {
-    final q = query.toLowerCase().trim();
+    final q = foldForMatch(query);
     final targetCity = canonicalCityKey(selectedCity);
-    final targetType = selectedServiceType.toLowerCase().trim();
+    final rawTargetType = selectedServiceType.toLowerCase().trim();
+    final isAllType = rawTargetType.isEmpty ||
+        rawTargetType == all ||
+        rawTargetType == 'هەمووی' ||
+        rawTargetType == 'هەمی' ||
+        rawTargetType == 'الكل';
+    final wantedType = isAllType ? all : normalizeServiceType(rawTargetType);
 
     return nurses.where((n) {
       final userObj = n['user'] is Map ? n['user'] as Map : const {};
+      final types = extractServiceTypes(n);
       final normalizedType = normalizeServiceType(n['service_type']);
 
-      final matchesType = targetType.isEmpty ||
-          targetType == all ||
-          normalizedType == normalizeServiceType(targetType);
+      final matchesType = isAllType || types.contains(wantedType);
 
       if (!matchesType) return false;
 
@@ -269,12 +397,13 @@ class NursingServiceTypes {
         final cityCandidates = [
           n['city'],
           n['city_ku'],
+          n['city_ckb'],
           n['city_kmr'],
           n['city_ar'],
           n['city_en'],
         ];
         final matchedCity = cityCandidates.any(
-          (c) => canonicalCityKey(c) == targetCity,
+          (c) => c != null && c.toString().trim().isNotEmpty && canonicalCityKey(c) == targetCity,
         );
         if (!matchedCity) return false;
       }
@@ -302,11 +431,13 @@ class NursingServiceTypes {
           n['specialty_en'],
           n['city'],
           n['city_ku'],
+          n['city_ckb'],
           n['city_kmr'],
           n['city_ar'],
           n['city_en'],
           n['address'],
           n['address_ku'],
+          n['address_ckb'],
           n['address_kmr'],
           n['address_ar'],
           n['address_en'],
@@ -314,6 +445,18 @@ class NursingServiceTypes {
           label(normalizedType, localeCode: 'kmr'),
           label(normalizedType, localeCode: 'ar'),
           label(normalizedType, localeCode: 'en'),
+          ...(() {
+            final cKey = canonicalCityKey(_firstNonEmptyCity(n));
+            final entry = _cities[cKey];
+            if (entry == null) return const <String>[];
+            return <String>[
+              entry.ckb,
+              entry.kmr,
+              entry.ar,
+              entry.en,
+              ...entry.aliases,
+            ];
+          })(),
         ].map((v) => (v ?? '').toString()),
       ];
 
@@ -328,12 +471,17 @@ class NursingServiceTypes {
               (cs['name_kmr'] ?? '').toString(),
               (cs['name_ar'] ?? '').toString(),
               (cs['name_en'] ?? '').toString(),
+              (cs['place'] ?? '').toString(),
+              (cs['place_ku'] ?? '').toString(),
+              (cs['place_kmr'] ?? '').toString(),
+              (cs['place_ar'] ?? '').toString(),
+              (cs['place_en'] ?? '').toString(),
             ]);
           }
         }
       }
 
-      final haystack = searchableParts.join(' ').toLowerCase();
+      final haystack = foldForMatch(searchableParts.join(' '));
       return haystack.contains(q);
     }).toList();
   }

@@ -89,6 +89,18 @@ class NursePortalServiceTypeTest extends TestCase
         $homeKmr = $this->getJson('/api/nurses?service_type=home_nursing&lang=kmr')->assertOk();
         $homeKmr->assertJsonPath('nurses.0.name', 'سارا بادینی');
         $homeKmr->assertJsonPath('nurses.0.service_type_label', 'پەرستاریا مالێ');
+
+        // Localized city filtering matches DB English canonical city names
+        $erbilKurdish = $this->getJson('/api/nurses?city=' . urlencode('هەولێر'))->assertOk();
+        $this->assertCount(2, $erbilKurdish->json('nurses'));
+
+        $duhokClinic = $this->getJson('/api/nurses?city=' . urlencode('دهوك') . '&service_type=clinic')->assertOk();
+        $this->assertCount(1, $duhokClinic->json('nurses'));
+        $duhokClinic->assertJsonPath('nurses.0.service_type', 'clinic');
+
+        // "All Cities" aliases do not constrain the query
+        $allCities = $this->getJson('/api/nurses?city=' . urlencode('هەموو شارەکان'))->assertOk();
+        $this->assertCount(4, $allCities->json('nurses'));
     }
 
     public function test_nurse_portal_profile_update_persists_valid_service_type_and_rejects_invalid(): void

@@ -23,9 +23,23 @@ class NurseApiController extends Controller
             $query->where('specialty', 'like', '%' . $request->specialty . '%');
         }
 
-        // Filter by city
-        if ($request->has('city') && $request->city) {
-            $query->where('city', $request->city);
+        // Filter by city across localized variants (e.g. "هەولێر" matches "Erbil")
+        if ($request->filled('city')) {
+            $rawCity = trim((string) $request->city);
+            $lowerCity = mb_strtolower($rawCity);
+            if (!in_array($lowerCity, ['all', 'هەمووی', 'هەموو شارەکان', 'هەمی', 'الكل', 'جميع المدن'], true)) {
+                $cityEntry = self::findCityEntry($rawCity, self::cityTranslationsMap());
+                if ($cityEntry !== null) {
+                    $variants = array_values(array_unique(array_map(
+                        static fn (string $v): string => mb_strtolower(trim($v)),
+                        array_values($cityEntry)
+                    )));
+                    $placeholders = implode(', ', array_fill(0, count($variants), '?'));
+                    $query->whereRaw("LOWER(TRIM(city)) IN ({$placeholders})", $variants);
+                } else {
+                    $query->whereRaw('LOWER(TRIM(city)) = ?', [$lowerCity]);
+                }
+            }
         }
 
         // Filter by service_type (home_nursing, clinic, hospital)

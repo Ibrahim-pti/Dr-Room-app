@@ -7,6 +7,7 @@ import 'package:dr_room/features/nursing/nursing_service_types.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 
 void main() {
   group('NursingServiceTypes', () {
@@ -208,5 +209,157 @@ void main() {
         expect(deco.boxShadow == null || deco.boxShadow!.isEmpty, isTrue);
       }
     }
+  });
+
+  test('normalizes Kurdish/Arabic Unicode variants, empty city fields, and compound service types', () {
+    final mixedNurses = <Map<String, dynamic>>[
+      {
+        'id': 1,
+        'name': 'شۆڕش کوید',
+        'city': '',
+        'city_en': 'Erbil',
+        'service_type': 'clinic',
+      },
+      {
+        'id': 2,
+        'name': 'پەرستاری کەرکوک',
+        'city': 'کەرکوک',
+        'service_type': 'ماڵەوە و کلینیک',
+      },
+      {
+        'id': 3,
+        'name': 'سەنتەری هەلەبجە',
+        'city': 'ھەولێر', // Arabic ھ variant
+        'service_type': 'hospital',
+      },
+    ];
+
+    expect(
+      NursingServiceTypes.extractCityKeys(mixedNurses),
+      ['all', 'erbil', 'kirkuk'],
+    );
+    expect(
+      NursingServiceTypes.cityDisplayName('all', localeCode: 'ckb'),
+      'هەموو شارەکان',
+    );
+    expect(
+      NursingServiceTypes.cityDisplayName('all', localeCode: 'en'),
+      'All Cities',
+    );
+    // Compound 'ماڵەوە و کلینیک' matches both home_nursing & clinic
+    expect(
+      NursingServiceTypes.filterNurses(
+        mixedNurses,
+        selectedServiceType: NursingServiceTypes.clinic,
+      ).map((e) => e['id']),
+      [1, 2],
+    );
+    expect(
+      NursingServiceTypes.filterNurses(
+        mixedNurses,
+        selectedServiceType: NursingServiceTypes.homeNursing,
+      ).map((e) => e['id']),
+      [2],
+    );
+    // Keyboard variants match Erbil & Kirkuk
+    expect(
+      NursingServiceTypes.filterNurses(
+        mixedNurses,
+        selectedCity: 'هه‌ولێر', // ZWNJ variant
+      ).map((e) => e['id']),
+      [1, 3],
+    );
+    expect(
+      NursingServiceTypes.filterNurses(
+        mixedNurses,
+        query: 'كركوك', // Arabic ك variant
+      ).map((e) => e['id']),
+      [2],
+    );
+  });
+
+  testWidgets('NurseListScreen filter modal filters accurately by service type and city without shadows', (
+    tester,
+  ) async {
+    final sampleNurses = <Map<String, dynamic>>[
+      {
+        'id': 1,
+        'name': 'شۆڕش کوید',
+        'specialty': 'کلینیک',
+        'city': 'Erbil',
+        'service_type': 'clinic',
+        'is_available': true,
+        'rating': 4.8,
+      },
+      {
+        'id': 2,
+        'name': 'پەرستار سارا',
+        'specialty': 'چاودێری گشتی',
+        'city': 'Duhok',
+        'service_type': 'home_nursing',
+        'is_available': true,
+        'rating': 4.9,
+      },
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ckb'),
+        supportedLocales: const [Locale('ckb'), Locale('en')],
+        localizationsDelegates: const [
+          CkbMaterialLocalizations(),
+          CkbWidgetLocalizations(),
+          CkbCupertinoLocalizations(),
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        builder: (context, child) {
+          final mq = MediaQuery.of(context);
+          return MediaQuery(
+            data: mq.copyWith(
+              padding: const EdgeInsets.only(top: 24, bottom: 48),
+              viewPadding: const EdgeInsets.only(top: 24, bottom: 48),
+            ),
+            child: child!,
+          );
+        },
+        home: NurseListScreen(initialNurses: sampleNurses),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('شۆڕش کوید'), findsOneWidget);
+    expect(find.text('پەرستار سارا'), findsOneWidget);
+
+    // Open filter modal
+    await tester.tap(find.byIcon(Iconsax.setting_4));
+    await tester.pumpAndSettle();
+
+    // Verify city "All" label says "هەموو شارەکان" (not "هەمووی")
+    expect(find.text('هەموو شارەکان'), findsOneWidget);
+
+    // Select Duhok + clinic inside modal -> yields empty state with reset button
+    await tester.tap(find.text('دهۆک').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('کلینیک').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('apply_filter'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('شۆڕش کوید'), findsNothing);
+    expect(find.text('پەرستار سارا'), findsNothing);
+    expect(find.text('nursing_empty_results'), findsOneWidget);
+    expect(find.text('reset_filter'), findsAtLeastNWidgets(1));
+
+    // Tap active reset chip -> restores both nurses
+    await tester.tap(find.text('reset_filter').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('شۆڕش کوید'), findsOneWidget);
+    expect(find.text('پەرستار سارا'), findsOneWidget);
+
+    // Verify list clears Android 48dp navbar + 16dp extra
+    final list = tester.widget<ListView>(find.byType(ListView).last);
+    final pad = list.padding!.resolve(TextDirection.rtl);
+    expect(pad.bottom, greaterThanOrEqualTo(64.0));
   });
 }
