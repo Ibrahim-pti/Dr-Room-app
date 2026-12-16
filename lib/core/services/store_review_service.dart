@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/dr_room_fonts.dart';
@@ -46,7 +47,7 @@ class StoreReviewService {
               ),
               const SizedBox(height: 16),
               Text(
-                'ئایا لە ئەزموونی دکتۆر ڕووم ڕازیت؟',
+                'rate_app_title'.tr(),
                 style: DrRoomFonts.primary(
                   fontSize: 16.5,
                   fontWeight: FontWeight.bold,
@@ -56,7 +57,7 @@ class StoreReviewService {
               ),
               const SizedBox(height: 6),
               Text(
-                'هەڵسەنگاندنەکەت لە پلەی ستۆر و ئەپ ستۆر هاوکارمان دەبێت بۆ باشترکردنی خزمەتگوزارییە تەندروستییەکان.',
+                'rate_app_subtitle'.tr(),
                 style: DrRoomFonts.primary(
                   fontSize: 12.5,
                   color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
@@ -90,7 +91,7 @@ class StoreReviewService {
                     elevation: 0,
                   ),
                   child: Text(
-                    'هەڵسەنگاندن لە ستۆر (Rate on Store)',
+                    'rate_on_store_btn'.tr(),
                     style: DrRoomFonts.primary(fontSize: 13.5, fontWeight: FontWeight.bold, color: Colors.white),
                   ),
                 ),

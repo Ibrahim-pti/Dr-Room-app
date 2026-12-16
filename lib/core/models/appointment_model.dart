@@ -16,12 +16,15 @@ class Doctor {
   final int id;
   final int userId;
   final String name;
+  final String? nameKmr;
   final String? nameEn;
   final String? nameAr;
   final String specialty;
+  final String? specialtyKmr;
   final String? specialtyEn;
   final String? specialtyAr;
   final String bio;
+  final String? bioKmr;
   final String? bioEn;
   final String? bioAr;
   final double rating;
@@ -38,12 +41,15 @@ class Doctor {
     required this.id,
     required this.userId,
     required this.name,
+    this.nameKmr,
     this.nameEn,
     this.nameAr,
     required this.specialty,
+    this.specialtyKmr,
     this.specialtyEn,
     this.specialtyAr,
     required this.bio,
+    this.bioKmr,
     this.bioEn,
     this.bioAr,
     required this.rating,
@@ -61,12 +67,15 @@ class Doctor {
       id: _asInt(json['id']),
       userId: _asInt(json['user_id']),
       name: (user?['name'] ?? json['name'] ?? '') as String,
+      nameKmr: (user?['name_kmr'] ?? json['name_kmr']) as String?,
       nameEn: (user?['name_en'] ?? json['name_en']) as String?,
       nameAr: (user?['name_ar'] ?? json['name_ar']) as String?,
       specialty: (json['specialty'] ?? '') as String,
+      specialtyKmr: json['specialty_kmr'] as String?,
       specialtyEn: json['specialty_en'] as String?,
       specialtyAr: json['specialty_ar'] as String?,
       bio: (json['bio'] ?? '') as String,
+      bioKmr: json['bio_kmr'] as String?,
       bioEn: json['bio_en'] as String?,
       bioAr: json['bio_ar'] as String?,
       rating: _asDouble(json['rating']),
@@ -83,12 +92,15 @@ class Doctor {
     'id': id,
     'user_id': userId,
     'name': name,
+    'name_kmr': nameKmr,
     'name_en': nameEn,
     'name_ar': nameAr,
     'specialty': specialty,
+    'specialty_kmr': specialtyKmr,
     'specialty_en': specialtyEn,
     'specialty_ar': specialtyAr,
     'bio': bio,
+    'bio_kmr': bioKmr,
     'bio_en': bioEn,
     'bio_ar': bioAr,
     'rating': rating,
@@ -103,6 +115,7 @@ class Doctor {
   /// Localized name based on active locale
   String localizedName(BuildContext context) {
     final lang = Localizations.localeOf(context).languageCode.toLowerCase();
+    if (lang == 'kmr' && nameKmr != null && nameKmr!.trim().isNotEmpty) return nameKmr!.trim();
     if (lang == 'en' && nameEn != null && nameEn!.trim().isNotEmpty) return nameEn!.trim();
     if (lang == 'ar' && nameAr != null && nameAr!.trim().isNotEmpty) return nameAr!.trim();
     return name;
@@ -111,6 +124,7 @@ class Doctor {
   /// Localized specialty based on active locale
   String localizedSpecialty(BuildContext context) {
     final lang = Localizations.localeOf(context).languageCode.toLowerCase();
+    if (lang == 'kmr' && specialtyKmr != null && specialtyKmr!.trim().isNotEmpty) return specialtyKmr!.trim();
     if (lang == 'en' && specialtyEn != null && specialtyEn!.trim().isNotEmpty) return specialtyEn!.trim();
     if (lang == 'ar' && specialtyAr != null && specialtyAr!.trim().isNotEmpty) return specialtyAr!.trim();
     return specialty;
@@ -119,6 +133,7 @@ class Doctor {
   /// Localized bio based on active locale
   String localizedBio(BuildContext context) {
     final lang = Localizations.localeOf(context).languageCode.toLowerCase();
+    if (lang == 'kmr' && bioKmr != null && bioKmr!.trim().isNotEmpty) return bioKmr!.trim();
     if (lang == 'en' && bioEn != null && bioEn!.trim().isNotEmpty) return bioEn!.trim();
     if (lang == 'ar' && bioAr != null && bioAr!.trim().isNotEmpty) return bioAr!.trim();
     return bio;
@@ -150,7 +165,13 @@ class Appointment {
 
   /// Present when the API eager-loads `doctor.user`.
   final String doctorName;
+  final String? doctorNameKmr;
+  final String? doctorNameAr;
+  final String? doctorNameEn;
   final String doctorSpecialty;
+  final String? doctorSpecialtyKmr;
+  final String? doctorSpecialtyAr;
+  final String? doctorSpecialtyEn;
   final String? doctorImagePath;
 
   const Appointment({
@@ -163,12 +184,19 @@ class Appointment {
     this.notes,
     required this.status,
     required this.doctorName,
+    this.doctorNameKmr,
+    this.doctorNameAr,
+    this.doctorNameEn,
     required this.doctorSpecialty,
+    this.doctorSpecialtyKmr,
+    this.doctorSpecialtyAr,
+    this.doctorSpecialtyEn,
     this.doctorImagePath,
   });
 
   factory Appointment.fromJson(Map<String, dynamic> json) {
     final doctor = json['doctor'] as Map<String, dynamic>?;
+    final docUser = doctor?['user'] as Map<String, dynamic>?;
 
     return Appointment(
       id: _asInt(json['id']),
@@ -179,10 +207,32 @@ class Appointment {
       type: AppointmentType.fromApi(json['type'] as String?),
       notes: json['notes'] as String?,
       status: AppointmentStatus.fromApi(json['status'] as String?),
-      doctorName: (doctor?['user']?['name'] ?? '') as String,
+      doctorName: (docUser?['name'] ?? doctor?['name'] ?? '') as String,
+      doctorNameKmr: (docUser?['name_kmr'] ?? doctor?['name_kmr']) as String?,
+      doctorNameAr: (docUser?['name_ar'] ?? doctor?['name_ar']) as String?,
+      doctorNameEn: (docUser?['name_en'] ?? doctor?['name_en']) as String?,
       doctorSpecialty: (doctor?['specialty'] ?? '') as String,
+      doctorSpecialtyKmr: doctor?['specialty_kmr'] as String?,
+      doctorSpecialtyAr: doctor?['specialty_ar'] as String?,
+      doctorSpecialtyEn: doctor?['specialty_en'] as String?,
       doctorImagePath: doctor?['image_path'] as String?,
     );
+  }
+
+  String localizedDoctorName(BuildContext context) {
+    final lang = Localizations.localeOf(context).languageCode.toLowerCase();
+    if (lang == 'kmr' && doctorNameKmr != null && doctorNameKmr!.trim().isNotEmpty) return doctorNameKmr!.trim();
+    if (lang == 'ar' && doctorNameAr != null && doctorNameAr!.trim().isNotEmpty) return doctorNameAr!.trim();
+    if (lang == 'en' && doctorNameEn != null && doctorNameEn!.trim().isNotEmpty) return doctorNameEn!.trim();
+    return doctorName;
+  }
+
+  String localizedDoctorSpecialty(BuildContext context) {
+    final lang = Localizations.localeOf(context).languageCode.toLowerCase();
+    if (lang == 'kmr' && doctorSpecialtyKmr != null && doctorSpecialtyKmr!.trim().isNotEmpty) return doctorSpecialtyKmr!.trim();
+    if (lang == 'ar' && doctorSpecialtyAr != null && doctorSpecialtyAr!.trim().isNotEmpty) return doctorSpecialtyAr!.trim();
+    if (lang == 'en' && doctorSpecialtyEn != null && doctorSpecialtyEn!.trim().isNotEmpty) return doctorSpecialtyEn!.trim();
+    return doctorSpecialty;
   }
 
   Map<String, dynamic> toJson() => {
@@ -219,9 +269,9 @@ class Appointment {
   String formattedDateTimeFor(String localeCode) =>
       '${formattedDateFor(localeCode)} • ${formattedTimeFor(localeCode)}';
 
-  String get formattedDate => formattedDateFor('ckb');
-  String get formattedTime => formattedTimeFor('ckb');
-  String get formattedDateTime => formattedDateTimeFor('ckb');
+  String get formattedDate => formattedDateFor(ApiClient.activeLocale);
+  String get formattedTime => formattedTimeFor(ApiClient.activeLocale);
+  String get formattedDateTime => formattedDateTimeFor(ApiClient.activeLocale);
   String get formattedFee => Currency.format(fee);
 
   bool get isUpcoming => appointmentDate.isAfter(DateTime.now());
@@ -254,6 +304,22 @@ enum AppointmentType {
     AppointmentType.inPerson => 'سەردانی نۆرینگە',
     AppointmentType.online => 'ڕاوێژی ئۆنلاین',
   };
+
+  String localizedName(BuildContext context) {
+    final lang = Localizations.localeOf(context).languageCode.toLowerCase();
+    return switch (lang) {
+      'en' => displayName,
+      'ar' => switch (this) {
+        AppointmentType.inPerson => 'زيارة العيادة',
+        AppointmentType.online => 'استشارة عبر الإنترنت',
+      },
+      'kmr' => switch (this) {
+        AppointmentType.inPerson => 'سەرەدانا نۆڕینگەهێ',
+        AppointmentType.online => 'ڕاوێژا ئۆنلاین',
+      },
+      _ => kurdiName,
+    };
+  }
 }
 
 /// `appointments.status` — the API validates
@@ -284,6 +350,26 @@ enum AppointmentStatus {
     AppointmentStatus.cancelled => 'هەڵوەشاوە',
     AppointmentStatus.completed => 'تەواوکراو',
   };
+
+  String localizedName(BuildContext context) {
+    final lang = Localizations.localeOf(context).languageCode.toLowerCase();
+    return switch (lang) {
+      'en' => displayName,
+      'ar' => switch (this) {
+        AppointmentStatus.pending => 'قيد الانتظار',
+        AppointmentStatus.confirmed => 'مؤكد',
+        AppointmentStatus.cancelled => 'ملغي',
+        AppointmentStatus.completed => 'مكتمل',
+      },
+      'kmr' => switch (this) {
+        AppointmentStatus.pending => 'ل هێڤیێ',
+        AppointmentStatus.confirmed => 'پەسەندکری',
+        AppointmentStatus.cancelled => 'هەڵوەشاندی',
+        AppointmentStatus.completed => 'تمام بوو',
+      },
+      _ => kurdiName,
+    };
+  }
 
   Color get color => switch (this) {
     AppointmentStatus.pending => const Color(0xFFF39C12),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../utils/api_client.dart';
@@ -14,8 +15,8 @@ class AppVersionService {
         final data = jsonDecode(response.body);
         final latestVersion = data['latest_version']?.toString() ?? '1.0.0';
         final isForceUpdate = data['force_update'] == true;
-        final updateTitle = data['update_title']?.toString() ?? 'وەشانی نوێ بەردەستە';
-        final updateMessage = data['update_message']?.toString() ?? 'تکایە ئەپەکە نوێبکەرەوە.';
+        final updateTitle = data['update_title']?.toString() ?? 'app_update_default_title'.tr();
+        final updateMessage = data['update_message']?.toString() ?? 'app_update_default_msg'.tr();
         final androidUrl = data['android_store_url']?.toString() ?? '';
         final iosUrl = data['ios_store_url']?.toString() ?? '';
 
@@ -120,7 +121,7 @@ class AppVersionService {
                       elevation: 0,
                     ),
                     child: Text(
-                      'نوێکردنەوە لە ستۆر (Update Now)',
+                      'app_update_now'.tr(),
                       style: DrRoomFonts.primary(fontSize: 13.5, fontWeight: FontWeight.bold, color: Colors.white),
                     ),
                   ),
@@ -130,7 +131,7 @@ class AppVersionService {
                   TextButton(
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
-                      'دواتر (Later)',
+                      'dd_later'.tr(),
                       style: DrRoomFonts.primary(
                         fontSize: 12.5,
                         color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),

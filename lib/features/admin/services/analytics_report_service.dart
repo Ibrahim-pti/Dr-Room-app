@@ -10,9 +10,20 @@ import '../../../core/utils/api_client.dart';
 /// endpoints when running against an older backend deployment.
 class AnalyticsReportService {
   static _RawSystemSnapshot? _cachedSnapshot;
+  static String? _cachedSnapshotLocale;
 
   static void clearCache() {
     _cachedSnapshot = null;
+    _cachedSnapshotLocale = null;
+  }
+
+  static String _loc(String ckb, String kmr, String ar, String en) {
+    return switch (ApiClient.activeLocale) {
+      'kmr' => kmr,
+      'ar' => ar,
+      'en' => en,
+      _ => ckb,
+    };
   }
 
   static Future<Map<String, dynamic>> loadReport({
@@ -48,8 +59,13 @@ class AnalyticsReportService {
     }
 
     // 2. Client-side complete aggregation across live admin endpoints
+    final activeLoc = ApiClient.activeLocale;
+    if (_cachedSnapshotLocale != activeLoc) {
+      _cachedSnapshot = null;
+    }
     final snapshot = _cachedSnapshot ?? await _fetchRawSnapshot();
     _cachedSnapshot = snapshot;
+    _cachedSnapshotLocale = activeLoc;
 
     return _compileFromSnapshot(
       snapshot,
@@ -338,10 +354,10 @@ class AnalyticsReportService {
         ? s.orders
         : s.orders.where((o) => _orderMonth(o) == effectiveMonth).toList();
 
-    const serviceLabels = {
-      'lab': 'پشکنینی تاقیگە',
-      'nursing': 'پەرستاری ماڵەوە',
-      'other': 'خزمەتگوزاری تر',
+    final serviceLabels = {
+      'lab': _loc('پشکنینی تاقیگە', 'پشکنینا تاقیگەهێ', 'فحوصات المختبر', 'Lab Tests'),
+      'nursing': _loc('پەرستاری ماڵەوە', 'پەرستاریا مالێ', 'التمريض المنزلي', 'Home Nursing'),
+      'other': _loc('خزمەتگوزاری تر', 'خزمەتگوزارییا دی', 'خدمات أخرى', 'Other Services'),
     };
     final List<Map<String, dynamic>> serviceBreakdown = [];
     for (final entry in serviceLabels.entries) {
@@ -359,9 +375,9 @@ class AnalyticsReportService {
 
     // Status breakdown
     final statusBreakdown = [
-      {'key': 'completed', 'label': 'تەواوکراو', 'count': summary['completed_orders']},
-      {'key': 'active', 'label': 'چالاک / چاوەڕوان', 'count': summary['active_orders']},
-      {'key': 'cancelled', 'label': 'هەڵوەشاوە', 'count': summary['cancelled_orders']},
+      {'key': 'completed', 'label': _loc('تەواوکراو', 'تمام بوو', 'مكتمل', 'Completed'), 'count': summary['completed_orders']},
+      {'key': 'active', 'label': _loc('چالاک / چاوەڕوان', 'چالاک / ل هێڤیێ', 'نشط / قيد الانتظار', 'Active / Pending'), 'count': summary['active_orders']},
+      {'key': 'cancelled', 'label': _loc('هەڵوەشاوە', 'هەڵوەشاندی', 'ملغي', 'Cancelled'), 'count': summary['cancelled_orders']},
     ];
 
     // Top requested services / lab tests from completed orders in period
@@ -372,9 +388,9 @@ class AnalyticsReportService {
       final items = (o['items'] is List) ? (o['items'] as List) : const [];
       if (items.isEmpty) {
         final fallbackName = switch (svc) {
-          'lab' => 'پشکنینی تاقیگە',
-          'nursing' => 'خزمەتگوزاری پەرستاری',
-          _ => 'خزمەتگوزاری گشتی',
+          'lab' => _loc('پشکنینی تاقیگە', 'پشکنینا تاقیگەهێ', 'فحص مختبري', 'Lab Test'),
+          'nursing' => _loc('خزمەتگوزاری پەرستاری', 'خزمەتگوزارییا پەرستاریێ', 'خدمة التمريض', 'Nursing Service'),
+          _ => _loc('خزمەتگوزاری گشتی', 'خزمەتگوزارییا گشتی', 'خدمة عامة', 'General Service'),
         };
         final entry = itemAgg.putIfAbsent(
           fallbackName,
@@ -386,7 +402,9 @@ class AnalyticsReportService {
         for (final raw in items) {
           if (raw is! Map) continue;
           final rawName = (raw['item_name'] ?? '').toString().trim();
-          final name = rawName.isNotEmpty ? rawName : 'خزمەتگوزاری';
+          final name = rawName.isNotEmpty
+              ? rawName
+              : _loc('خزمەتگوزاری', 'خزمەتگوزاری', 'خدمة', 'Service');
           final qty = _toInt(raw['quantity'], fallback: 1).clamp(1, 9999);
           final lineRev = _toDouble(raw['price']) * qty;
           final entry = itemAgg.putIfAbsent(
@@ -407,7 +425,8 @@ class AnalyticsReportService {
       if (!_isCompleted(o) || o['assigned_lab_id'] == null) continue;
       final lid = o['assigned_lab_id'];
       final labUser = o['assigned_lab'] is Map ? (o['assigned_lab'] as Map) : const {};
-      final name = (labUser['name'] ?? 'تاقیگە #$lid').toString();
+      final labPrefix = _loc('تاقیگە', 'تاقیگەهـ', 'مختبر', 'Lab');
+      final name = (labUser['name'] ?? '$labPrefix #$lid').toString();
       final entry = labAgg.putIfAbsent(
         lid,
         () => {'id': lid, 'name': name, 'orders_count': 0, 'revenue': 0.0},
@@ -430,7 +449,8 @@ class AnalyticsReportService {
       if (!_isCompleted(o) || o['assigned_nurse_id'] == null) continue;
       final nid = o['assigned_nurse_id'];
       final nurseUser = o['assigned_nurse'] is Map ? (o['assigned_nurse'] as Map) : const {};
-      final name = (nurseUser['name'] ?? 'پەرستار #$nid').toString();
+      final nursePrefix = _loc('پەرستار', 'پەرستار', 'ممرض', 'Nurse');
+      final name = (nurseUser['name'] ?? '$nursePrefix #$nid').toString();
       final entry = nurseAgg.putIfAbsent(
         nid,
         () => {
@@ -480,7 +500,8 @@ class AnalyticsReportService {
       activeDriverIds.add(did);
       final drvUser = o['assigned_driver'] is Map ? (o['assigned_driver'] as Map) : const {};
       final profile = driverProfiles[did] ?? const {};
-      final name = (drvUser['name'] ?? profile['name'] ?? 'کارمەندی گەیاندن #$did').toString();
+      final drvPrefix = _loc('کارمەندی گەیاندن', 'کارمەندێ گەهاندنێ', 'مندوب التوصيل', 'Driver');
+      final name = (drvUser['name'] ?? profile['name'] ?? '$drvPrefix #$did').toString();
       final phone = (drvUser['phone'] ?? profile['phone'] ?? '').toString();
       final isCash = _isCashOrder(o);
       final orderTotal = _toDouble(o['total_price']);
@@ -573,13 +594,13 @@ class AnalyticsReportService {
     final branding = {
       'header_title': (s.branding['header_title']?.toString().trim().isNotEmpty ?? false)
           ? s.branding['header_title'].toString().trim()
-          : 'دکتۆر ڕۆم - Dr. Room',
+          : _loc('دکتۆر ڕۆم - Dr. Room', 'دکتۆر ڕۆم - Dr. Room', 'دكتور روم - Dr. Room', 'Dr. Room'),
       'header_subtitle': (s.branding['header_subtitle']?.toString().trim().isNotEmpty ?? false)
           ? s.branding['header_subtitle'].toString().trim()
-          : 'سیستەمی تەندروستی و پزیشکی ماڵەوە',
+          : _loc('سیستەمی تەندروستی و پزیشکی ماڵەوە', 'سیستەمێ ساخلەمیێ و نوژداریا مالێ', 'نظام الصحة والتمريض المنزلي', 'Home Healthcare & Medical System'),
       'footer_text': (s.branding['footer_text']?.toString().trim().isNotEmpty ?? false)
           ? s.branding['footer_text'].toString().trim()
-          : 'پەسەندکراوە لەلایەن بەڕێوەبەرایەتی Dr. Room',
+          : _loc('پەسەندکراوە لەلایەن بەڕێوەبەرایەتی Dr. Room', 'پەسەندکری ژ لایێ ڕێڤەبەرییا Dr. Room ڤە', 'معتمد من قبل إدارة Dr. Room', 'Approved by Dr. Room Administration'),
       'emergency_phone': (s.branding['emergency_phone']?.toString().trim().isNotEmpty ?? false)
           ? s.branding['emergency_phone'].toString().trim()
           : '+964 750 000 0000',
@@ -599,7 +620,7 @@ class AnalyticsReportService {
               nurse['name'] ??
               pharm['name'] ??
               driver['name'] ??
-              'تەرخان نەکراوە')
+              _loc('تەرخان نەکراوە', 'نەهاتیە دیارکرن', 'غير معيّن', 'Unassigned'))
           .toString();
 
       final items = (o['items'] is List) ? (o['items'] as List) : const [];
@@ -608,19 +629,20 @@ class AnalyticsReportService {
           .map((i) => (i['item_name'] ?? '').toString().trim())
           .where((n) => n.isNotEmpty)
           .toList();
+      final joiner = ApiClient.activeLocale == 'en' ? ', ' : '، ';
       final itemsSummary = itemNames.isNotEmpty
-          ? itemNames.join('، ')
+          ? itemNames.join(joiner)
           : switch (svc) {
-              'lab' => 'پشکنینی تاقیگە',
-              'nursing' => 'پەرستاری ماڵەوە',
-              _ => 'خزمەتگوزاری پزیشکی',
+              'lab' => _loc('پشکنینی تاقیگە', 'پشکنینا تاقیگەهێ', 'فحص مختبري', 'Lab Test'),
+              'nursing' => _loc('پەرستاری ماڵەوە', 'پەرستاریا مالێ', 'التمريض المنزلي', 'Home Nursing'),
+              _ => _loc('خزمەتگوزاری پزیشکی', 'خزمەتگوزارییا نوژداری', 'خدمة طبية', 'Medical Service'),
             };
 
       final dt = _parseBaghdadDate(o['created_at']);
       return {
         'id': o['id'],
         'order_number': o['order_number'] ?? '#ORD-${o['id'].toString().padLeft(4, '0')}',
-        'patient_name': (patient['name'] ?? 'نەخۆش').toString(),
+        'patient_name': (patient['name'] ?? _loc('نەخۆش', 'نەخۆش', 'مريض', 'Patient')).toString(),
         'patient_phone': (patient['phone'] ?? '').toString(),
         'provider_name': providerName,
         'driver_name': (driver['name'] ?? '').toString(),

@@ -93,6 +93,7 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
       );
       request.headers['Authorization'] = 'Bearer $token';
       request.headers['Accept'] = 'application/json';
+      request.headers['Accept-Language'] = ApiClient.activeLocale;
       request.fields['title'] = title;
       request.fields['message'] = message;
       request.fields['type'] = _selectedType;
@@ -107,8 +108,10 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
         if (trFields.isNotEmpty) {
           request.fields['title_en'] = trFields['title']?['en'] ?? '';
           request.fields['title_ar'] = trFields['title']?['ar'] ?? '';
+          request.fields['title_kmr'] = trFields['title']?['kmr'] ?? '';
           request.fields['message_en'] = trFields['message']?['en'] ?? '';
           request.fields['message_ar'] = trFields['message']?['ar'] ?? '';
+          request.fields['message_kmr'] = trFields['message']?['kmr'] ?? '';
         }
       } catch (e) {
         debugPrint('Translation skipped: $e');

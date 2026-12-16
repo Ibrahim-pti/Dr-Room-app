@@ -158,7 +158,8 @@ class DateFormatUtils {
 
   static String _norm(String localeCode) {
     final l = localeCode.toLowerCase().trim();
-    if (l.startsWith('kmr') || l == 'ku') return 'kmr';
+    if (l.startsWith('kmr')) return 'kmr';
+    if (l.startsWith('ku') || l.startsWith('ckb')) return 'ckb';
     if (l.startsWith('ar')) return 'ar';
     if (l.startsWith('en')) return 'en';
     return 'ckb';

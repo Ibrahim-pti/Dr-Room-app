@@ -75,6 +75,42 @@ class Permissions
         'moderator' => 'چاودێری ناوەڕۆک',
     ];
 
+    public static function localizedLabels(?string $locale = null): array
+    {
+        $lang = ApiLocale::normalize($locale) ?? ApiLocale::current();
+        $map = [
+            self::MANAGE_CONTENT => ['ckb' => 'ناوەڕۆک (بانەر، فریاگوزاری، ئاگاداری)', 'kmr' => 'ناڤەڕۆک (بانەر، هەوارچوون، ئاگەهداری)', 'ar' => 'المحتوى (البانرات، الإسعافات، الإشعارات)', 'en' => 'Content (Banners, First Aid, Notifications)'],
+            self::MANAGE_PROVIDERS => ['ckb' => 'پێشکەشکاران (پزیشک، پەرستار، تاقیگە، دەرمانخانە)', 'kmr' => 'پێشکێشکار (نوژدار، پەرستار، تاقیگەهـ)', 'ar' => 'مقدمو الخدمات (أطباء، ممرضون، مختبرات)', 'en' => 'Providers (Doctors, Nurses, Labs)'],
+            self::MANAGE_ORDERS => ['ckb' => 'داواکاری و نۆرەکان', 'kmr' => 'داخازی و سەرە', 'ar' => 'الطلبات والمواعيد', 'en' => 'Orders & Appointments'],
+            self::MANAGE_USERS => ['ckb' => 'بەکارهێنەران (بلۆک/کردنەوە)', 'kmr' => 'بکارهێنەر (بلۆک/ڤەکرن)', 'ar' => 'المستخدمون (حظر/تفعيل)', 'en' => 'Users (Block/Unblock)'],
+            self::MANAGE_REVIEWS => ['ckb' => 'هەڵسەنگاندن و کۆمێنتەکان', 'kmr' => 'هەلسەنگاندن و کۆمێنت', 'ar' => 'التقييمات والتعليقات', 'en' => 'Reviews & Comments'],
+            self::MANAGE_CATEGORIES => ['ckb' => 'کەتەگۆرییەکان', 'kmr' => 'بەش و پۆلین', 'ar' => 'الفئات والتصنيفات', 'en' => 'Categories'],
+            self::VIEW_PAYMENTS => ['ckb' => 'مامەڵە و داهات', 'kmr' => 'مامەڵە و داهات', 'ar' => 'المعاملات والإيرادات', 'en' => 'Transactions & Revenue'],
+            self::MANAGE_STAFF => ['ckb' => 'ستاف و دەسەڵاتەکان', 'kmr' => 'ستاف و دەستهەلات', 'ar' => 'الموظفون والصلاحيات', 'en' => 'Staff & Permissions'],
+            self::VIEW_LOGS => ['ckb' => 'تۆماری چالاکی', 'kmr' => 'تۆمارا چالاکیان', 'ar' => 'سجل النشاط', 'en' => 'Activity Log'],
+        ];
+        $out = [];
+        foreach ($map as $k => $v) {
+            $out[$k] = $v[$lang] ?? $v['ckb'];
+        }
+        return $out;
+    }
+
+    public static function localizedRoleLabels(?string $locale = null): array
+    {
+        $lang = ApiLocale::normalize($locale) ?? ApiLocale::current();
+        $map = [
+            'admin' => ['ckb' => 'ئەدمینی سەرەکی', 'kmr' => 'ئەدمینێ سەرەکی', 'ar' => 'المشرف الرئيسي', 'en' => 'Super Admin'],
+            'staff' => ['ckb' => 'ستاف', 'kmr' => 'ستاف', 'ar' => 'موظف', 'en' => 'Staff'],
+            'moderator' => ['ckb' => 'چاودێری ناوەڕۆک', 'kmr' => 'چاڤدێرێ ناڤەڕۆکێ', 'ar' => 'مراقب المحتوى', 'en' => 'Moderator'],
+        ];
+        $out = [];
+        foreach ($map as $k => $v) {
+            $out[$k] = $v[$lang] ?? $v['ckb'];
+        }
+        return $out;
+    }
+
     public static function defaultsFor(?string $role): array
     {
         return self::ROLE_DEFAULTS[$role] ?? [];

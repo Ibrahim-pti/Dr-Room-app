@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../core/utils/api_client.dart';
 
 class LanguageSelectionScreen extends StatefulWidget {
   final VoidCallback onFinished;
@@ -33,8 +34,10 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
     });
   }
 
-  void _proceedToHealthProfile() {
-    context.setLocale(Locale(_selectedLocale));
+  Future<void> _proceedToHealthProfile() async {
+    await ApiClient.setActiveLocale(_selectedLocale, syncBackend: true);
+    if (!mounted) return;
+    await context.setLocale(Locale(_selectedLocale));
     widget.onFinished();
   }
 

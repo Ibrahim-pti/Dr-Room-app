@@ -44,6 +44,7 @@ class CouponController extends Controller
             'order_amount' => 'required|numeric|min:0',
         ]);
 
+        $lang = \App\Support\ApiLocale::current($request);
         $code = trim(strtoupper($request->code));
         $orderAmount = (float) $request->order_amount;
 
@@ -52,11 +53,16 @@ class CouponController extends Controller
         if (!$coupon) {
             return response()->json([
                 'success' => false,
-                'message' => 'کۆدی داشکاندن نادروستە یان بوونی نییە',
+                'message' => \App\Support\ApiLocale::pick([
+                    'ckb' => 'کۆدی داشکاندن نادروستە یان بوونی نییە',
+                    'kmr' => 'کۆدا داشکاندنێ نە دروستە یان بەردەست نینە',
+                    'ar' => 'رمز الخصم غير صالح أو غير موجود',
+                    'en' => 'Discount code is invalid or does not exist',
+                ], $lang),
             ], 422);
         }
 
-        $check = $coupon->isValidFor($orderAmount);
+        $check = $coupon->isValidFor($orderAmount, $lang);
 
         if (!$check['valid']) {
             return response()->json([
@@ -67,10 +73,18 @@ class CouponController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'کۆدی داشکاندن بە سەرکەوتوویی جێبەجێکرا',
+            'message' => \App\Support\ApiLocale::pick([
+                'ckb' => 'کۆدی داشکاندن بە سەرکەوتوویی جێبەجێکرا',
+                'kmr' => 'کۆدا داشکاندنێ ب سەرکەفتی هاتە جێبەجێکرن',
+                'ar' => 'تم تطبيق رمز الخصم بنجاح',
+                'en' => 'Discount code applied successfully',
+            ], $lang),
             'data' => [
                 'code' => $coupon->code,
-                'title' => $coupon->title,
+                'title' => \App\Support\ApiLocale::pickField($coupon, 'title', $lang),
+                'title_kmr' => $coupon->title_kmr ?? $coupon->title,
+                'title_ar' => $coupon->title_ar ?? $coupon->title,
+                'title_en' => $coupon->title_en ?? $coupon->title,
                 'discount_type' => $coupon->discount_type,
                 'discount_value' => $coupon->discount_value,
                 'discount_amount' => $check['discount'],

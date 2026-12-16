@@ -195,8 +195,7 @@ class DrRoomFonts {
     Color? color,
     double? height,
   }) {
-    return TextStyle(
-      fontFamily: 'Rabar',
+    return GoogleFonts.poppins(
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,

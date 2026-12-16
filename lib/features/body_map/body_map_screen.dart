@@ -427,41 +427,34 @@ class _BodyMapScreenState extends State<BodyMapScreen> {
 
   Future<void> _fetchAnatomyApiData() async {
     setState(() => isLoadingApi = true);
-    final urls = [
-      '${ApiClient.baseUrl}/anatomy/organs',
-    ];
-
     bool fetchedFromLaravel = false;
 
-    for (final url in urls) {
-      try {
-        final response = await http
-            .get(Uri.parse(url))
-            .timeout(const Duration(seconds: 2));
+    try {
+      final response = await ApiClient.get(
+        '/anatomy/organs',
+      ).timeout(const Duration(seconds: 3));
 
-        if (response.statusCode == 200) {
-          final jsonBody = json.decode(response.body);
-          if (jsonBody['status'] == 'success' && jsonBody['data'] != null) {
-            final Map<String, dynamic> apiData = Map<String, dynamic>.from(
-              jsonBody['data'],
-            );
-            if (mounted) {
-              setState(() {
-                apiData.forEach((key, value) {
-                  if (value is Map) {
-                    organQuickData[key] = Map<String, dynamic>.from(value);
-                  }
-                });
-                isLoadingApi = false;
+      if (response.statusCode == 200) {
+        final jsonBody = json.decode(response.body);
+        if (jsonBody['status'] == 'success' && jsonBody['data'] != null) {
+          final Map<String, dynamic> apiData = Map<String, dynamic>.from(
+            jsonBody['data'],
+          );
+          if (mounted) {
+            setState(() {
+              apiData.forEach((key, value) {
+                if (value is Map) {
+                  organQuickData[key] = Map<String, dynamic>.from(value);
+                }
               });
-              fetchedFromLaravel = true;
-              break;
-            }
+              isLoadingApi = false;
+            });
+            fetchedFromLaravel = true;
           }
         }
-      } catch (_) {
-        // Try next candidate URL
       }
+    } catch (_) {
+      // Fall back to direct Wikipedia fetch below
     }
 
     if (!fetchedFromLaravel) {

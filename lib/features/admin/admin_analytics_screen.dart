@@ -113,7 +113,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
       }
     } catch (e) {
       if (mounted) {
-        AdminUi.toast(context, 'هەڵە لە دروستکردنی PDF: $e', isError: true);
+        AdminUi.toast(context, 'analytics_pdf_error'.tr(args: ['$e']), isError: true);
       }
     } finally {
       if (mounted) setState(() => _isExportingPdf = false);
@@ -153,7 +153,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
         actions: [
           if (!_isLoading && _error == null) ...[
             IconButton(
-              tooltip: 'ناردنی PDF',
+              tooltip: 'analytics_send_pdf'.tr(),
               onPressed: _isExportingPdf ? null : () => _exportPdf(share: true),
               icon: Container(
                 padding: const EdgeInsets.all(7),
@@ -166,7 +166,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
               ),
             ),
             IconButton(
-              tooltip: 'پاشەکەوت / چاپکردنی PDF',
+              tooltip: 'analytics_save_print_pdf'.tr(),
               onPressed: _isExportingPdf ? null : () => _exportPdf(share: false),
               icon: Container(
                 padding: const EdgeInsets.all(7),
@@ -259,9 +259,9 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
             ElevatedButton.icon(
               onPressed: () => _load(forceRefresh: true),
               icon: const Icon(Icons.refresh, size: 18),
-              label: const Text(
-                'دووبارە هەوڵبدەرەوە',
-                style: TextStyle(fontFamily: 'Rabar'),
+              label: Text(
+                'retry'.tr(),
+                style: const TextStyle(fontFamily: 'Rabar'),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _violet,
@@ -282,7 +282,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
     final months = List<String>.from((_report['months'] as List?) ?? []);
     final currentMonth = (_report['current_month'] ?? '').toString();
     final periodLabel =
-        _selectedMonth == 'all' ? 'هەموو مانگەکان' : _selectedMonth;
+        _selectedMonth == 'all' ? 'analytics_all_months'.tr() : _selectedMonth;
 
     final serviceFilters = [
       (key: 'all', label: 'analytics_filter_all'.tr(), icon: Iconsax.category),
@@ -314,9 +314,9 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                   children: [
                     const Icon(Iconsax.calendar_1, size: 13, color: _violet),
                     const SizedBox(width: 5),
-                    const Text(
-                      'حسابات و ئامار • ',
-                      style: TextStyle(
+                    Text(
+                      'analytics_accounting_prefix'.tr(),
+                      style: const TextStyle(
                         fontFamily: 'Rabar',
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -347,9 +347,9 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  child: const Text(
-                    'ئەم مانگە',
-                    style: TextStyle(
+                  child: Text(
+                    'analytics_this_month'.tr(),
+                    style: const TextStyle(
                       fontFamily: 'Rabar',
                       fontSize: 11.5,
                       fontWeight: FontWeight.bold,
@@ -362,9 +362,9 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
           const SizedBox(height: 12),
 
           // Month selector chips
-          const Text(
-            'فلتەری مانگ',
-            style: TextStyle(
+          Text(
+            'analytics_month_filter'.tr(),
+            style: const TextStyle(
               fontFamily: 'Rabar',
               fontSize: 11,
               fontWeight: FontWeight.bold,
@@ -377,7 +377,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
             child: Row(
               children: [
                 _buildFilterPill(
-                  label: 'هەموو کاتەکان',
+                  label: 'analytics_all_times'.tr(),
                   selected: _selectedMonth == 'all',
                   color: _violet,
                   onTap: () => _selectMonth('all'),
@@ -387,7 +387,9 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                   return Padding(
                     padding: const EdgeInsetsDirectional.only(start: 6),
                     child: _buildFilterPill(
-                      label: isCurrent ? '$m (ئێستا)' : m,
+                      label: isCurrent
+                          ? 'analytics_current_suffix'.tr(args: [m])
+                          : m,
                       selected: _selectedMonth == m,
                       color: _violet,
                       ltrText: true,
@@ -401,9 +403,9 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
           const SizedBox(height: 12),
 
           // Service sector filter chips
-          const Text(
-            'جۆری خزمەتگوزاری',
-            style: TextStyle(
+          Text(
+            'analytics_service_type'.tr(),
+            style: const TextStyle(
               fontFamily: 'Rabar',
               fontSize: 11,
               fontWeight: FontWeight.bold,
@@ -439,9 +441,9 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                 child: ElevatedButton.icon(
                   onPressed: _isExportingPdf ? null : () => _exportPdf(share: false),
                   icon: const Icon(Iconsax.document_download, size: 17),
-                  label: const Text(
-                    'پاشەکەوت / چاپکردنی PDF',
-                    style: TextStyle(
+                  label: Text(
+                    'analytics_save_print_pdf'.tr(),
+                    style: const TextStyle(
                       fontFamily: 'Rabar',
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
@@ -462,8 +464,8 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
               OutlinedButton.icon(
                 onPressed: _isExportingPdf ? null : () => _exportPdf(share: true),
                 icon: const Icon(Iconsax.export_1, size: 16),
-                label: const Text(
-                  'ناردن',
+                label: Text(
+                  'analytics_send_btn'.tr(),
                   style: TextStyle(
                     fontFamily: 'Rabar',
                     fontSize: 12,
@@ -547,24 +549,24 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
           children: [
             Expanded(
               child: _buildKpiCard(
-                label: 'کۆی گشتی داهات',
+                label: 'analytics_total_revenue'.tr(),
                 value: _formatIqd(summary['gross_revenue']),
                 icon: Iconsax.wallet_3,
                 color: _violet,
-                footerLeft: 'کۆمیشن: ${_formatIqd(summary['commission_total'])}',
-                footerRight: 'پوختەی دابینکەر: ${_formatCompact(summary['provider_net'])}',
+                footerLeft: 'analytics_commission_prefix'.tr(args: [_formatIqd(summary['commission_total'])]),
+                footerRight: 'analytics_provider_net_prefix'.tr(args: [_formatCompact(summary['provider_net'])]),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: _buildKpiCard(
-                label: 'داواکاری تەواوکراو',
+                label: 'analytics_completed_orders_label'.tr(),
                 value:
                     '${_formatNum(summary['completed_orders'])} / ${_formatNum(summary['total_orders'])}',
                 icon: Iconsax.tick_circle,
                 color: _emerald,
-                footerLeft: 'چالاک: ${_formatNum(summary['active_orders'])}',
-                footerRight: 'تەواوبوون: ${summary['completion_rate'] ?? 0}%',
+                footerLeft: 'analytics_active_prefix'.tr(args: [_formatNum(summary['active_orders'])]),
+                footerRight: 'analytics_completion_prefix'.tr(args: ['${summary['completion_rate'] ?? 0}']),
               ),
             ),
           ],
@@ -574,24 +576,24 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
           children: [
             Expanded(
               child: _buildKpiCard(
-                label: 'پشکنین و خزمەتگوزاری',
+                label: 'analytics_tests_and_services'.tr(),
                 value: _formatNum(summary['items_performed']),
                 icon: Iconsax.microscope,
                 color: _indigo,
-                footerLeft: 'هەموو کات: ${_formatNum(overall['items_performed'])}',
+                footerLeft: 'analytics_all_time_prefix'.tr(args: [_formatNum(overall['items_performed'])]),
                 footerRight:
-                    'ئەنجام: ${_formatNum(ecosystem['total_lab_results'])}',
+                    'analytics_results_prefix'.tr(args: [_formatNum(ecosystem['total_lab_results'])]),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: _buildKpiCard(
-                label: 'نەخۆشە چالاکەکان',
+                label: 'analytics_active_patients'.tr(),
                 value: _formatNum(summary['unique_patients']),
                 icon: Iconsax.profile_2user,
                 color: _amber,
-                footerLeft: 'تۆماری نوێ: ${_formatNum(summary['new_users'])}',
-                footerRight: 'کۆی ئەپ: ${_formatNum(ecosystem['total_patients'])}',
+                footerLeft: 'analytics_new_reg_prefix'.tr(args: [_formatNum(summary['new_users'])]),
+                footerRight: 'analytics_total_app_prefix'.tr(args: [_formatNum(ecosystem['total_patients'])]),
               ),
             ),
           ],
@@ -705,15 +707,15 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
 
     final cards = [
       (
-        label: 'داهاتی کاش (Cash)',
+        label: 'analytics_cash_income'.tr(),
         value: _formatIqd(summary['cash_revenue']),
-        tag: 'کاش',
+        tag: 'analytics_cash_tag'.tr(),
         color: _emerald,
       ),
       (
-        label: 'داهاتی ئۆنلاین / کارت',
+        label: 'analytics_online_card_income'.tr(),
         value: _formatIqd(summary['online_revenue']),
-        tag: 'ئۆنلاین',
+        tag: 'analytics_online_tag'.tr(),
         color: _indigo,
       ),
       (
@@ -723,15 +725,15 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
         color: _teal,
       ),
       (
-        label: 'خەرجییەکانی ماوەکە',
+        label: 'analytics_period_expenses'.tr(),
         value: _formatIqd(summary['expenses_total']),
-        tag: 'خەرجی',
+        tag: 'analytics_expense_tag'.tr(),
         color: _rose,
       ),
       (
-        label: 'قازانجی پوختی سەکۆ',
+        label: 'analytics_platform_net_profit'.tr(),
         value: _formatIqd(netProfit),
-        tag: 'کۆمیشن - خەرجی',
+        tag: 'analytics_commission_minus_exp'.tr(),
         color: netProfit >= 0 ? _violet : _rose,
       ),
       (

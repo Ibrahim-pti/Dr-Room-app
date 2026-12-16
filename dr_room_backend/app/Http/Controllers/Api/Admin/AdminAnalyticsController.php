@@ -22,6 +22,8 @@ class AdminAnalyticsController extends Controller
 
     public function overview(Request $request)
     {
+        $lang = \App\Support\ApiLocale::current($request);
+
         $selectedMonth = trim((string) $request->input('month', ''));
         $serviceFilter = trim((string) $request->input('service_type', 'all'));
         if (!in_array($serviceFilter, ['all', 'lab', 'nursing', 'delivery'], true)) {
@@ -122,9 +124,14 @@ class AdminAnalyticsController extends Controller
             : $orders->filter(fn (Order $o) => $this->localMonth($o->created_at) === $selectedMonth)->values();
 
         $serviceDefs = [
-            'lab' => 'پشکنینی تاقیگە',
-            'nursing' => 'پەرستاری ماڵەوە',
-            'other' => 'خزمەتگوزاری تر',
+            'lab' => \App\Support\ApiLocale::serviceTypeLabel('lab', $lang),
+            'nursing' => \App\Support\ApiLocale::serviceTypeLabel('nursing', $lang),
+            'other' => \App\Support\ApiLocale::pick([
+                'ckb' => 'خزمەتگوزاری تر',
+                'kmr' => 'خزمەتگوزارییا دی',
+                'ar' => 'خدمات أخرى',
+                'en' => 'Other Services',
+            ], $lang),
         ];
         $serviceBreakdown = collect($serviceDefs)->map(function (string $label, string $key) use ($monthAllServiceOrders) {
             $slice = $monthAllServiceOrders->filter(fn (Order $o) => $this->classifyOrderService($o) === $key);
@@ -142,17 +149,17 @@ class AdminAnalyticsController extends Controller
         $statusBreakdown = [
             [
                 'key' => 'completed',
-                'label' => 'تەواوکراو',
+                'label' => \App\Support\ApiLocale::statusBucketLabel('completed', $lang),
                 'count' => $summary['completed_orders'],
             ],
             [
                 'key' => 'active',
-                'label' => 'چالاک / چاوەڕوان',
+                'label' => \App\Support\ApiLocale::statusBucketLabel('active', $lang),
                 'count' => $summary['active_orders'],
             ],
             [
                 'key' => 'cancelled',
-                'label' => 'هەڵوەشاوە',
+                'label' => \App\Support\ApiLocale::statusBucketLabel('cancelled', $lang),
                 'count' => $summary['cancelled_orders'],
             ],
         ];
@@ -160,13 +167,23 @@ class AdminAnalyticsController extends Controller
         // Top requested items / tests from completed orders in period
         $topItems = $periodOrders
             ->where('status', 'completed')
-            ->flatMap(function (Order $order) {
+            ->flatMap(function (Order $order) use ($lang) {
                 $svc = $this->classifyOrderService($order);
                 if ($order->items->isEmpty()) {
                     $fallbackName = match ($svc) {
-                        'lab' => 'پشکنینی تاقیگە',
-                        'nursing' => 'خزمەتگوزاری پەرستاری',
-                        default => 'خزمەتگوزاری گشتی',
+                        'lab' => \App\Support\ApiLocale::serviceTypeLabel('lab', $lang),
+                        'nursing' => \App\Support\ApiLocale::pick([
+                            'ckb' => 'خزمەتگوزاری پەرستاری',
+                            'kmr' => 'خزمەتگوزارییا پەرستاری',
+                            'ar' => 'خدمة التمريض',
+                            'en' => 'Nursing Service',
+                        ], $lang),
+                        default => \App\Support\ApiLocale::pick([
+                            'ckb' => 'خزمەتگوزاری گشتی',
+                            'kmr' => 'خزمەتگوزارییا گشتی',
+                            'ar' => 'خدمة عامة',
+                            'en' => 'General Service',
+                        ], $lang),
                     };
                     return [[
                         'name' => $fallbackName,
@@ -176,10 +193,16 @@ class AdminAnalyticsController extends Controller
                     ]];
                 }
 
-                return $order->items->map(function ($item) use ($svc) {
+                $defaultItem = \App\Support\ApiLocale::pick([
+                    'ckb' => 'خزمەتگوزاری',
+                    'kmr' => 'خزمەتگوزاری',
+                    'ar' => 'خدمة',
+                    'en' => 'Service',
+                ], $lang);
+                return $order->items->map(function ($item) use ($svc, $defaultItem) {
                     $qty = max(1, (int) ($item->quantity ?? 1));
                     return [
-                        'name' => trim((string) ($item->item_name ?: 'خزمەتگوزاری')),
+                        'name' => trim((string) ($item->item_name ?: $defaultItem)),
                         'service_type' => $svc,
                         'quantity' => $qty,
                         'revenue' => (float) ($item->price ?? 0) * $qty,
@@ -204,12 +227,19 @@ class AdminAnalyticsController extends Controller
             ->where('status', 'completed')
             ->filter(fn (Order $o) => !empty($o->assigned_lab_id))
             ->groupBy('assigned_lab_id')
-            ->map(function (Collection $group) {
+            ->map(function (Collection $group) use ($lang) {
                 /** @var Order $first */
                 $first = $group->first();
+                $labUser = $first->assignedLab;
                 return [
                     'id' => $first->assigned_lab_id,
-                    'name' => $first->assignedLab->name ?? 'تاقیگە',
+                    'name' => ($labUser ? \App\Support\ApiLocale::pickField($labUser, 'name', $lang) : null)
+                        ?? \App\Support\ApiLocale::pick([
+                            'ckb' => 'تاقیگە',
+                            'kmr' => 'تاقیگەهـ',
+                            'ar' => 'مختبر',
+                            'en' => 'Lab',
+                        ], $lang),
                     'orders_count' => $group->count(),
                     'revenue' => (float) $group->sum('total_price'),
                 ];
@@ -224,13 +254,20 @@ class AdminAnalyticsController extends Controller
             ->where('status', 'completed')
             ->filter(fn (Order $o) => !empty($o->assigned_nurse_id))
             ->groupBy('assigned_nurse_id')
-            ->map(function (Collection $group) use ($nurseRatings) {
+            ->map(function (Collection $group) use ($nurseRatings, $lang) {
                 /** @var Order $first */
                 $first = $group->first();
                 $uid = $first->assigned_nurse_id;
+                $nurseUser = $first->assignedNurse;
                 return [
                     'id' => $uid,
-                    'name' => $first->assignedNurse->name ?? 'پەرستار',
+                    'name' => ($nurseUser ? \App\Support\ApiLocale::pickField($nurseUser, 'name', $lang) : null)
+                        ?? \App\Support\ApiLocale::pick([
+                            'ckb' => 'پەرستار',
+                            'kmr' => 'پەرستار',
+                            'ar' => 'ممرض',
+                            'en' => 'Nurse',
+                        ], $lang),
                     'orders_count' => $group->count(),
                     'revenue' => (float) $group->sum('total_price'),
                     'rating' => (float) ($nurseRatings[$uid] ?? 5.0),
@@ -279,16 +316,23 @@ class AdminAnalyticsController extends Controller
         $topDrivers = $completedDeliveriesSlice
             ->filter(fn (Order $o) => !empty($o->assigned_driver_id))
             ->groupBy('assigned_driver_id')
-            ->map(function (Collection $group) use ($driverModels) {
+            ->map(function (Collection $group) use ($driverModels, $lang) {
                 /** @var Order $first */
                 $first = $group->first();
                 $uid = $first->assigned_driver_id;
                 $drv = $driverModels->get($uid);
                 $cashSlice = $group->filter(fn (Order $o) => Driver::isCashOrder($o));
                 $onlineSlice = $group->reject(fn (Order $o) => Driver::isCashOrder($o));
+                $drvUser = $first->assignedDriver;
+                $fallbackDriver = \App\Support\ApiLocale::pick([
+                    'ckb' => 'کارمەندی گەیاندن',
+                    'kmr' => 'کارمەندێ گەهاندنێ',
+                    'ar' => 'مندوب التوصيل',
+                    'en' => 'Delivery Driver',
+                ], $lang);
                 return [
                     'id' => $uid,
-                    'name' => $first->assignedDriver->name ?? ('کارمەندی گەیاندن #' . $uid),
+                    'name' => ($drvUser ? \App\Support\ApiLocale::pickField($drvUser, 'name', $lang) : null) ?? ($fallbackDriver . ' #' . $uid),
                     'phone' => $first->assignedDriver->phone ?? '',
                     'orders_count' => $group->count(),
                     'revenue' => (float) $group->sum('total_price'),
@@ -328,20 +372,32 @@ class AdminAnalyticsController extends Controller
         $branding = \App\Services\ReportBrandingService::get();
 
         // Period ledger (latest 60 orders)
-        $ledgerOrders = $periodOrders->take(60)->map(function (Order $order) {
+        $ledgerOrders = $periodOrders->take(60)->map(function (Order $order) use ($lang) {
             $svc = $this->classifyOrderService($order);
-            $providerName = $order->assignedLab->name
-                ?? $order->assignedNurse->name
-                ?? $order->assignedPharmacy->name
-                ?? $order->assignedDriver->name
-                ?? 'تەرخان نەکراوە';
+            $providerUser = $order->assignedLab
+                ?? $order->assignedNurse
+                ?? $order->assignedPharmacy
+                ?? $order->assignedDriver;
+            $providerName = ($providerUser ? \App\Support\ApiLocale::pickField($providerUser, 'name', $lang) : null)
+                ?? \App\Support\ApiLocale::pick([
+                    'ckb' => 'تەرخان نەکراوە',
+                    'kmr' => 'نەهاتیە دیارکرن',
+                    'ar' => 'غير معيّن',
+                    'en' => 'Unassigned',
+                ], $lang);
+            $joiner = $lang === 'en' ? ', ' : '، ';
             $itemsSummary = $order->items->isNotEmpty()
-                ? $order->items->pluck('item_name')->filter()->join('، ')
+                ? $order->items->pluck('item_name')->filter()->join($joiner)
                 : match ($svc) {
-                    'lab' => 'پشکنینی تاقیگە',
-                    'nursing' => 'پەرستاری ماڵەوە',
-                    'pharmacy' => 'دەرمانخانە',
-                    default => 'خزمەتگوزاری پزیشکی',
+                    'lab' => \App\Support\ApiLocale::serviceTypeLabel('lab', $lang),
+                    'nursing' => \App\Support\ApiLocale::serviceTypeLabel('nursing', $lang),
+                    'pharmacy' => \App\Support\ApiLocale::serviceTypeLabel('pharmacy', $lang),
+                    default => \App\Support\ApiLocale::pick([
+                        'ckb' => 'خزمەتگوزاری پزیشکی',
+                        'kmr' => 'خزمەتگوزارییا نوژداری',
+                        'ar' => 'خدمة طبية',
+                        'en' => 'Medical Service',
+                    ], $lang),
                 };
             $localTime = $order->created_at
                 ? Carbon::parse($order->created_at)->timezone(self::TIMEZONE)
@@ -350,10 +406,15 @@ class AdminAnalyticsController extends Controller
             return [
                 'id' => $order->id,
                 'order_number' => $order->order_number ?? ('#ORD-' . str_pad((string) $order->id, 4, '0', STR_PAD_LEFT)),
-                'patient_name' => $order->patient->name ?? 'نەخۆش',
+                'patient_name' => $order->patient->name ?? \App\Support\ApiLocale::pick([
+                    'ckb' => 'نەخۆش',
+                    'kmr' => 'نەخۆش',
+                    'ar' => 'مريض',
+                    'en' => 'Patient',
+                ], $lang),
                 'patient_phone' => $order->patient->phone ?? '',
                 'provider_name' => $providerName,
-                'driver_name' => $order->assignedDriver->name ?? '',
+                'driver_name' => ($order->assignedDriver ? \App\Support\ApiLocale::pickField($order->assignedDriver, 'name', $lang) : null) ?? '',
                 'delivery_status' => (string) ($order->delivery_status ?? ''),
                 'service_type' => $svc,
                 'items_summary' => $itemsSummary,

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:dr_room/core/theme/dr_room_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -45,8 +46,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     Color color = const Color(0xFF0F172A),
     double? height,
   }) {
-    return TextStyle(
-      fontFamily: 'Rabar',
+    return DrRoomFonts.primary(
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
@@ -354,15 +354,24 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
             _ => 'پەرستاری ماڵەوە',
           }
         : switch (_currentOrder.driverVehicleType) {
-            'car' => lang == 'en' ? 'Car' : (lang == 'ar' ? 'سيارة' : 'ئۆتۆمبێل'),
-            'refrigerated_van' =>
-              lang == 'en'
-                  ? 'Cooler Transport'
-                  : (lang == 'ar' ? 'سيارة مبردة' : 'ساردکەرەوەی تاقیگە'),
-            _ =>
-              lang == 'en'
-                  ? 'Motorcycle'
-                  : (lang == 'ar' ? 'دراجة نارية' : 'ماتۆڕسکیل'),
+            'car' => switch (lang) {
+              'en' => 'Car',
+              'ar' => 'سيارة',
+              'kmr' => 'ترۆمبێل',
+              _ => 'ئۆتۆمبێل',
+            },
+            'refrigerated_van' => switch (lang) {
+              'en' => 'Cooler Transport',
+              'ar' => 'سيارة مبردة',
+              'kmr' => 'سارکەرا تاقیگەهێ',
+              _ => 'ساردکەرەوەی تاقیگە',
+            },
+            _ => switch (lang) {
+              'en' => 'Motorcycle',
+              'ar' => 'دراجة نارية',
+              'kmr' => 'ماتۆڕسکل',
+              _ => 'ماتۆڕسکیل',
+            },
           };
 
     final dLat = _currentOrder.driverLat;

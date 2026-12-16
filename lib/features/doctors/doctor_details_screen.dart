@@ -208,14 +208,14 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
   }
 
   String _serviceName(Map service) {
-    final locale = context.locale.languageCode;
-    for (final key in [
-      'name_$locale',
-      'name_ckb',
-      'name_en',
-      'name_ar',
-      'name',
-    ]) {
+    final locale = context.locale.languageCode.toLowerCase();
+    final fallbacks = switch (locale) {
+      'kmr' => ['name_kmr', 'name_ku', 'name_ckb', 'name_en', 'name_ar', 'name'],
+      'ar' => ['name_ar', 'name_en', 'name_ckb', 'name_ku', 'name'],
+      'en' => ['name_en', 'name_ckb', 'name_ku', 'name_ar', 'name'],
+      _ => ['name_ckb', 'name_ku', 'name_kmr', 'name_en', 'name_ar', 'name'],
+    };
+    for (final key in fallbacks) {
       final value = service[key]?.toString();
       if (value != null && value.trim().isNotEmpty) return value;
     }

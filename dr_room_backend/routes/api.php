@@ -36,13 +36,24 @@ Route::post('/translate', [\App\Http\Controllers\Api\TranslateController::class,
 Route::get('/report-branding', [\App\Http\Controllers\Api\Admin\ReportSettingsController::class, 'publicBranding']);
 
 // App Version & Force Update Config
-Route::get('/app-version', function () {
+Route::get('/app-version', function (\Illuminate\Http\Request $request) {
+    $lang = \App\Support\ApiLocale::current($request);
     return response()->json([
         'latest_version' => '1.0.2',
         'min_required_version' => '1.0.0',
         'force_update' => false,
-        'update_title' => 'وەشانی نوێ بەردەستە',
-        'update_message' => 'تکایە ئەپەکە نوێبکەرەوە بۆ بەدەستهێنانی نوێترین تایبەتمەندی و خزمەتگوزارییە تەندروستییەکان.',
+        'update_title' => \App\Support\ApiLocale::pick([
+            'ckb' => 'وەشانی نوێ بەردەستە',
+            'kmr' => 'ڤێرژنا نوو بەر دەستە',
+            'ar' => 'يتوفر تحديث جديد',
+            'en' => 'New Update Available',
+        ], $lang),
+        'update_message' => \App\Support\ApiLocale::pick([
+            'ckb' => 'تکایە ئەپەکە نوێبکەرەوە بۆ بەدەستهێنانی نوێترین تایبەتمەندی و خزمەتگوزارییە تەندروستییەکان.',
+            'kmr' => 'هیڤیە ئەپێ نوو بکە بۆ ب دەستڤەئینانا نووترین تایبەتمەندی و خزمەتگوزاریێن ساخلەمیێ.',
+            'ar' => 'يرجى تحديث التطبيق للحصول على أحدث الميزات والخدمات الصحية.',
+            'en' => 'Please update the app to get the latest healthcare features and services.',
+        ], $lang),
         'android_store_url' => 'https://play.google.com/store/apps/details?id=com.drroom.app',
         'ios_store_url' => 'https://apps.apple.com/app/id6400000000',
     ]);
@@ -234,12 +245,14 @@ Route::middleware('auth:sanctum')->group(function () {
         // Who am I and what may I touch — the admin app builds its menu from this.
         Route::get('/me', function (\Illuminate\Http\Request $request) {
             $user = $request->user();
+            $lang = \App\Support\ApiLocale::current($request);
+            $roleLabels = \App\Support\Permissions::localizedRoleLabels($lang);
             return response()->json([
                 'id'          => $user->id,
                 'name'        => $user->name,
                 'email'       => $user->email,
                 'role'        => $user->role,
-                'role_label'  => \App\Support\Permissions::ROLE_LABELS[$user->role] ?? $user->role,
+                'role_label'  => $roleLabels[$user->role] ?? (\App\Support\Permissions::ROLE_LABELS[$user->role] ?? $user->role),
                 'permissions' => $user->permission_list,
             ]);
         });

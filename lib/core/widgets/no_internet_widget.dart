@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../services/connectivity_service.dart';
@@ -57,7 +58,7 @@ class NoInternetWidget extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               Text(
-                'هێڵی ئینتەرنێت پچڕاوە',
+                'no_internet_title'.tr(),
                 style: _kStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -67,7 +68,7 @@ class NoInternetWidget extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                message ?? 'تکایە دڵنیابە لە پەیوەستبوونت بە ئینتەرنێت و دووبارە هەوڵبدەرەوە.',
+                message ?? 'no_internet_desc'.tr(),
                 style: _kStyle(
                   fontSize: 13,
                   color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
@@ -82,7 +83,7 @@ class NoInternetWidget extends StatelessWidget {
                     onPressed: onRetry,
                     icon: const Icon(Iconsax.refresh, size: 18),
                     label: Text(
-                      'دووبارە هەوڵبدەرەوە',
+                      'retry'.tr(),
                       style: _kStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Colors.white),
                     ),
                     style: ElevatedButton.styleFrom(
@@ -156,7 +157,7 @@ class _GlobalInternetBannerWrapperState extends State<GlobalInternetBannerWrappe
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'هێڵی ئینتەرنێت پچڕاوە',
+                                'no_internet_title'.tr(),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: DrRoomFonts.primary(
@@ -196,7 +197,7 @@ class _GlobalInternetBannerWrapperState extends State<GlobalInternetBannerWrappe
                                           const Icon(Iconsax.refresh, color: Colors.white, size: 13),
                                           const SizedBox(width: 4),
                                           Text(
-                                            'دووبارە',
+                                            'retry_short'.tr(),
                                             style: DrRoomFonts.primary(
                                               fontSize: 11.5,
                                               fontWeight: FontWeight.bold,

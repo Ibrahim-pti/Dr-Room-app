@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dr_room/core/theme/dr_room_fonts.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:provider/provider.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -20,8 +21,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
     Color color = const Color(0xFF0F172A),
     double? height,
   }) {
-    return TextStyle(
-      fontFamily: 'Rabar',
+    return DrRoomFonts.primary(
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
@@ -75,7 +75,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
           ),
         ),
         title: Text(
-          'مێژووی پارەدان',
+          'payment_history'.tr(),
           style: _kStyle(
             color: isDark ? Colors.white : const Color(0xFF0F172A),
             fontSize: 17,
@@ -109,7 +109,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'هیچ پارەدانێک تۆمار نەکراوە',
+                    'no_payment_history'.tr(),
                     style: _kStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -118,7 +118,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'مێژووی پارەدان و پسوولەکانت لێرەدا دەردەکەون',
+                    'no_payment_history_desc'.tr(),
                     style: _kStyle(
                       fontSize: 13,
                       color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
@@ -150,7 +150,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
     bool isDark,
   ) {
     final statusColor = _getStatusColor(transaction.status);
-    final statusText = _getStatusText(transaction.status);
+    final statusText = transaction.status.localizedName(context);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -241,23 +241,6 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
         ],
       ),
     ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.04);
-  }
-
-  String _getStatusText(TransactionStatus status) {
-    switch (status) {
-      case TransactionStatus.succeeded:
-        return 'سەرکەوتوو';
-      case TransactionStatus.failed:
-        return 'شکستخواردوو';
-      case TransactionStatus.pending:
-        return 'چاوەڕوانکراو';
-      case TransactionStatus.processing:
-        return 'لە جێبەجێکردندایە';
-      case TransactionStatus.canceled:
-        return 'هەڵوەشاوە';
-      case TransactionStatus.refunded:
-        return 'گەڕێنراوە';
-    }
   }
 
   Color _getStatusColor(TransactionStatus status) {

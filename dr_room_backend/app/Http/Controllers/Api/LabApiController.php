@@ -3,11 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\User;
 use App\Models\Lab;
-use App\Models\LabTest;
 use App\Models\LabPackage;
+use App\Models\LabTest;
+use App\Models\User;
+use App\Support\ApiLocale;
+use Illuminate\Http\Request;
 
 class LabApiController extends Controller
 {
@@ -16,62 +17,73 @@ class LabApiController extends Controller
      */
     public function index(Request $request)
     {
+        $lang = ApiLocale::current($request);
         $query = User::with('lab')
             ->where('role', 'lab')
             ->where('status', 'approved');
 
         $users = $query->get();
-            
-        $labs = $users->map(function($user) {
+
+        $labs = $users->map(function ($user) use ($lang) {
             $lab = $user->lab;
             $rawImg = $lab && $lab->image_path ? $lab->image_path : null;
             $imageUrl = 'assets/images/laboratory.jpg';
             if ($rawImg) {
-                if (str_starts_with($rawImg, 'http')) {
-                    $imageUrl = $rawImg;
-                } else {
-                    $imageUrl = asset(ltrim($rawImg, '/'));
-                }
+                $imageUrl = str_starts_with($rawImg, 'http') ? $rawImg : asset(ltrim($rawImg, '/'));
             }
 
-            $discount = $lab && $lab->discount !== null ? (int)$lab->discount : null;
-            $isOpen = $lab ? (bool)($lab->is_active ?? true) : true;
-            $ratingVal = ($lab && $lab->rating !== null) ? (float)$lab->rating : 0.0;
-            $reviewsCount = ($lab && $lab->total_reviews !== null) ? (int)$lab->total_reviews : ($lab ? (int)$lab->reviews()->count() : 0);
+            $discount = $lab && $lab->discount !== null ? (int) $lab->discount : null;
+            $isOpen = $lab ? (bool) ($lab->is_active ?? true) : true;
+            $ratingVal = ($lab && $lab->rating !== null) ? (float) $lab->rating : 0.0;
+            $reviewsCount = ($lab && $lab->total_reviews !== null) ? (int) $lab->total_reviews : ($lab ? (int) $lab->reviews()->count() : 0);
+            $rawCity = $lab ? ($lab->city ?? 'Erbil') : 'Erbil';
 
             return [
                 'id' => $user->id,
-                'name' => $user->name,
+                'name' => ApiLocale::pickField($user, 'name', $lang, $user->name ?? ''),
+                'name_ku' => $user->name,
                 'name_ar' => $user->name_ar ?? $user->name,
                 'name_en' => $user->name_en ?? $user->name,
                 'name_kmr' => $user->name_kmr ?? ($lab ? $lab->name_kmr : null) ?? $user->name,
                 'profile_image' => $imageUrl,
                 'image' => $imageUrl,
-                'city' => $lab ? ($lab->city ?? 'Erbil') : 'Erbil',
+                'city' => ApiLocale::cityName($rawCity, $lang),
+                'city_ku' => ApiLocale::cityName($rawCity, 'ckb'),
+                'city_kmr' => ApiLocale::cityName($rawCity, 'kmr'),
+                'city_ar' => ApiLocale::cityName($rawCity, 'ar'),
+                'city_en' => ApiLocale::cityName($rawCity, 'en'),
                 'rating' => $ratingVal,
                 'reviews' => $reviewsCount,
                 'discount' => $discount,
                 'is_open' => $isOpen,
                 'opening_hours' => $lab && $lab->opening_hours ? $lab->opening_hours : '08:00 AM - 10:00 PM',
-                'type' => 'General',
-                'home_sample_collection' => $lab ? (bool)$lab->home_sample_collection : false,
-                'location' => $lab ? $lab->location : null,
+                'type' => ApiLocale::pick(['ckb' => 'گشتی', 'kmr' => 'گشتی', 'ar' => 'عام', 'en' => 'General'], $lang),
+                'home_sample_collection' => $lab ? (bool) $lab->home_sample_collection : false,
+                'location' => $lab ? ApiLocale::pickField($lab, 'location', $lang, $lab->location ?? '') : null,
                 'location_ar' => $lab ? $lab->location_ar : null,
                 'location_en' => $lab ? $lab->location_en : null,
                 'location_kmr' => $lab ? $lab->location_kmr : null,
-                'about_us' => $lab ? $lab->about_us : null,
+                'about_us' => $lab ? ApiLocale::pickField($lab, 'about_us', $lang, $lab->about_us ?? '') : null,
                 'about_us_ar' => $lab ? $lab->about_us_ar : null,
                 'about_us_en' => $lab ? $lab->about_us_en : null,
                 'about_us_kmr' => $lab ? $lab->about_us_kmr : null,
+                'bio' => $lab ? ApiLocale::pickField($lab, 'bio', $lang, $lab->bio ?? '') : null,
+                'bio_ar' => $lab ? $lab->bio_ar : null,
+                'bio_en' => $lab ? $lab->bio_en : null,
+                'bio_kmr' => $lab ? $lab->bio_kmr : null,
             ];
         });
 
-        // Normalized standard cities: All, Erbil, Sulaymaniyah, Duhok
-        $dynamicCities = ['All', 'Erbil', 'Sulaymaniyah', 'Duhok'];
+        $dynamicCities = [
+            ApiLocale::cityName('all', $lang),
+            ApiLocale::cityName('Erbil', $lang),
+            ApiLocale::cityName('Sulaymaniyah', $lang),
+            ApiLocale::cityName('Duhok', $lang),
+        ];
 
-        // Dynamic rating thresholds
+        $allRatingLabel = ApiLocale::cityName('all', $lang);
         $dynamicRatings = [
-            ['key' => 'all', 'label' => 'All', 'min' => 0.0],
+            ['key' => 'all', 'label' => $allRatingLabel, 'min' => 0.0],
             ['key' => '4_5', 'label' => '4.5+', 'min' => 4.5],
             ['key' => '4_7', 'label' => '4.7+', 'min' => 4.7],
             ['key' => '4_9', 'label' => '4.9+', 'min' => 4.9],
@@ -91,14 +103,15 @@ class LabApiController extends Controller
     /**
      * Get details for a specific lab
      */
-    public function show($id)
+    public function show(Request $request, $id)
     {
+        $lang = ApiLocale::current($request);
         $user = User::with(['lab.tests', 'lab.packages'])
             ->where('role', 'lab')
             ->where('status', 'approved')
-            ->where(function($q) use ($id) {
+            ->where(function ($q) use ($id) {
                 $q->where('id', $id)
-                  ->orWhereHas('lab', function($lq) use ($id) {
+                  ->orWhereHas('lab', function ($lq) use ($id) {
                       $lq->where('id', $id);
                   });
             })
@@ -107,7 +120,12 @@ class LabApiController extends Controller
         if (!$user) {
             return response()->json([
                 'success' => false,
-                'message' => 'Lab not found'
+                'message' => ApiLocale::pick([
+                    'ckb' => 'تاقیگەکە نەدۆزرایەوە',
+                    'kmr' => 'تاقیگەهـ نەهاتە دیتن',
+                    'ar'  => 'المختبر غير موجود',
+                    'en'  => 'Lab not found',
+                ], $lang),
             ], 404);
         }
 
@@ -121,33 +139,49 @@ class LabApiController extends Controller
         if ($rawImg) {
             $image = str_starts_with($rawImg, 'http') ? $rawImg : asset(ltrim($rawImg, '/'));
         }
-        $discount = $lab && $lab->discount !== null ? (int)$lab->discount : null;
-        $isOpen = $lab ? (bool)($lab->is_active ?? true) : true;
-        
-        $packages = ($lab && $lab->packages && $lab->packages->isNotEmpty()) ? $lab->packages->where('is_active', true)->values()->map(function($p) {
+        $discount = $lab && $lab->discount !== null ? (int) $lab->discount : null;
+        $isOpen = $lab ? (bool) ($lab->is_active ?? true) : true;
+
+        $packages = ($lab && $lab->packages && $lab->packages->isNotEmpty()) ? $lab->packages->where('is_active', true)->values()->map(function ($p) use ($lang) {
+            $defaultDescCkb = 'پاکێجی تایبەتی تاقیگە بە داشکاندنی ناوازە';
+            $defaultDescKmr = 'پاکێجا تایبەت یا تاقیگەهێ ب داشکاندنەکا ناوازە';
             return [
-                'id' => (int)$p->id,
-                'name' => (string)$p->name,
-                'name_ar' => $p->name_ar,
-                'name_en' => $p->name_en,
-                'name_kmr' => $p->name_kmr,
-                'desc' => (string)($p->description ?? 'پاکێجی تایبەتی تاقیگە بە داشکاندنی ناوازە'),
-                'description_ar' => $p->description_ar,
-                'description_en' => $p->description_en,
-                'description_kmr' => $p->description_kmr,
-                'price' => (int)$p->price,
-                'original_price' => (int)($p->original_price ?? ($p->discount ? round($p->price / (1 - ($p->discount / 100))) : $p->price)),
-                'discount' => (int)($p->discount ?? 0),
+                'id' => (int) $p->id,
+                'name' => ApiLocale::pickField($p, 'name', $lang, (string) $p->name),
+                'name_ku' => (string) $p->name,
+                'name_ar' => $p->name_ar ?: $p->name,
+                'name_en' => $p->name_en ?: $p->name,
+                'name_kmr' => $p->name_kmr ?: $p->name,
+                'desc' => ApiLocale::pickField($p, 'description', $lang, $p->description ?: $defaultDescCkb),
+                'description_ar' => $p->description_ar ?: 'باقة مختبر خاصة بخصم مميز',
+                'description_en' => $p->description_en ?: 'Special laboratory package with great savings',
+                'description_kmr' => $p->description_kmr ?: ($p->description ?: $defaultDescKmr),
+                'price' => (int) $p->price,
+                'original_price' => (int) ($p->original_price ?? ($p->discount ? round($p->price / (1 - ($p->discount / 100))) : $p->price)),
+                'discount' => (int) ($p->discount ?? 0),
                 'test_ids' => is_array($p->test_ids) ? array_values(array_map('intval', $p->test_ids)) : [],
             ];
         }) : [];
 
-        $ratingVal = ($lab && $lab->rating !== null) ? (float)$lab->rating : 0.0;
-        $reviewsCount = ($lab && $lab->total_reviews !== null) ? (int)$lab->total_reviews : ($lab ? (int)$lab->reviews()->count() : 0);
+        $ratingVal = ($lab && $lab->rating !== null) ? (float) $lab->rating : 0.0;
+        $reviewsCount = ($lab && $lab->total_reviews !== null) ? (int) $lab->total_reviews : ($lab ? (int) $lab->reviews()->count() : 0);
+
+        $locCkb = ($lab && $lab->location) ? $lab->location : 'هەولێر - شەقامی پزیشکان';
+        $locAr = ($lab && $lab->location_ar) ? $lab->location_ar : 'أربيل - شارع الأطباء';
+        $locEn = ($lab && $lab->location_en) ? $lab->location_en : 'Erbil - Doctors Street';
+        $locKmr = ($lab && $lab->location_kmr) ? $lab->location_kmr : $locCkb;
+
+        $aboutCkb = ($lab && $lab->about_us) ? $lab->about_us : 'تاقیگەیەکی پزیشکیی پێشکەوتووە لە پێناو دابینکردنی وردترین و خێراترین ئەنجامی پشکنینەکان بە ئامێری مۆدێرن و ستافێکی پسپۆڕ.';
+        $aboutAr = ($lab && $lab->about_us_ar) ? $lab->about_us_ar : 'مختبر طبي متطور يقدم أدق الفحوصات الطبية بأحدث الأجهزة والكوادر المتخصصة.';
+        $aboutEn = ($lab && $lab->about_us_en) ? $lab->about_us_en : 'Advanced medical diagnostic laboratory providing highly accurate and fast test results.';
+        $aboutKmr = ($lab && $lab->about_us_kmr) ? $lab->about_us_kmr : 'تاقیگەهەکا پزیشکی یا پێشکەفتیە بۆ دابینکرنا هوورترین و بلەزترین ئەنجامێن پشکنینان ب ئامیرێن مۆدێرن و ستافەکێ پسپۆڕ.';
+
+        $rawCity = $lab ? ($lab->city ?? 'Erbil') : 'Erbil';
 
         $data = [
             'id' => $user->id,
-            'name' => $user->name,
+            'name' => ApiLocale::pickField($user, 'name', $lang, $user->name ?? ''),
+            'name_ku' => $user->name,
             'name_ar' => $user->name_ar ?? $user->name,
             'name_en' => $user->name_en ?? $user->name,
             'name_kmr' => $user->name_kmr ?? ($lab ? $lab->name_kmr : null) ?? $user->name,
@@ -160,41 +194,56 @@ class LabApiController extends Controller
                 'assets/images/lab3.jpg',
                 'assets/images/lab4.jpg',
             ],
-            'city' => $lab ? ($lab->city ?? 'Erbil') : 'Erbil',
-            'location' => $lab && $lab->location ? $lab->location : 'هەولێر - شەقامی پزیشکان',
-            'location_ar' => $lab && $lab->location_ar ? $lab->location_ar : 'أربيل - شارع الأطباء',
-            'location_en' => $lab && $lab->location_en ? $lab->location_en : 'Erbil - Doctors Street',
-            'location_kmr' => $lab ? $lab->location_kmr : null,
+            'city' => ApiLocale::cityName($rawCity, $lang),
+            'city_ku' => ApiLocale::cityName($rawCity, 'ckb'),
+            'city_kmr' => ApiLocale::cityName($rawCity, 'kmr'),
+            'city_ar' => ApiLocale::cityName($rawCity, 'ar'),
+            'city_en' => ApiLocale::cityName($rawCity, 'en'),
+            'location' => ApiLocale::pick(['ckb' => $locCkb, 'kmr' => $locKmr, 'ar' => $locAr, 'en' => $locEn], $lang, $locCkb),
+            'location_ar' => $locAr,
+            'location_en' => $locEn,
+            'location_kmr' => $locKmr,
             'rating' => $ratingVal,
             'reviews' => $reviewsCount,
-            'views_count' => $lab ? (int)$lab->views_count : 0,
+            'views_count' => $lab ? (int) $lab->views_count : 0,
             'discount' => $discount,
             'is_open' => $isOpen,
             'opening_hours' => $lab && $lab->opening_hours ? $lab->opening_hours : '08:00 AM - 10:00 PM',
             'youtube_url' => $lab && $lab->youtube_url ? $lab->youtube_url : 'https://www.youtube.com/watch?v=ScMzIvxBSi4',
-            'home_sample_collection' => $lab ? (bool)$lab->home_sample_collection : true,
-            'about_us' => $lab && $lab->about_us ? $lab->about_us : 'تاقیگەیەکی پزیشکیی پێشکەوتووە لە پێناو دابینکردنی وردترین و خێراترین ئەنجامی پشکنینەکان بە ئامێری مۆدێرن و ستافێکی پسپۆڕ.',
-            'about_us_ar' => $lab ? $lab->about_us_ar : 'مختبر طبي متطور يقدم أدق الفحوصات الطبية بأحدث الأجهزة والكوادر المتخصصة.',
-            'about_us_en' => $lab ? $lab->about_us_en : 'Advanced medical diagnostic laboratory providing highly accurate and fast test results.',
-            'about_us_kmr' => $lab ? $lab->about_us_kmr : null,
+            'home_sample_collection' => $lab ? (bool) $lab->home_sample_collection : true,
+            'about_us' => ApiLocale::pick(['ckb' => $aboutCkb, 'kmr' => $aboutKmr, 'ar' => $aboutAr, 'en' => $aboutEn], $lang, $aboutCkb),
+            'about_us_ar' => $aboutAr,
+            'about_us_en' => $aboutEn,
+            'about_us_kmr' => $aboutKmr,
+            'bio' => $lab ? ApiLocale::pickField($lab, 'bio', $lang, $aboutCkb) : $aboutCkb,
+            'bio_ar' => $lab ? ($lab->bio_ar ?: $aboutAr) : $aboutAr,
+            'bio_en' => $lab ? ($lab->bio_en ?: $aboutEn) : $aboutEn,
+            'bio_kmr' => $lab ? ($lab->bio_kmr ?: $aboutKmr) : $aboutKmr,
             'packages' => $packages,
-            'tests' => ($lab && $lab->tests && $lab->tests->isNotEmpty()) ? $lab->tests->map(function($t) use ($discount) {
+            'tests' => ($lab && $lab->tests && $lab->tests->isNotEmpty()) ? $lab->tests->map(function ($t) use ($discount, $lang) {
                 $disc = $t->discount ?? ($discount ? $discount : null);
                 $originalPrice = $disc ? round($t->price / (1 - ($disc / 100))) : null;
+                $defaultDesc = ApiLocale::pick([
+                    'ckb' => 'پشکنینی پزیشکی ورد',
+                    'kmr' => 'پشکنینا پزیشکی یا هوور',
+                    'ar'  => 'فحص طبي دقيق',
+                    'en'  => 'Accurate medical laboratory test',
+                ], $lang);
                 return [
                     'id' => $t->id,
-                    'name' => $t->name,
-                    'name_en' => $t->name_en,
-                    'name_ar' => $t->name_ar,
-                    'name_kmr' => $t->name_kmr,
-                    'price' => (int)$t->price,
+                    'name' => ApiLocale::pickField($t, 'name', $lang, (string) $t->name),
+                    'name_ku' => $t->name,
+                    'name_en' => $t->name_en ?: $t->name,
+                    'name_ar' => $t->name_ar ?: $t->name,
+                    'name_kmr' => $t->name_kmr ?: $t->name,
+                    'price' => (int) $t->price,
                     'original_price' => $originalPrice,
                     'discount' => $disc,
                     'type' => $t->type ?? 'General Test',
-                    'desc' => $t->description ?? $t->desc ?? 'پشکنینی پزیشکی ورد',
-                    'desc_en' => $t->description_en ?: $t->description,
-                    'desc_ar' => $t->description_ar ?: $t->description,
-                    'desc_kmr' => $t->description_kmr ?: $t->description,
+                    'desc' => ApiLocale::pickField($t, 'description', $lang, $t->desc ?? $defaultDesc),
+                    'desc_en' => $t->description_en ?: ($t->description ?: 'Accurate medical laboratory test'),
+                    'desc_ar' => $t->description_ar ?: ($t->description ?: 'فحص طبي دقيق'),
+                    'desc_kmr' => $t->description_kmr ?: ($t->description ?: 'پشکنینا پزیشکی یا هوور'),
                 ];
             }) : [],
         ];
@@ -208,8 +257,9 @@ class LabApiController extends Controller
     /**
      * Get active tests for a specific lab (supports both User ID and Lab ID).
      */
-    public function labTests($id)
+    public function labTests(Request $request, $id)
     {
+        $lang = ApiLocale::current($request);
         $user = User::with('lab.tests')
             ->where('role', 'lab')
             ->where('status', 'approved')
@@ -222,24 +272,34 @@ class LabApiController extends Controller
         if (! $user || ! $user->lab) {
             return response()->json([
                 'success' => false,
-                'message' => 'Lab not found',
+                'message' => ApiLocale::pick([
+                    'ckb' => 'تاقیگەکە نەدۆزرایەوە',
+                    'kmr' => 'تاقیگەهـ نەهاتە دیتن',
+                    'ar'  => 'المختبر غير موجود',
+                    'en'  => 'Lab not found',
+                ], $lang),
                 'data' => [],
             ], 404);
         }
 
         $lab = $user->lab;
         $discount = $lab->discount !== null ? (int) $lab->discount : null;
-        $tests = $lab->tests->map(function ($t) use ($discount) {
+        $tests = $lab->tests->map(function ($t) use ($discount, $lang) {
             $disc = $t->discount ?? $discount;
             return [
                 'id' => $t->id,
-                'name' => $t->name,
-                'name_en' => $t->name_en,
-                'name_ar' => $t->name_ar,
-                'name_kmr' => $t->name_kmr,
+                'name' => ApiLocale::pickField($t, 'name', $lang, (string) $t->name),
+                'name_ku' => $t->name,
+                'name_en' => $t->name_en ?: $t->name,
+                'name_ar' => $t->name_ar ?: $t->name,
+                'name_kmr' => $t->name_kmr ?: $t->name,
                 'price' => (float) $t->price,
                 'discount' => $disc,
                 'type' => $t->type ?? 'General Test',
+                'desc' => ApiLocale::pickField($t, 'description', $lang, ''),
+                'desc_en' => $t->description_en ?: $t->description,
+                'desc_ar' => $t->description_ar ?: $t->description,
+                'desc_kmr' => $t->description_kmr ?: $t->description,
             ];
         })->values();
 
@@ -254,6 +314,7 @@ class LabApiController extends Controller
      */
     public function allTests(Request $request)
     {
+        $lang = ApiLocale::current($request);
         $query = LabTest::with('lab.user')->where('is_active', true);
 
         if ($request->filled('category')) {
@@ -264,18 +325,29 @@ class LabApiController extends Controller
         }
         if ($request->filled('search')) {
             $s = $request->search;
-            $query->where(function($q) use ($s) {
+            $query->where(function ($q) use ($s) {
                 $q->where('name', 'like', "%$s%")
                   ->orWhere('name_en', 'like', "%$s%")
                   ->orWhere('name_ar', 'like', "%$s%")
+                  ->orWhere('name_kmr', 'like', "%$s%")
+                  ->orWhere('description', 'like', "%$s%")
+                  ->orWhere('description_en', 'like', "%$s%")
+                  ->orWhere('description_ar', 'like', "%$s%")
+                  ->orWhere('description_kmr', 'like', "%$s%")
                   ->orWhere('type', 'like', "%$s%");
             });
         }
 
-        $tests = $query->get()->map(function($t) {
+        $tests = $query->get()->map(function ($t) use ($lang) {
             $lab = $t->lab;
             $labUser = $lab ? $lab->user : null;
-            $labName = $labUser ? $labUser->name : 'تاقیگەی پزیشکی';
+            $fallbackLabName = ApiLocale::pick([
+                'ckb' => 'تاقیگەی پزیشکی',
+                'kmr' => 'تاقیگەها پزیشکی',
+                'ar'  => 'المختبر الطبي',
+                'en'  => 'Medical Laboratory',
+            ], $lang);
+            $labName = $labUser ? ApiLocale::pickField($labUser, 'name', $lang, $fallbackLabName) : $fallbackLabName;
             $discount = $t->discount ?: ($lab ? $lab->discount : null);
             $originalPrice = $discount ? round($t->price / (1 - ($discount / 100))) : null;
 
@@ -331,37 +403,48 @@ class LabApiController extends Controller
                 $nameKmr = $nameKmr ?: $dict[$nameLower]['kmr'];
             }
 
+            $nameEnFinal = $nameEn ?: $t->name;
+            $nameArFinal = $nameAr ?: $t->name;
+            $nameKmrFinal = $nameKmr ?: $nameKu;
+            $defaultDesc = ApiLocale::pick([
+                'ckb' => 'پشکنینی ورد و خێرای تاقیگەیی',
+                'kmr' => 'پشکنینا هوور و بلەز یا تاقیگەهێ',
+                'ar'  => 'فحص مخبري دقيق وسريع',
+                'en'  => 'Fast and accurate laboratory test',
+            ], $lang);
+
             return [
                 'id' => (string) $t->id,
-                'name' => $nameKu,
+                'name' => ApiLocale::pick(['ckb' => $nameKu, 'kmr' => $nameKmrFinal, 'ar' => $nameArFinal, 'en' => $nameEnFinal], $lang, $nameKu),
                 'name_ku' => $nameKu,
-                'name_en' => $nameEn ?: $t->name,
-                'name_ar' => $nameAr ?: $t->name,
-                'name_kmr' => $nameKmr ?: $nameKu,
+                'name_en' => $nameEnFinal,
+                'name_ar' => $nameArFinal,
+                'name_kmr' => $nameKmrFinal,
                 'price' => (double) $t->price,
                 'original_price' => $originalPrice ? (double) $originalPrice : null,
                 'discount' => $discount ? (int) $discount : null,
-                'category' => $t->type ?: 'خوێن',
+                'category' => $t->type ?: ApiLocale::pick(['ckb' => 'خوێن', 'kmr' => 'خوین', 'ar' => 'دم', 'en' => 'Blood'], $lang),
                 'type' => $t->type ?: 'General',
                 'lab_id' => $lab ? $lab->id : null,
                 'lab_user_id' => $labUser ? $labUser->id : null,
                 'lab' => $labName,
                 'lab_name' => $labName,
+                'lab_name_ku' => $labUser?->name ?: $labName,
                 'lab_name_en' => $labUser?->name_en ?: $labName,
                 'lab_name_ar' => $labUser?->name_ar ?: $labName,
                 'lab_name_kmr' => $labUser?->name_kmr ?: ($lab?->name_kmr ?: $labName),
                 'lab_image' => $lab && $lab->image_path ? $lab->image_path : ($labUser && $labUser->profile_image ? 'storage/' . $labUser->profile_image : 'assets/images/laboratory.jpg'),
-                'city' => $lab ? ($lab->city ?? 'Erbil') : 'Erbil',
-                'location' => $lab?->location,
+                'city' => ApiLocale::cityName($lab ? ($lab->city ?? 'Erbil') : 'Erbil', $lang),
+                'location' => $lab ? ApiLocale::pickField($lab, 'location', $lang, $lab->location ?? '') : null,
                 'location_en' => $lab?->location_en,
                 'location_ar' => $lab?->location_ar,
                 'location_kmr' => $lab?->location_kmr,
                 'opening_hours' => $lab?->opening_hours,
                 'home_sample_collection' => $lab ? (bool) $lab->home_sample_collection : true,
-                'desc' => $t->description ?: 'پشکنینی ورد و خێرای تاقیگەیی',
-                'desc_en' => $t->description_en ?: $t->description,
-                'desc_ar' => $t->description_ar ?: $t->description,
-                'desc_kmr' => $t->description_kmr ?: $t->description,
+                'desc' => ApiLocale::pickField($t, 'description', $lang, $defaultDesc),
+                'desc_en' => $t->description_en ?: ($t->description ?: 'Fast and accurate laboratory test'),
+                'desc_ar' => $t->description_ar ?: ($t->description ?: 'فحص مخبري دقيق وسريع'),
+                'desc_kmr' => $t->description_kmr ?: ($t->description ?: 'پشکنینا هوور و بلەز یا تاقیگەهێ'),
             ];
         });
 
@@ -377,33 +460,53 @@ class LabApiController extends Controller
      */
     public function allPackages(Request $request)
     {
+        $lang = ApiLocale::current($request);
         $query = LabPackage::with(['lab.user'])->where('is_active', true);
 
         if ($request->filled('lab_id')) {
             $query->where('lab_id', $request->lab_id);
         }
 
-        $packages = $query->get()->map(function($p) {
+        $packages = $query->get()->map(function ($p) use ($lang) {
             $lab = $p->lab;
             $labUser = $lab ? $lab->user : null;
-            $labName = $labUser ? $labUser->name : 'تاقیگەی پزیشکی';
+            $fallbackLab = ApiLocale::pick([
+                'ckb' => 'تاقیگەی پزیشکی',
+                'kmr' => 'تاقیگەها پزیشکی',
+                'ar'  => 'المختبر الطبي',
+                'en'  => 'Medical Laboratory',
+            ], $lang);
+            $labName = $labUser ? ApiLocale::pickField($labUser, 'name', $lang, $fallbackLab) : $fallbackLab;
+            $defaultDesc = ApiLocale::pick([
+                'ckb' => 'پاکێجی پشکنینی پزیشکی',
+                'kmr' => 'پاکێجا پشکنینا پزیشکی',
+                'ar'  => 'باقة فحوصات طبية',
+                'en'  => 'Medical laboratory test package',
+            ], $lang);
 
             return [
                 'id' => (string) $p->id,
-                'name' => $p->name,
+                'name' => ApiLocale::pickField($p, 'name', $lang, $p->name),
+                'name_ku' => $p->name,
                 'name_ar' => $p->name_ar ?? $p->name,
                 'name_en' => $p->name_en ?? $p->name,
-                'desc' => $p->description ?: 'پاکێجی پشکنینی پزیشکی',
-                'description_ar' => $p->description_ar,
-                'description_en' => $p->description_en,
+                'name_kmr' => $p->name_kmr ?? $p->name,
+                'desc' => ApiLocale::pickField($p, 'description', $lang, $defaultDesc),
+                'description_ar' => $p->description_ar ?: 'باقة فحوصات طبية',
+                'description_en' => $p->description_en ?: 'Medical laboratory test package',
+                'description_kmr' => $p->description_kmr ?: ($p->description ?: 'پاکێجا پشکنینا پزیشکی'),
                 'price' => (double) $p->price,
                 'original_price' => $p->original_price ? (double) $p->original_price : ($p->discount ? round($p->price / (1 - ($p->discount / 100))) : null),
                 'discount' => $p->discount ? (int) $p->discount : 0,
                 'lab_id' => $lab ? $lab->id : null,
                 'lab_user_id' => $labUser ? $labUser->id : null,
                 'lab_name' => $labName,
+                'lab_name_ku' => $labUser?->name ?: $labName,
+                'lab_name_ar' => $labUser?->name_ar ?: $labName,
+                'lab_name_en' => $labUser?->name_en ?: $labName,
+                'lab_name_kmr' => $labUser?->name_kmr ?: ($lab?->name_kmr ?: $labName),
                 'tests_count' => is_array($p->test_ids) ? count($p->test_ids) : $p->tests->count(),
-                'tests' => $p->tests->pluck('name')->toArray(),
+                'tests' => $p->tests->map(fn ($t) => ApiLocale::pickField($t, 'name', $lang, $t->name))->toArray(),
             ];
         });
 
@@ -419,6 +522,7 @@ class LabApiController extends Controller
      */
     public function staff(Request $request)
     {
+        $lang = ApiLocale::current($request);
         $query = \App\Models\Nurse::with('user')
             ->where('is_approved', true)
             ->where('is_available', true);
@@ -427,27 +531,52 @@ class LabApiController extends Controller
             $query->where('city', $request->city);
         }
 
-        $staff = $query->get()->map(function($nurse) {
+        $staff = $query->get()->map(function ($nurse) use ($lang) {
             $user = $nurse->user;
-            $name = $user ? $user->name : ($nurse->name ?? 'کارمەندی تەندروستی');
+            $fallbackName = ApiLocale::pick([
+                'ckb' => 'کارمەندی تەندروستی',
+                'kmr' => 'کارمەندێ تەندروستیێ',
+                'ar'  => 'كادر صحي',
+                'en'  => 'Healthcare Specialist',
+            ], $lang);
+            $nameKu = $user ? ($user->name_ku ?? $user->name ?? $nurse->name ?? $fallbackName) : ($nurse->name_ku ?? $nurse->name ?? $fallbackName);
+            $nameKmr = $user ? ($user->name_kmr ?? $nameKu) : ($nurse->name_kmr ?? $nameKu);
+            $nameEn = $user ? ($user->name_en ?? $nameKu) : ($nurse->name_en ?? $nameKu);
+            $nameAr = $user ? ($user->name_ar ?? $nameKu) : ($nurse->name_ar ?? $nameKu);
+
+            $titleFallback = ApiLocale::pick([
+                'ckb' => 'پسپۆڕی وەرگرتنی نموونە و پشکنین',
+                'kmr' => 'پسپۆڕێ وەرگرتنا نموونان و پشکنینان',
+                'ar'  => 'أخصائي سحب العينات والفحوصات',
+                'en'  => 'Sample Collection Specialist',
+            ], $lang);
+            $labTeamLabel = ApiLocale::pick([
+                'ckb' => 'تیمی نموونەگری دکتۆر ڕووم',
+                'kmr' => 'تیمێ نموونەگرتنێ یێ دکتۆر ڕووم',
+                'ar'  => 'فريق سحب العينات - دكتور روم',
+                'en'  => 'Dr. Room Sampling Team',
+            ], $lang);
 
             return [
                 'id' => (string) ($user ? $user->id : $nurse->id),
                 'nurse_id' => (string) $nurse->id,
-                'name' => $name,
-                'name_en' => $user ? ($user->name_en ?? $nurse->name_en) : $nurse->name_en,
-                'name_ar' => $user ? ($user->name_ar ?? $nurse->name_ar) : $nurse->name_ar,
-                'name_ku' => $user ? ($user->name_ku ?? $nurse->name_ku ?? $nurse->name_ckb) : ($nurse->name_ku ?? $nurse->name_ckb),
-                'title' => $nurse->specialty ?: 'پسپۆڕی وەرگرتنی نموونە و پشکنین',
-                'specialty' => $nurse->specialty,
-                'specialty_en' => $nurse->specialty_en ?? null,
-                'specialty_ar' => $nurse->specialty_ar ?? null,
-                'lab_name' => 'تیمی نموونەگری دکتۆر ڕووم',
+                'name' => ApiLocale::pick(['ckb' => $nameKu, 'kmr' => $nameKmr, 'ar' => $nameAr, 'en' => $nameEn], $lang, $nameKu),
+                'name_en' => $nameEn,
+                'name_ar' => $nameAr,
+                'name_ku' => $nameKu,
+                'name_kmr' => $nameKmr,
+                'title' => ApiLocale::pickField($nurse, 'specialty', $lang, $titleFallback),
+                'specialty' => ApiLocale::pickField($nurse, 'specialty', $lang, $nurse->specialty ?? ''),
+                'specialty_ku' => $nurse->specialty ?? $titleFallback,
+                'specialty_en' => $nurse->specialty_en ?? 'Sample Collection Specialist',
+                'specialty_ar' => $nurse->specialty_ar ?? 'أخصائي سحب العينات والفحوصات',
+                'specialty_kmr' => $nurse->specialty_kmr ?? 'پسپۆڕێ وەرگرتنا نموونان و پشکنینان',
+                'lab_name' => $labTeamLabel,
                 'lab_id' => null,
                 'lab_user_id' => $user ? $user->id : null,
                 'rating' => (float) ($nurse->rating ?: 4.9),
                 'reviews_count' => (int) ($nurse->total_reviews ?: 0),
-                'city' => $nurse->city ?? 'Erbil',
+                'city' => ApiLocale::cityName($nurse->city ?? 'Erbil', $lang),
                 'home_visit' => true,
                 'fee' => (double) ($nurse->fee ?: 5000.0),
                 'image' => $nurse->image_path

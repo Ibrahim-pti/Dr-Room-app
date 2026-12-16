@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -75,7 +76,7 @@ class PushNotificationService {
       // Handle foreground notifications (Top Banner)
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         debugPrint('Foreground notification received: ${message.notification?.title}');
-        final title = message.notification?.title ?? message.data['title'] ?? 'ئاگادارکردنەوە';
+        final title = message.notification?.title ?? message.data['title'] ?? 'notification_default_title'.tr();
         final body = message.notification?.body ?? message.data['message'] ?? '';
 
         _showTopBanner(

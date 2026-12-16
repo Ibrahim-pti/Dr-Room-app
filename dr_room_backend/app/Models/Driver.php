@@ -208,28 +208,19 @@ class Driver extends Model
     /**
      * Kurdish weekday name for a Carbon date.
      */
-    public static function weekdayKurdish(?\Carbon\Carbon $dt): string
+    public static function weekdayKurdish(?\Carbon\Carbon $dt, ?string $locale = null): string
     {
         if (!$dt) {
             return '';
         }
 
-        return match ($dt->dayOfWeekIso) {
-            1 => 'دووشەممە',
-            2 => 'سێشەممە',
-            3 => 'چوارشەممە',
-            4 => 'پێنجشەممە',
-            5 => 'هەینی',
-            6 => 'شەممە',
-            7 => 'یەکشەممە',
-            default => '',
-        };
+        return \App\Support\ApiLocale::weekdayName($dt->dayOfWeekIso, $locale);
     }
 
     /**
-     * Format a 'YYYY-MM-DD' key into a readable Kurdish weekday + date label.
+     * Format a 'YYYY-MM-DD' key into a readable weekday + date label in any supported locale.
      */
-    public static function dayLabelKurdish(string $ymd, ?\Carbon\Carbon $nowBaghdad = null): string
+    public static function dayLabelKurdish(string $ymd, ?\Carbon\Carbon $nowBaghdad = null, ?string $locale = null): string
     {
         try {
             $dt = \Carbon\Carbon::createFromFormat('Y-m-d', $ymd, 'Asia/Baghdad');
@@ -240,15 +231,28 @@ class Driver extends Model
             return $ymd;
         }
 
+        $lang = \App\Support\ApiLocale::normalize($locale) ?? \App\Support\ApiLocale::current();
         $now = $nowBaghdad ?? now('Asia/Baghdad');
-        $weekday = self::weekdayKurdish($dt);
+        $weekday = \App\Support\ApiLocale::weekdayName($dt->dayOfWeekIso, $lang);
         $base = "{$weekday} · {$ymd}";
 
         if ($dt->isSameDay($now)) {
-            return "{$base} (ئەمڕۆ)";
+            $tag = \App\Support\ApiLocale::pick([
+                'ckb' => 'ئەمڕۆ',
+                'kmr' => 'ئەڤرۆ',
+                'ar'  => 'اليوم',
+                'en'  => 'Today',
+            ], $lang);
+            return "{$base} ({$tag})";
         }
         if ($dt->isSameDay($now->copy()->subDay())) {
-            return "{$base} (دوێنێ)";
+            $tag = \App\Support\ApiLocale::pick([
+                'ckb' => 'دوێنێ',
+                'kmr' => 'دوهی',
+                'ar'  => 'أمس',
+                'en'  => 'Yesterday',
+            ], $lang);
+            return "{$base} ({$tag})";
         }
 
         return $base;
@@ -324,38 +328,34 @@ class Driver extends Model
     /**
      * Format a 'YYYY-MM' key into a readable Kurdish month + year label.
      */
-    public static function monthLabelKurdish(string $ym): string
+    public static function monthLabelKurdish(string $ym, ?string $locale = null): string
     {
-        $kurdishMonths = [
-            1 => 'کانوونی دووەم (١)',
-            2 => 'شوبات (٢)',
-            3 => 'ئازار (٣)',
-            4 => 'نیسان (٤)',
-            5 => 'ئایار (٥)',
-            6 => 'حوزەیران (٦)',
-            7 => 'تەممووز (٧)',
-            8 => 'ئاب (٨)',
-            9 => 'ئەیلوول (٩)',
-            10 => 'تشرینی یەکەم (١٠)',
-            11 => 'تشرینی دووەم (١١)',
-            12 => 'کانوونی یەکەم (١٢)',
-        ];
-
         $parts = explode('-', $ym);
         if (count($parts) !== 2) {
             return $ym;
         }
         $year = $parts[0];
         $monthNum = (int) $parts[1];
-        $monthName = $kurdishMonths[$monthNum] ?? $ym;
+        if ($monthNum < 1 || $monthNum > 12) {
+            return $ym;
+        }
+        $lang = \App\Support\ApiLocale::normalize($locale) ?? \App\Support\ApiLocale::current();
+        $monthName = \App\Support\ApiLocale::monthName($monthNum, $lang);
         return "{$monthName} {$year}";
     }
 
     /**
      * Compute current-cycle (unsettled cash), daily/monthly breakdown, and lifetime earnings metrics.
      */
-    public function calculateFinancialSummary(?string $month = null, ?string $day = null): array
+    public function calculateFinancialSummary(?string $month = null, ?string $day = null, ?string $locale = null): array
     {
+        $lang = \App\Support\ApiLocale::normalize($locale) ?? \App\Support\ApiLocale::current();
+        $allMonthsLabel = \App\Support\ApiLocale::pick([
+            'ckb' => 'هەموو مانگەکان',
+            'kmr' => 'هەمی هەیڤ',
+            'ar'  => 'كل الأشهر',
+            'en'  => 'All Months',
+        ], $lang);
         $allDelivered = Order::where('assigned_driver_id', $this->user_id)
             ->whereNotIn('status', ['cancelled', 'rejected'])
             ->where(function ($q) {
@@ -442,11 +442,11 @@ class Driver extends Model
         }
         rsort($monthKeys);
 
-        $availableMonths = array_map(function (string $ym) use ($groupedByMonth, $sumFee) {
+        $availableMonths = array_map(function (string $ym) use ($groupedByMonth, $sumFee, $lang) {
             $list = $groupedByMonth->get($ym, collect());
             return array_merge([
                 'month' => $ym,
-                'label' => self::monthLabelKurdish($ym),
+                'label' => self::monthLabelKurdish($ym, $lang),
             ], $this->summarizeOrderSlice($list, $sumFee));
         }, $monthKeys);
 
@@ -463,14 +463,14 @@ class Driver extends Model
             $dayKeys = array_slice($dayKeys, 0, 90);
         }
 
-        $dailyBreakdown = array_map(function (string $ymd) use ($groupedByDay, $sumFee, $nowBaghdad, $yesterdayBaghdad) {
+        $dailyBreakdown = array_map(function (string $ymd) use ($groupedByDay, $sumFee, $nowBaghdad, $yesterdayBaghdad, $lang) {
             $dayList = $groupedByDay->get($ymd, collect());
             $dt = \Carbon\Carbon::createFromFormat('Y-m-d', $ymd, 'Asia/Baghdad');
             return array_merge([
                 'date' => $ymd,
-                'label' => self::dayLabelKurdish($ymd, $nowBaghdad),
+                'label' => self::dayLabelKurdish($ymd, $nowBaghdad, $lang),
                 'short_date' => $dt ? $dt->format('m/d') : $ymd,
-                'weekday' => self::weekdayKurdish($dt),
+                'weekday' => self::weekdayKurdish($dt, $lang),
                 'is_today' => $dt ? $dt->isSameDay($nowBaghdad) : false,
                 'is_yesterday' => $dt ? $dt->isSameDay($yesterdayBaghdad) : false,
             ], $this->summarizeOrderSlice($dayList, $sumFee));
@@ -484,8 +484,8 @@ class Driver extends Model
             ? 'day'
             : ($selectedMonth === 'all' ? 'all' : 'month');
         $periodLabel = $selectedDay !== null
-            ? self::dayLabelKurdish($selectedDay, $nowBaghdad)
-            : ($selectedMonth === 'all' ? 'هەموو مانگەکان' : self::monthLabelKurdish($selectedMonth));
+            ? self::dayLabelKurdish($selectedDay, $nowBaghdad, $lang)
+            : ($selectedMonth === 'all' ? $allMonthsLabel : self::monthLabelKurdish($selectedMonth, $lang));
 
         $periodSlice = $this->summarizeOrderSlice($periodOrders, $sumFee);
         $activeDaysCount = $periodOrders
@@ -521,9 +521,9 @@ class Driver extends Model
             'lifetime_earnings' => $sumFee($allDelivered),
             'lifetime_cash_collected' => (float) $allCashOrders->sum('total_price'),
             'selected_month' => $selectedMonth,
-            'selected_month_label' => $selectedMonth === 'all' ? 'هەموو مانگەکان' : self::monthLabelKurdish($selectedMonth),
+            'selected_month_label' => $selectedMonth === 'all' ? $allMonthsLabel : self::monthLabelKurdish($selectedMonth, $lang),
             'selected_day' => $selectedDay,
-            'selected_day_label' => $selectedDay !== null ? self::dayLabelKurdish($selectedDay, $nowBaghdad) : null,
+            'selected_day_label' => $selectedDay !== null ? self::dayLabelKurdish($selectedDay, $nowBaghdad, $lang) : null,
             'period_mode' => $periodMode,
             'active_days_count' => $activeDaysCount,
             'period_summary' => array_merge([

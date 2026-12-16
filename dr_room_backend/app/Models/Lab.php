@@ -12,11 +12,26 @@ class Lab extends Model
 
     protected $guarded = [];
 
-    protected $appends = ['name'];
+    protected $appends = ['name', 'name_kmr', 'name_ar', 'name_en'];
 
     public function getNameAttribute()
     {
         return $this->user->name ?? null;
+    }
+
+    public function getNameKmrAttribute()
+    {
+        return $this->user->name_kmr ?? ($this->user->name ?? null);
+    }
+
+    public function getNameArAttribute()
+    {
+        return $this->user->name_ar ?? ($this->user->name ?? null);
+    }
+
+    public function getNameEnAttribute()
+    {
+        return $this->user->name_en ?? ($this->user->name ?? null);
     }
 
     protected $casts = [

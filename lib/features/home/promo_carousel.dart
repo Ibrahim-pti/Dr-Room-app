@@ -18,11 +18,15 @@ class _PromoCarouselState extends State<PromoCarousel> {
   int _currentPage = 0;
 
   String _getTranslated(dynamic data, String field, String langCode) {
-    if (langCode == 'en' && data['${field}_en'] != null && data['${field}_en'].toString().isNotEmpty) {
+    final code = langCode.toLowerCase();
+    if (code == 'en' && data['${field}_en'] != null && data['${field}_en'].toString().isNotEmpty) {
       return data['${field}_en'];
     }
-    if (langCode == 'ar' && data['${field}_ar'] != null && data['${field}_ar'].toString().isNotEmpty) {
+    if (code == 'ar' && data['${field}_ar'] != null && data['${field}_ar'].toString().isNotEmpty) {
       return data['${field}_ar'];
+    }
+    if (code == 'kmr' && data['${field}_kmr'] != null && data['${field}_kmr'].toString().isNotEmpty) {
+      return data['${field}_kmr'];
     }
     return data[field]?.toString() ?? '';
   }

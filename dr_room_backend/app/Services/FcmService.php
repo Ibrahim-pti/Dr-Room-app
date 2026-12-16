@@ -149,6 +149,51 @@ class FcmService
         return $this->sendToTokens($query->pluck('token')->all(), $title, $body, $data, $imageUrl);
     }
 
+    /**
+     * Send localized push notifications grouped by each user's preferred locale (`users.locale`).
+     *
+     * @param array<string, string> $titles   Keys: ckb, kmr, ar, en
+     * @param array<string, string> $messages Keys: ckb, kmr, ar, en
+     */
+    public function sendLocalizedToUsers(
+        array $userIds,
+        array $titles,
+        array $messages,
+        array $data = [],
+        ?string $imageUrl = null
+    ): array {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $userIds))));
+        if ($ids === []) {
+            return ['sent' => 0, 'failed' => 0, 'invalid' => []];
+        }
+
+        $users = \App\Models\User::whereIn('id', $ids)->get(['id', 'locale']);
+        $grouped = [];
+        foreach ($users as $u) {
+            $loc = \App\Support\ApiLocale::normalize($u->locale ?? null) ?? 'ckb';
+            $grouped[$loc][] = $u->id;
+        }
+        if ($grouped === []) {
+            $grouped['ckb'] = $ids;
+        }
+
+        $sent = 0;
+        $failed = 0;
+        $invalid = [];
+        foreach ($grouped as $loc => $locUserIds) {
+            $title = \App\Support\ApiLocale::pick($titles, $loc);
+            $body = \App\Support\ApiLocale::pick($messages, $loc);
+            $res = $this->sendToUsers($locUserIds, $title, $body, $data, $imageUrl);
+            $sent += (int) ($res['sent'] ?? 0);
+            $failed += (int) ($res['failed'] ?? 0);
+            if (!empty($res['invalid']) && is_array($res['invalid'])) {
+                $invalid = array_merge($invalid, $res['invalid']);
+            }
+        }
+
+        return ['sent' => $sent, 'failed' => $failed, 'invalid' => $invalid];
+    }
+
     /** OAuth token for the service account, cached until just before it expires. */
     private function accessToken(): string
     {

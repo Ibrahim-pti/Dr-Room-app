@@ -529,11 +529,18 @@ class AuthController extends Controller
             'gender' => 'nullable|string|in:male,female,Male,Female',
             'dob' => 'nullable|string',
             'blood_type' => 'nullable|string',
+            'locale' => 'nullable|string|max:16',
             'profile_image' => 'nullable|image|max:5120',
         ]);
 
         if ($request->filled('name')) $user->name = $request->name;
         if ($request->has('email')) $user->email = $request->email;
+        if ($request->filled('locale') && \Illuminate\Support\Facades\Schema::hasColumn('users', 'locale')) {
+            $normLoc = \App\Support\ApiLocale::normalize($request->locale);
+            if ($normLoc !== null) {
+                $user->locale = $normLoc;
+            }
+        }
         if ($request->filled('gender') && \Illuminate\Support\Facades\Schema::hasColumn('users', 'gender')) {
             $user->gender = $request->gender;
         }

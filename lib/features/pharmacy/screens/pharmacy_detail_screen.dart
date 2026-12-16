@@ -47,7 +47,10 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
   String _selectedCategory = 'هەمووی';
 
   String _getCategoryDisplayName(Map<String, String> cat, BuildContext context) {
-    final lang = context.locale.languageCode;
+    final lang = context.locale.languageCode.toLowerCase();
+    if (lang == 'kmr' && cat['name_kmr'] != null && cat['name_kmr']!.isNotEmpty) {
+      return cat['name_kmr']!;
+    }
     if (lang == 'ar' && cat['name_ar'] != null && cat['name_ar']!.isNotEmpty) {
       return cat['name_ar']!;
     }
@@ -134,6 +137,7 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
           if (!distinctCategories.containsKey(catKey)) {
             distinctCategories[catKey] = {
               'name': catKey,
+              'name_kmr': (m.categoryKmr != null && m.categoryKmr!.isNotEmpty) ? m.categoryKmr! : catKey,
               'name_ar': (m.categoryAr != null && m.categoryAr!.isNotEmpty) ? m.categoryAr! : catKey,
               'name_en': (m.categoryEn != null && m.categoryEn!.isNotEmpty) ? m.categoryEn! : catKey,
             };
@@ -142,7 +146,7 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
       }
 
       List<Map<String, String>> dynamicCats = [
-        {'name': 'هەمووی', 'name_ar': 'الكل', 'name_en': 'All'},
+        {'name': 'هەمووی', 'name_kmr': 'هەمی', 'name_ar': 'الكل', 'name_en': 'All'},
         ...distinctCategories.values,
       ];
 
@@ -160,7 +164,7 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
       if (mounted) {
         setState(() {
           _categories = [
-            {'name': 'هەمووی', 'name_ar': 'الكل', 'name_en': 'All'},
+            {'name': 'هەمووی', 'name_kmr': 'هەمی', 'name_ar': 'الكل', 'name_en': 'All'},
           ];
           _medications = [];
           _reviews = [];

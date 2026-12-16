@@ -148,9 +148,11 @@ class AdminLabController extends Controller
         \App\Models\AppNotification::create([
             'user_id' => $user->id,
             'title' => 'هەژمارەکەت پەسەندکرا',
+            'title_kmr' => 'هەژمارێ تە هاتە پەسەندکرن',
             'title_en' => 'Account Approved',
             'title_ar' => 'تمت الموافقة على حسابك',
             'message' => 'پیرۆزە! هەژماری تاقیگەکەت لەلایەن ئەدمینەوە پەسەندکرا.',
+            'message_kmr' => 'پیرۆزە! هەژمارێ تاقیگەها تە ژ لایێ ئەدمینی ڤە هاتە پەسەندکرن.',
             'message_en' => 'Congratulations! Your laboratory account has been approved by admin.',
             'message_ar' => 'مبروك! تمت الموافقة على حساب المختبر الخاص بك.',
             'type' => 'system',

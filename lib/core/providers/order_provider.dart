@@ -522,6 +522,10 @@ class OrderModel {
     if (_isNursing) return 'nursing_services'.tr();
     if (_isPharmacy) return 'pharmacy'.tr();
 
+    final activeLang = Intl.getCurrentLocale().toLowerCase();
+    if (activeLang.startsWith('kmr') && titleKmr != null && titleKmr!.isNotEmpty) return titleKmr!;
+    if (activeLang.startsWith('ar') && titleAr != null && titleAr!.isNotEmpty) return titleAr!;
+    if (activeLang.startsWith('en') && titleEn != null && titleEn!.isNotEmpty) return titleEn!;
     if (titleCkb != null && titleCkb!.isNotEmpty) return titleCkb!;
 
     return serviceType.isNotEmpty ? serviceType : 'general_service'.tr();
@@ -607,6 +611,7 @@ class OrderModel {
     if (mins < 60) {
       if (lang == 'ar') return '$mins دقيقة';
       if (lang == 'en') return '$mins min';
+      if (lang == 'kmr') return '$mins خوولەک';
       return '$mins خولەک';
     }
     if (mins >= 1440 && mins % 1440 == 0) {

@@ -91,13 +91,15 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
   }
 
   String _getStaffName(Map<String, dynamic> staff) {
-    final lang = context.locale.languageCode;
+    final lang = context.locale.languageCode.toLowerCase();
     String name = '';
     if (lang == 'ar' && staff['name_ar'] != null && staff['name_ar'].toString().trim().isNotEmpty) {
       name = staff['name_ar'].toString().trim();
     } else if (lang == 'en' && staff['name_en'] != null && staff['name_en'].toString().trim().isNotEmpty) {
       name = staff['name_en'].toString().trim();
-    } else if ((lang == 'ckb' || lang == 'kmr') && staff['name_ku'] != null && staff['name_ku'].toString().trim().isNotEmpty) {
+    } else if (lang == 'kmr' && staff['name_kmr'] != null && staff['name_kmr'].toString().trim().isNotEmpty) {
+      name = staff['name_kmr'].toString().trim();
+    } else if ((lang == 'ckb' || lang == 'ku' || lang == 'kmr') && staff['name_ku'] != null && staff['name_ku'].toString().trim().isNotEmpty) {
       name = staff['name_ku'].toString().trim();
     } else {
       name = (staff['name'] ?? staff['name_en'] ?? '').toString().trim();
@@ -105,7 +107,8 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
 
     if (name.toLowerCase() == 'aesha fatih') {
       if (lang == 'ar') return 'عائشة فاتح';
-      if (lang == 'ckb' || lang == 'kmr') return 'عائشە فاتیح';
+      if (lang == 'kmr') return 'عایشە فاتیح';
+      if (lang == 'ckb' || lang == 'ku') return 'عائشە فاتیح';
       return 'Aesha Fatih';
     }
 
@@ -402,17 +405,24 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
             'id': s['id'].toString(),
             'nurse_id': s['nurse_id']?.toString() ?? s['id'].toString(),
             'name': s['name'] ?? '',
+            'name_ku': s['name_ku'] ?? s['name'] ?? '',
+            'name_kmr': s['name_kmr'] ?? s['name'] ?? '',
             'name_en': s['name_en'] ?? s['name'] ?? '',
             'name_ar': s['name_ar'] ?? s['name'] ?? '',
             'title': s['title'] ?? s['specialty'] ?? 'nursing_verified_nurse'.tr(),
+            'title_kmr': s['title_kmr'] ?? s['specialty_kmr'] ?? 'پەرستارێ باوەرپێکری',
             'title_en': s['title_en'] ?? s['specialty_en'] ?? 'Specialist Nurse',
             'title_ar': s['title_ar'] ?? s['specialty_ar'] ?? 'ممرض معتمد',
             'specialty': s['specialty'] ?? s['title'] ?? '',
+            'specialty_kmr': s['specialty_kmr'] ?? '',
+            'specialty_en': s['specialty_en'] ?? '',
+            'specialty_ar': s['specialty_ar'] ?? '',
             'lab': s['lab_name'] ?? 'تیمی پەرستاری دکتۆر ڕووم',
             'lab_id': s['lab_id'] ?? s['lab_user_id'] ?? s['id'],
             'rating': (s['rating'] as num?)?.toDouble() ?? 5.0,
             'reviews': (s['total_reviews'] ?? s['reviews_count'] ?? s['reviews'] as num?)?.toInt() ?? 0,
             'city': s['city'] ?? '',
+            'city_kmr': s['city_kmr'] ?? s['city'] ?? '',
             'city_en': s['city_en'] ?? s['city'] ?? '',
             'city_ar': s['city_ar'] ?? s['city'] ?? '',
             'visit_fee': fee,
@@ -450,12 +460,15 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
             return {
               'id': p['id']?.toString() ?? 'nurse_pkg_$idx',
               'title': p['title'] ?? p['name'] ?? '',
+              'title_kmr': p['title_kmr'] ?? p['name_kmr'] ?? p['title'] ?? '',
               'title_en': p['title_en'] ?? p['name_en'] ?? p['title'] ?? '',
               'title_ar': p['title_ar'] ?? p['name_ar'] ?? p['title'] ?? '',
               'desc': p['desc'] ?? p['description'] ?? '',
+              'desc_kmr': p['desc_kmr'] ?? p['description_kmr'] ?? '',
               'desc_en': p['desc_en'] ?? p['description_en'] ?? '',
               'desc_ar': p['desc_ar'] ?? p['description_ar'] ?? '',
               'visits': p['visits'] ?? '${p['services_count'] ?? 5} سەردانی ماڵەوە',
+              'visits_kmr': p['visits_kmr'] ?? '${p['services_count'] ?? 5} سەرەدانێن مالێ',
               'visits_en': p['visits_en'] ?? '${p['services_count'] ?? 5} Home Visits',
               'visits_ar': p['visits_ar'] ?? '${p['services_count'] ?? 5} زيارات منزلية',
               'original_price': origPrice,

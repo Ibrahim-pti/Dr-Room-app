@@ -89,6 +89,10 @@ class StatementPdfService {
         ? branding['signature_title'].toString().trim()
         : 'واژووی فەرمی پەسەندکردن';
 
+    final pdfDir = intl.Intl.getCurrentLocale().toLowerCase().startsWith('en')
+        ? pw.TextDirection.ltr
+        : pw.TextDirection.rtl;
+
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
@@ -97,7 +101,7 @@ class StatementPdfService {
         build: (pw.Context context) {
           return [
             pw.Directionality(
-              textDirection: pw.TextDirection.rtl,
+              textDirection: pdfDir,
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                 children: [

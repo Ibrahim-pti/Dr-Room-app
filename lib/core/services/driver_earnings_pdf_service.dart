@@ -171,13 +171,21 @@ class DriverEarningsPdfService {
     final unsettledCount =
         int.tryParse('${finance['cash_total_count'] ?? 0}') ?? 0;
 
+    final activeLoc = intl.Intl.getCurrentLocale().toLowerCase();
+    final pdfDir = activeLoc.startsWith('en') ? pw.TextDirection.ltr : pw.TextDirection.rtl;
+    final notResetLabel = activeLoc.startsWith('en')
+        ? 'Not reset yet'
+        : (activeLoc.startsWith('ar')
+            ? 'لم تتم التصفية بعد'
+            : (activeLoc.startsWith('kmr') ? 'هێشتا نەهاتیە سفرکرن' : 'هێشتا سفر نەکراوەتەوە'));
+
     final resetAtRaw = finance['earnings_reset_at']?.toString();
     final resetAt = resetAtRaw != null
         ? DateTime.tryParse(resetAtRaw)?.toLocal()
         : null;
     final resetText = resetAt != null
         ? intl.DateFormat('yyyy-MM-dd HH:mm').format(resetAt)
-        : 'هێشتا سفر نەکراوەتەوە';
+        : notResetLabel;
 
     final nowStr = intl.DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now());
     final reportNo =
@@ -191,7 +199,7 @@ class DriverEarningsPdfService {
         build: (pw.Context context) {
           return [
             pw.Directionality(
-              textDirection: pw.TextDirection.rtl,
+              textDirection: pdfDir,
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                 children: [

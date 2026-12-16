@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Nurse;
 use App\Models\NurseAppointment;
 use App\Services\NurseServiceCatalog;
+use App\Support\ApiLocale;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -20,7 +21,13 @@ class NurseApiController extends Controller
             ->with(['user:id,name,name_en,name_ar,name_kmr,email,profile_image']);
 
         if ($request->has('specialty') && $request->specialty) {
-            $query->where('specialty', 'like', '%' . $request->specialty . '%');
+            $term = '%' . trim((string) $request->specialty) . '%';
+            $query->where(function ($q) use ($term) {
+                $q->where('specialty', 'like', $term)
+                    ->orWhere('specialty_en', 'like', $term)
+                    ->orWhere('specialty_ar', 'like', $term)
+                    ->orWhere('specialty_kmr', 'like', $term);
+            });
         }
 
         // Filter by city across localized variants (e.g. "هەولێر" matches "Erbil")
@@ -140,20 +147,7 @@ class NurseApiController extends Controller
 
     private static function detectLang(?Request $request): string
     {
-        if (!$request) {
-            return 'ckb';
-        }
-        $hdr = strtolower($request->query('lang') ?: $request->header('Accept-Language', 'ckb'));
-        if (str_contains($hdr, 'kmr')) {
-            return 'kmr';
-        }
-        if (str_contains($hdr, 'ar')) {
-            return 'ar';
-        }
-        if (str_contains($hdr, 'en')) {
-            return 'en';
-        }
-        return 'ckb';
+        return ApiLocale::current($request);
     }
 
     /**
@@ -163,11 +157,11 @@ class NurseApiController extends Controller
     {
         $lang = self::detectLang($request);
 
-        $rawName = $nurse->user->name ?? '';
-        $rawNameEn = $nurse->user->name_en ?? $rawName;
-        $rawNameAr = $nurse->user->name_ar ?? '';
-        $rawNameKu = $nurse->user->name_kmr ?? ($nurse->user->name_ku ?? '');
-        $rawNameKmr = $nurse->user->name_kmr ?? '';
+        $rawName = trim((string) ($nurse->user->name ?? ''));
+        $rawNameEn = trim((string) ($nurse->user->name_en ?? $rawName));
+        $rawNameAr = trim((string) ($nurse->user->name_ar ?? ''));
+        $rawNameKu = trim((string) ($nurse->user->name_ku ?? ($nurse->user->name_ckb ?? $rawName)));
+        $rawNameKmr = trim((string) ($nurse->user->name_kmr ?? ''));
 
         // Name translation mapping
         $nameMap = [
@@ -188,7 +182,7 @@ class NurseApiController extends Controller
         $lowerName = strtolower(trim($rawName ?: $rawNameEn));
         if (isset($nameMap[$lowerName])) {
             $nameKu = $rawNameKu ?: $nameMap[$lowerName]['ku'];
-            $nameKmr = $rawNameKmr ?: ($nameMap[$lowerName]['kmr'] ?? $nameKu);
+            $nameKmr = $rawNameKmr ?: $nameMap[$lowerName]['kmr'];
             $nameAr = $rawNameAr ?: $nameMap[$lowerName]['ar'];
             $nameEn = $nameMap[$lowerName]['en'];
         } else {
@@ -199,53 +193,53 @@ class NurseApiController extends Controller
         }
 
         // Specialty translation mapping
-        $rawSpec = $nurse->specialty ?? '';
-        $rawSpecEn = $nurse->specialty_en ?? $rawSpec;
-        $rawSpecAr = $nurse->specialty_ar ?? '';
-        $rawSpecKu = $nurse->specialty_kmr ?? ($nurse->specialty_ku ?? '');
-        $rawSpecKmr = $nurse->specialty_kmr ?? '';
+        $rawSpec = trim((string) ($nurse->specialty ?? ''));
+        $rawSpecEn = trim((string) ($nurse->specialty_en ?? ''));
+        $rawSpecAr = trim((string) ($nurse->specialty_ar ?? ''));
+        $rawSpecKu = trim((string) ($nurse->specialty_ku ?? ($nurse->specialty_ckb ?? '')));
+        $rawSpecKmr = trim((string) ($nurse->specialty_kmr ?? ''));
 
-        $specLower = strtolower(trim($rawSpec . ' ' . $rawSpecEn));
+        $specLower = mb_strtolower(trim($rawSpec . ' ' . $rawSpecEn), 'UTF-8');
         if (str_contains($specLower, 'general care') || str_contains($specLower, 'general') || str_contains($specLower, 'چاودێری گشتی') || str_contains($specLower, 'رعاية عامة')) {
-            $specKu = $rawSpecKu ?: 'چاودێری گشتی';
-            $specKmr = $rawSpecKmr ?: $specKu;
-            $specAr = $rawSpecAr ?: 'رعاية عامة';
-            $specEn = 'General Care';
+            $specKu = $rawSpecKu !== '' ? $rawSpecKu : 'چاودێری گشتی';
+            $specKmr = $rawSpecKmr !== '' ? $rawSpecKmr : 'چاڤدێریا گشتی';
+            $specAr = $rawSpecAr !== '' ? $rawSpecAr : 'رعاية عامة';
+            $specEn = $rawSpecEn !== '' ? $rawSpecEn : 'General Care';
         } elseif (str_contains($specLower, 'sampling') || str_contains($specLower, 'نموونە') || str_contains($specLower, 'سحب')) {
-            $specKu = $rawSpecKu ?: 'پسپۆڕی وەرگرتنی نموونە';
-            $specKmr = $rawSpecKmr ?: $specKu;
-            $specAr = $rawSpecAr ?: 'أخصائي سحب عينات';
-            $specEn = 'Sampling Specialist';
+            $specKu = $rawSpecKu !== '' ? $rawSpecKu : 'پسپۆڕی وەرگرتنی نموونە';
+            $specKmr = $rawSpecKmr !== '' ? $rawSpecKmr : 'پسپۆڕێ وەرگرتنا نموونان';
+            $specAr = $rawSpecAr !== '' ? $rawSpecAr : 'أخصائي سحب عينات';
+            $specEn = $rawSpecEn !== '' ? $rawSpecEn : 'Sampling Specialist';
         } elseif (str_contains($specLower, 'wound') || str_contains($specLower, 'dressing') || str_contains($specLower, 'برین') || str_contains($specLower, 'جروح')) {
-            $specKu = $rawSpecKu ?: 'چارەسەری برین';
-            $specKmr = $rawSpecKmr ?: $specKu;
-            $specAr = $rawSpecAr ?: 'عناية بالجروح';
-            $specEn = 'Wound Care';
+            $specKu = $rawSpecKu !== '' ? $rawSpecKu : 'چارەسەری برین';
+            $specKmr = $rawSpecKmr !== '' ? $rawSpecKmr : 'چارەسەریا برینان';
+            $specAr = $rawSpecAr !== '' ? $rawSpecAr : 'عناية بالجروح';
+            $specEn = $rawSpecEn !== '' ? $rawSpecEn : 'Wound Care';
         } elseif (str_contains($specLower, 'emergency') || str_contains($specLower, 'فریاکەوتن') || str_contains($specLower, 'طوارئ')) {
-            $specKu = $rawSpecKu ?: 'فریاکەوتنی خێرا';
-            $specKmr = $rawSpecKmr ?: $specKu;
-            $specAr = $rawSpecAr ?: 'طوارئ وإسعافات';
-            $specEn = 'Emergency Care';
+            $specKu = $rawSpecKu !== '' ? $rawSpecKu : 'فریاکەوتنی خێرا';
+            $specKmr = $rawSpecKmr !== '' ? $rawSpecKmr : 'هەوارچوونا لەزگین';
+            $specAr = $rawSpecAr !== '' ? $rawSpecAr : 'طوارئ وإسعافات';
+            $specEn = $rawSpecEn !== '' ? $rawSpecEn : 'Emergency Care';
         } elseif (str_contains($specLower, 'elderly') || str_contains($specLower, 'بەساڵاچوو') || str_contains($specLower, 'مسنين')) {
-            $specKu = $rawSpecKu ?: 'چاودێری بەساڵاچووان';
-            $specKmr = $rawSpecKmr ?: $specKu;
-            $specAr = $rawSpecAr ?: 'رعاية كبار السن';
-            $specEn = 'Elderly Care';
+            $specKu = $rawSpecKu !== '' ? $rawSpecKu : 'چاودێری بەساڵاچووان';
+            $specKmr = $rawSpecKmr !== '' ? $rawSpecKmr : 'چاڤدێریا ب تەمەن داچوویان';
+            $specAr = $rawSpecAr !== '' ? $rawSpecAr : 'رعاية كبار السن';
+            $specEn = $rawSpecEn !== '' ? $rawSpecEn : 'Elderly Care';
         } elseif (str_contains($specLower, 'pediatric') || str_contains($specLower, 'child') || str_contains($specLower, 'منداڵ') || str_contains($specLower, 'أطفال')) {
-            $specKu = $rawSpecKu ?: 'چاودێری منداڵان';
-            $specKmr = $rawSpecKmr ?: $specKu;
-            $specAr = $rawSpecAr ?: 'رعاية أطفال';
-            $specEn = 'Pediatric Care';
+            $specKu = $rawSpecKu !== '' ? $rawSpecKu : 'چاودێری منداڵان';
+            $specKmr = $rawSpecKmr !== '' ? $rawSpecKmr : 'چاڤدێریا زارۆکان';
+            $specAr = $rawSpecAr !== '' ? $rawSpecAr : 'رعاية أطفال';
+            $specEn = $rawSpecEn !== '' ? $rawSpecEn : 'Pediatric Care';
         } elseif (str_contains($specLower, 'injection') || str_contains($specLower, 'cannula') || str_contains($specLower, 'دەرزی') || str_contains($specLower, 'حقن')) {
-            $specKu = $rawSpecKu ?: 'لێدانی دەرزی و کانیۆلا';
-            $specKmr = $rawSpecKmr ?: $specKu;
-            $specAr = $rawSpecAr ?: 'حقن وتركيب كانيولا';
-            $specEn = 'Injections & Cannula';
+            $specKu = $rawSpecKu !== '' ? $rawSpecKu : 'لێدانی دەرزی و کانیۆلا';
+            $specKmr = $rawSpecKmr !== '' ? $rawSpecKmr : 'لێدانا دەرزیێ و کانیۆلا';
+            $specAr = $rawSpecAr !== '' ? $rawSpecAr : 'حقن وتركيب كانيولا';
+            $specEn = $rawSpecEn !== '' ? $rawSpecEn : 'Injections & Cannula';
         } else {
-            $specKu = $rawSpecKu ?: $rawSpec;
-            $specKmr = $rawSpecKmr ?: $specKu;
-            $specAr = $rawSpecAr ?: $rawSpec;
-            $specEn = $rawSpecEn ?: $rawSpec;
+            $specKu = $rawSpecKu !== '' ? $rawSpecKu : $rawSpec;
+            $specKmr = $rawSpecKmr !== '' ? $rawSpecKmr : $specKu;
+            $specAr = $rawSpecAr !== '' ? $rawSpecAr : $rawSpec;
+            $specEn = $rawSpecEn !== '' ? $rawSpecEn : $rawSpec;
         }
 
         // Bio translation
@@ -325,6 +319,17 @@ class NurseApiController extends Controller
                 ? asset('storage/' . $nurse->user->profile_image)
                 : null);
 
+        $addressKu = trim((string) ($nurse->address ?: ($cityKu . ' - کوردستان')));
+        $addressKmr = trim((string) ($nurse->address_kmr ?: ($nurse->address ?: ($cityKmr . ' - کوردستان'))));
+        $addressAr = trim((string) ($nurse->address_ar ?: ($cityAr . ' - كردستان')));
+        $addressEn = trim((string) ($nurse->address_en ?: ($cityEn . ', Kurdistan')));
+        $selectedAddress = match ($lang) {
+            'ar' => $addressAr,
+            'en' => $addressEn,
+            'kmr' => $addressKmr,
+            default => $addressKu,
+        };
+
         return [
             'id' => $nurse->id,
             'name' => $selectedName ?: $nameKu,
@@ -350,12 +355,12 @@ class NurseApiController extends Controller
             'city_kmr' => $cityKmr,
             'city_ar' => $cityAr,
             'city_en' => $cityEn,
-            'address' => $nurse->address ?? '',
-            'address_en' => $nurse->address_en ?? '',
-            'address_ar' => $nurse->address_ar ?? '',
-            'address_ku' => $nurse->address ?: ($cityKu . ' - کوردستان'),
-            'address_ckb' => $nurse->address ?: ($cityKu . ' - کوردستان'),
-            'address_kmr' => $nurse->address_kmr ?: ($nurse->address ?: ($cityKmr . ' - کوردستان')),
+            'address' => $selectedAddress,
+            'address_en' => $addressEn,
+            'address_ar' => $addressAr,
+            'address_ku' => $addressKu,
+            'address_ckb' => $addressKu,
+            'address_kmr' => $addressKmr,
             'latitude' => $nurse->latitude,
             'longitude' => $nurse->longitude,
             'service_type' => $normalizedServiceType,
@@ -464,22 +469,27 @@ class NurseApiController extends Controller
 
         if (str_contains($nLower, 'cannula')) {
             $nKu = $nKu ?: 'دانانی کانیۆلا و دەرزی دەمار';
+            $nKmr = $nKmr ?: 'دانانا کانیۆلا و دەرزییا دەمارێ';
             $nAr = $nAr ?: 'تركيب كانيولا وريدية';
             $nEn = 'IV Cannula Insertion';
         } elseif (str_contains($nLower, 'injection')) {
             $nKu = $nKu ?: 'لێدانی دەرزی (ماسولکە یان دەمار)';
+            $nKmr = $nKmr ?: 'لێدانا دەرزیێ (ماسۆلکە یان دەمار)';
             $nAr = $nAr ?: 'حقن (عضلي / وريدي)';
             $nEn = 'Injections (IM / IV)';
         } elseif (str_contains($nLower, 'serum') || str_contains($nLower, 'fluid')) {
             $nKu = $nKu ?: 'بەستنی موغەزی (سیرۆم)';
+            $nKmr = $nKmr ?: 'بەستنا موغەزی (سیرۆم)';
             $nAr = $nAr ?: 'إعطاء مغذي ومحاليل وريدية';
             $nEn = 'IV Fluid Infusion';
         } elseif (str_contains($nLower, 'dressing') || str_contains($nLower, 'wound')) {
             $nKu = $nKu ?: 'پاککردنەوە و پانسمانی برین';
+            $nKmr = $nKmr ?: 'پاقژکرن و پانسمانا برینێ';
             $nAr = $nAr ?: 'تضميد وتعقيم الجروح';
             $nEn = 'Wound Dressing & Care';
         } elseif (str_contains($nLower, 'vitals') || str_contains($nLower, 'pressure')) {
             $nKu = $nKu ?: 'پێوانی پەستان، شەکرە و ئۆکسجین';
+            $nKmr = $nKmr ?: 'پیڤانا فشارێ، شەکرێ و ئۆکسجینێ';
             $nAr = $nAr ?: 'قياس الضغط والسكر والعلامات الحيوية';
             $nEn = 'Vital Signs Check';
         }
@@ -566,10 +576,19 @@ class NurseApiController extends Controller
                     'place_ar' => $formatted['place_ar'],
                     'place_en' => $formatted['place_en'],
                     'description' => $formatted['place'],
+                    'description_ku' => $formatted['place_ku'],
+                    'description_ckb' => $formatted['place_ckb'],
+                    'description_kmr' => $formatted['place_kmr'],
+                    'description_ar' => $formatted['place_ar'],
+                    'description_en' => $formatted['place_en'],
                     'icon' => $icon,
                     'price' => (float) ($rawCs['price'] ?? 0),
                     'nurse_id' => $nurse->id,
-                    'nurse_name' => $nurse->user?->name ?? '',
+                    'nurse_name' => ApiLocale::pickField($nurse->user, 'name', $lang),
+                    'nurse_name_ku' => $nurse->user?->name ?? '',
+                    'nurse_name_kmr' => $nurse->user?->name_kmr ?: ($nurse->user?->name ?? ''),
+                    'nurse_name_ar' => $nurse->user?->name_ar ?: ($nurse->user?->name ?? ''),
+                    'nurse_name_en' => $nurse->user?->name_en ?: ($nurse->user?->name ?? ''),
                     'service_type' => self::normalizeServiceType($nurse->service_type),
                 ];
             }
@@ -583,6 +602,7 @@ class NurseApiController extends Controller
             $seenNames[$dedupeKey] = true;
             $s['name'] = NurseServiceCatalog::pickByLang($s, 'name', $lang);
             $s['place'] = NurseServiceCatalog::pickByLang($s, 'place', $lang);
+            $s['description'] = ApiLocale::pickField($s, 'description', $lang, $s['description'] ?? '');
             $services[] = $s;
         }
 
@@ -599,16 +619,23 @@ class NurseApiController extends Controller
      */
     public function packages(Request $request)
     {
-        $packages = [
+        $lang = self::detectLang($request);
+        $rawPackages = [
             [
                 'id' => 'pkg_post_op',
                 'title' => 'پاکێجی چاودێری پاش نەشتەرگەری',
+                'title_ckb' => 'پاکێجی چاودێری پاش نەشتەرگەری',
+                'title_kmr' => 'پاکێجا چاڤدێریا پشتی نەشتەرگەریێ',
                 'title_en' => 'Post-Operative Recovery Package',
                 'title_ar' => 'باقة الرعاية ما بعد الجراحة',
                 'desc' => 'چاودێری برین، لێدانی دەرمانی ئازارشکێن و دژەهەوکردن، پێوانی نیشانە سەرەکییەکان (٥ سەردان)',
+                'desc_ckb' => 'چاودێری برین، لێدانی دەرمانی ئازارشکێن و دژەهەوکردن، پێوانی نیشانە سەرەکییەکان (٥ سەردان)',
+                'desc_kmr' => 'پاقژکرنا برینێ، دەرمانێن ئازارشکێن و دژەهەودانێ، پیڤانا نیشانێن سەرەکی (٥ سەرەدان)',
                 'desc_en' => 'Wound dressing, IV meds, pain management and vitals check (5 visits)',
                 'desc_ar' => 'غيار الجروح، أدوية مسكنة، ومتابعة العلامات الحيوية (٥ زيارات)',
                 'visits' => '٥ سەردانی ماڵەوە',
+                'visits_ckb' => '٥ سەردانی ماڵەوە',
+                'visits_kmr' => '٥ سەرەدانێن مالێ',
                 'visits_en' => '5 Home Visits',
                 'visits_ar' => '٥ زيارات منزلية',
                 'original_price' => 125000.0,
@@ -619,12 +646,18 @@ class NurseApiController extends Controller
             [
                 'id' => 'pkg_elderly',
                 'title' => 'پاکێجی چاودێری بەساڵاچووان',
+                'title_ckb' => 'پاکێجی چاودێری بەساڵاچووان',
+                'title_kmr' => 'پاکێجا چاڤدێریا ب تەمەن داچوویان',
                 'title_en' => 'Elderly Routine Home Care',
                 'title_ar' => 'باقة رعاية كبار السن المنزلية',
                 'desc' => 'پێوانی ڕۆژانەی پەستان و شەکرە، دانان و بەڕێوەبردنی دەرمان، چاودێری تەندروستی (٧ ڕۆژ)',
+                'desc_ckb' => 'پێوانی ڕۆژانەی پەستان و شەکرە، دانان و بەڕێوەبردنی دەرمان، چاودێری تەندروستی (٧ ڕۆژ)',
+                'desc_kmr' => 'پیڤانا ڕۆژانە یا فشار و شەکرێ، رێکخستنا دەرمانان و چاڤدێریا تەندروستی (٧ ڕۆژ)',
                 'desc_en' => 'Daily vitals monitoring, medication schedule, and general home hygiene (7 days)',
                 'desc_ar' => 'متابعة السكر والضغط يومياً وتنظيم الأدوية والرعاية (٧ أيام)',
                 'visits' => '٧ سەردانی هەفتانە',
+                'visits_ckb' => '٧ سەردانی هەفتانە',
+                'visits_kmr' => '٧ سەرەدانێن حەفتیانە',
                 'visits_en' => '7 Weekly Visits',
                 'visits_ar' => '٧ زيارات أسبوعية',
                 'original_price' => 175000.0,
@@ -635,12 +668,18 @@ class NurseApiController extends Controller
             [
                 'id' => 'pkg_shift_12h',
                 'title' => 'پاکێجی مانەوەی پەرستار (١٢ کاتژمێری)',
+                'title_ckb' => 'پاکێجی مانەوەی پەرستار (١٢ کاتژمێری)',
+                'title_kmr' => 'پاکێجا مانا پەرستاری (١٢ دەمژمێری)',
                 'title_en' => '12-Hour Intensive Home Nursing Shift',
                 'title_ar' => 'باقة شفت تمريض منزلي (١٢ ساعة)',
                 'desc' => 'مانەوەی تەواوی پەرستاری پسپۆڕ بۆ ماوەی ١٢ کاتژمێر بۆ چاودێری وردی نەخۆشی تایبەت',
+                'desc_ckb' => 'مانەوەی تەواوی پەرستاری پسپۆڕ بۆ ماوەی ١٢ کاتژمێر بۆ چاودێری وردی نەخۆشی تایبەت',
+                'desc_kmr' => 'مانا تەمام یا پەرستارێ پسپۆڕ بۆ ماوێ ١٢ دەمژمێران بۆ چاڤدێریا هوور یا نەخۆشی',
                 'desc_en' => 'Full shift 12 hours dedicated certified nursing care at home',
                 'desc_ar' => 'ممرض متخصص متواجد ١٢ ساعة متواصلة لرعاية الحالات الحرجة',
                 'visits' => 'شەفتی ١٢ کاتژمێری',
+                'visits_ckb' => 'شەفتی ١٢ کاتژمێری',
+                'visits_kmr' => 'شەفتێ ١٢ دەمژمێری',
                 'visits_en' => '12-Hour Shift',
                 'visits_ar' => 'شفت ١٢ ساعة',
                 'original_price' => 90000.0,
@@ -649,6 +688,18 @@ class NurseApiController extends Controller
                 'services_count' => 12,
             ],
         ];
+
+        $packages = array_map(static function (array $pkg) use ($lang): array {
+            $pkg['title'] = ApiLocale::pickField($pkg, 'title', $lang, $pkg['title']);
+            $pkg['desc'] = ApiLocale::pickField($pkg, 'desc', $lang, $pkg['desc']);
+            $pkg['description'] = $pkg['desc'];
+            $pkg['description_ckb'] = $pkg['desc_ckb'];
+            $pkg['description_kmr'] = $pkg['desc_kmr'];
+            $pkg['description_ar'] = $pkg['desc_ar'];
+            $pkg['description_en'] = $pkg['desc_en'];
+            $pkg['visits'] = ApiLocale::pickField($pkg, 'visits', $lang, $pkg['visits']);
+            return $pkg;
+        }, $rawPackages);
 
         return response()->json([
             'success' => true,
@@ -702,7 +753,12 @@ class NurseApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'داواکارییەکەت بە سەرکەوتوویی نێردرا',
+            'message' => ApiLocale::pick([
+                'ckb' => 'داواکارییەکەت بە سەرکەوتوویی نێردرا',
+                'kmr' => 'داخازا تە ب سەرکەفتی هاتە فرێکرن',
+                'ar'  => 'تم إرسال طلبك بنجاح',
+                'en'  => 'Your request has been submitted successfully',
+            ], ApiLocale::current($request)),
             'appointment' => $appointment,
         ]);
     }

@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import '../utils/currency.dart';
 import '../utils/date_format_utils.dart';
 import '../utils/time_format_utils.dart';
@@ -188,6 +189,30 @@ extension TransactionStatusExt on TransactionStatus {
       case TransactionStatus.refunded:
         return 'گێڕانەوە کرا';
     }
+  }
+
+  String localizedName(BuildContext context) {
+    final lang = Localizations.localeOf(context).languageCode.toLowerCase();
+    return switch (lang) {
+      'en' => displayName,
+      'ar' => switch (this) {
+        TransactionStatus.pending => 'قيد الانتظار',
+        TransactionStatus.processing => 'قيد المعالجة',
+        TransactionStatus.succeeded => 'مكتمل',
+        TransactionStatus.failed => 'فشل',
+        TransactionStatus.canceled => 'ملغي',
+        TransactionStatus.refunded => 'مسترد',
+      },
+      'kmr' => switch (this) {
+        TransactionStatus.pending => 'ل هێڤیێ',
+        TransactionStatus.processing => 'د پرۆسێ دا',
+        TransactionStatus.succeeded => 'تمام بوو',
+        TransactionStatus.failed => 'سەرنەکەفت',
+        TransactionStatus.canceled => 'هەڵوەشاندی',
+        TransactionStatus.refunded => 'هاتە ڤەگەڕاندن',
+      },
+      _ => kurdiName,
+    };
   }
 }
 

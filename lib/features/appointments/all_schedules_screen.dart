@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dr_room/core/theme/dr_room_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -27,8 +28,7 @@ class AllSchedulesScreenState extends State<AllSchedulesScreen> {
     Color color = const Color(0xFF0F172A),
     double? height,
   }) {
-    return TextStyle(
-      fontFamily: 'Rabar',
+    return DrRoomFonts.primary(
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
@@ -357,8 +357,8 @@ class AllSchedulesScreenState extends State<AllSchedulesScreen> {
                             context,
                             MaterialPageRoute(
                               builder: (context) => VirtualWaitingRoomScreen(
-                                doctorName: appointment.doctorName,
-                                specialty: appointment.doctorSpecialty,
+                                doctorName: appointment.localizedDoctorName(context),
+                                specialty: appointment.localizedDoctorSpecialty(context),
                                 image: image,
                               ),
                             ),
@@ -370,7 +370,7 @@ class AllSchedulesScreenState extends State<AllSchedulesScreen> {
                           size: 16,
                         ),
                         label: Text(
-                          'چوونەژوورەوە',
+                          'enter_waiting_room'.tr(),
                           style: _kStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
@@ -405,8 +405,6 @@ class AllSchedulesScreenState extends State<AllSchedulesScreen> {
       AppointmentStatus.cancelled => const Color(0xFFEF4444),
     };
 
-    final isKurdish = context.locale.languageCode == 'ckb';
-
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -414,7 +412,7 @@ class AllSchedulesScreenState extends State<AllSchedulesScreen> {
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
-        isKurdish ? status.kurdiName : status.displayName,
+        status.localizedName(context),
         style: _kStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold),
       ),
     );

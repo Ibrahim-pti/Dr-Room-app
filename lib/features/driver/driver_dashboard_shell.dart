@@ -1157,8 +1157,9 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     final duty = (_driver['duty_status'] ?? 'offline').toString();
     final isOnline = duty == 'available' || duty == 'busy';
 
+    final isEn = context.locale.languageCode.toLowerCase() == 'en';
     return Directionality(
-      textDirection: TextDirection.rtl,
+      textDirection: isEn ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
         backgroundColor: AppColors.getBackground(context),
         body: SafeArea(

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import '../utils/api_client.dart';
 
@@ -63,11 +64,11 @@ class AdminOrderProvider with ChangeNotifier {
         await fetchOrders();
         return true;
       }
-      _error = _extractError(response.body, 'نەتوانرا پەرستار دیاری بکرێت (${response.statusCode})');
+      _error = _extractError(response.body, 'admin_assign_nurse_failed'.tr(args: ['${response.statusCode}']));
       notifyListeners();
       return false;
     } catch (e) {
-      _error = 'کێشەی پەیوەندی: $e';
+      _error = 'connection_error_with_msg'.tr(args: ['$e']);
       notifyListeners();
       return false;
     }
@@ -88,11 +89,11 @@ class AdminOrderProvider with ChangeNotifier {
         await fetchOrders();
         return true;
       }
-      _error = _extractError(response.body, 'نەتوانرا شۆفێر دیاری بکرێت (${response.statusCode})');
+      _error = _extractError(response.body, 'admin_assign_driver_failed'.tr(args: ['${response.statusCode}']));
       notifyListeners();
       return false;
     } catch (e) {
-      _error = 'کێشەی پەیوەندی: $e';
+      _error = 'connection_error_with_msg'.tr(args: ['$e']);
       notifyListeners();
       return false;
     }
@@ -110,11 +111,11 @@ class AdminOrderProvider with ChangeNotifier {
         await fetchOrders();
         return true;
       }
-      _error = _extractError(response.body, 'نەتوانرا دۆخی داواکاری بگۆڕدرێت (${response.statusCode})');
+      _error = _extractError(response.body, 'admin_update_status_failed'.tr(args: ['${response.statusCode}']));
       notifyListeners();
       return false;
     } catch (e) {
-      _error = 'کێشەی پەیوەندی: $e';
+      _error = 'connection_error_with_msg'.tr(args: ['$e']);
       notifyListeners();
       return false;
     }

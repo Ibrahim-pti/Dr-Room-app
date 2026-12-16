@@ -32,6 +32,70 @@ class Transaction extends Model
         'wayl'     => 'Wayl Online',
     ];
 
+    public static function localizedStatusLabels(?string $locale = null): array
+    {
+        $lang = \App\Support\ApiLocale::normalize($locale);
+        return match ($lang) {
+            'en' => [
+                'pending'   => 'Pending',
+                'completed' => 'Completed',
+                'failed'    => 'Failed',
+                'refunded'  => 'Refunded',
+            ],
+            'ar' => [
+                'pending'   => 'قيد الانتظار',
+                'completed' => 'مكتمل',
+                'failed'    => 'فشل',
+                'refunded'  => 'مسترد',
+            ],
+            'kmr' => [
+                'pending'   => 'ل هێڤیێ',
+                'completed' => 'سەرکەفتی',
+                'failed'    => 'سەرنەکەفت',
+                'refunded'  => 'هاتە ڤەگەڕاندن',
+            ],
+            default => self::STATUS_LABELS,
+        };
+    }
+
+    public static function localizedMethodLabels(?string $locale = null): array
+    {
+        $lang = \App\Support\ApiLocale::normalize($locale);
+        return match ($lang) {
+            'en' => [
+                'cash'     => 'Cash',
+                'card'     => 'Card',
+                'wallet'   => 'Wallet',
+                'fib'      => 'FIB',
+                'fastpay'  => 'FastPay',
+                'zaincash' => 'ZainCash',
+                'qi_card'  => 'Qi Card',
+                'wayl'     => 'Wayl Online',
+            ],
+            'ar' => [
+                'cash'     => 'نقداً',
+                'card'     => 'بطاقة',
+                'wallet'   => 'محفظة',
+                'fib'      => 'FIB',
+                'fastpay'  => 'FastPay',
+                'zaincash' => 'ZainCash',
+                'qi_card'  => 'Qi Card',
+                'wayl'     => 'Wayl أونلاين',
+            ],
+            'kmr' => [
+                'cash'     => 'کاش',
+                'card'     => 'کارت',
+                'wallet'   => 'جزدان',
+                'fib'      => 'FIB',
+                'fastpay'  => 'FastPay',
+                'zaincash' => 'ZainCash',
+                'qi_card'  => 'Qi Card',
+                'wayl'     => 'Wayl ئۆنلاین',
+            ],
+            default => self::METHOD_LABELS,
+        };
+    }
+
     /**
      * Normalize UI/gateway payment method labels into canonical database method keys.
      */

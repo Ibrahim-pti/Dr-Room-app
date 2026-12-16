@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dr_room/core/theme/dr_room_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
@@ -36,8 +37,7 @@ class TransactionHistoryViewState extends State<TransactionHistoryView> {
     Color color = const Color(0xFF0F172A),
     double? height,
   }) {
-    return TextStyle(
-      fontFamily: 'Rabar',
+    return DrRoomFonts.primary(
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
@@ -500,10 +500,6 @@ class TransactionHistoryViewState extends State<TransactionHistoryView> {
         ? ApiClient.getImageUrl(appointment.doctorImagePath!)
         : 'assets/images/doctor1.png';
 
-    final isKurdish =
-        context.locale.languageCode == 'ckb' ||
-        context.locale.languageCode == 'ku';
-
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: InkWell(
@@ -513,8 +509,8 @@ class TransactionHistoryViewState extends State<TransactionHistoryView> {
             MaterialPageRoute(
               builder: (context) => DoctorDetailsScreen(
                 doctorId: appointment.doctorId,
-                name: appointment.doctorName,
-                specialty: appointment.doctorSpecialty,
+                name: appointment.localizedDoctorName(context),
+                specialty: appointment.localizedDoctorSpecialty(context),
                 image: image,
               ),
             ),
@@ -577,7 +573,7 @@ class TransactionHistoryViewState extends State<TransactionHistoryView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      appointment.doctorName,
+                      appointment.localizedDoctorName(context),
                       style: _kStyle(
                         color: isDark ? Colors.white : const Color(0xFF0F172A),
                         fontSize: 15,
@@ -588,7 +584,7 @@ class TransactionHistoryViewState extends State<TransactionHistoryView> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      appointment.doctorSpecialty,
+                      appointment.localizedDoctorSpecialty(context),
                       style: _kStyle(
                         color: const Color(0xFF3B82F6),
                         fontSize: 12,
@@ -632,9 +628,7 @@ class TransactionHistoryViewState extends State<TransactionHistoryView> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   _buildStatusBadge(
-                    label: isKurdish
-                        ? appointment.status.kurdiName
-                        : appointment.status.displayName,
+                    label: appointment.status.localizedName(context),
                     color: appointment.status.color,
                   ),
                   const SizedBox(height: 8),

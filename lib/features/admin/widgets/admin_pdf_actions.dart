@@ -38,10 +38,12 @@ class AdminPdfActions extends StatefulWidget {
 
 class _AdminPdfActionsState extends State<AdminPdfActions> {
   static Map<String, dynamic>? _cachedBranding;
+  static String? _cachedBrandingLocale;
   bool _isExporting = false;
 
   Future<Map<String, dynamic>> _loadBranding() async {
-    if (_cachedBranding != null) return _cachedBranding!;
+    final lang = ApiClient.activeLocale;
+    if (_cachedBranding != null && _cachedBrandingLocale == lang) return _cachedBranding!;
     try {
       final res = await ApiClient.get(
         '/admin/report-settings',
@@ -51,6 +53,7 @@ class _AdminPdfActionsState extends State<AdminPdfActions> {
         final data = decoded is Map ? decoded['data'] : null;
         if (data is Map) {
           _cachedBranding = Map<String, dynamic>.from(data);
+          _cachedBrandingLocale = lang;
           return _cachedBranding!;
         }
       }

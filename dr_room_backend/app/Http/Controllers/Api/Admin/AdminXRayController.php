@@ -32,6 +32,7 @@ class AdminXRayController extends Controller
             'name' => $request->name,
             'name_ar' => $request->name_ar ?? $request->name,
             'name_en' => $request->name_en ?? $request->name,
+            'name_kmr' => $request->name_kmr ?? $request->name,
             'email' => $email,
             'phone' => $request->phone,
             'password' => Hash::make('password123'),
@@ -64,7 +65,7 @@ class AdminXRayController extends Controller
             'location' => 'nullable|string|max:255',
         ]);
 
-        $userData = $request->only(['name', 'name_ar', 'name_en', 'phone', 'status']);
+        $userData = $request->only(['name', 'name_ar', 'name_en', 'name_kmr', 'phone', 'status']);
         $user->update($userData);
 
         if ($user->xray) {
@@ -99,9 +100,11 @@ class AdminXRayController extends Controller
         \App\Models\AppNotification::create([
             'user_id' => $user->id,
             'title' => 'هەژمارەکەت پەسەندکرا',
+            'title_kmr' => 'هەژمارێ تە هاتە پەسەندکرن',
             'title_en' => 'Account Approved',
             'title_ar' => 'تمت الموافقة على حسابك',
             'message' => 'پیرۆزە! هەژماری سەنتەری تیشکەکەت لەلایەن ئەدمینەوە پەسەندکرا.',
+            'message_kmr' => 'پیرۆزە! هەژمارێ سەنتەرێ تیشکێ ژ لایێ ئەدمینی ڤە هاتە پەسەندکرن.',
             'message_en' => 'Congratulations! Your X-Ray center account has been approved by admin.',
             'message_ar' => 'مبروك! تمت الموافقة على حساب مركز الأشعة الخاص بك.',
             'type' => 'system',

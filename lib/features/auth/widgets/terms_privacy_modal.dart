@@ -54,8 +54,9 @@ class _TermsPrivacyModalState extends State<TermsPrivacyModal>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isKurdish = context.locale.languageCode == 'ckb';
-    final isArabic = context.locale.languageCode == 'ar';
+    final lang = context.locale.languageCode.toLowerCase();
+    final isKurdish = lang == 'ckb' || lang == 'ku' || lang == 'kmr';
+    final isArabic = lang == 'ar';
 
     return Container(
       height: AppInsets.sheetMaxHeight(context, ratio: 0.88),

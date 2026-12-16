@@ -61,8 +61,9 @@ class _AdminDashboardShellState extends State<AdminDashboardShell> {
     final navItems = _visibleNavItems;
     final safeIndex = _currentIndex >= navItems.length ? 0 : _currentIndex;
 
+    final isEn = context.locale.languageCode.toLowerCase() == 'en';
     return Directionality(
-      textDirection: TextDirection.rtl,
+      textDirection: isEn ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
         backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
         body: Stack(

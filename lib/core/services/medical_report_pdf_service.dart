@@ -136,16 +136,35 @@ class MedicalReportPdfService {
         (result['file_url'] ?? result['file_path'] ?? '').toString().trim();
     final attachedPages = await _loadAttachedImages(rawFileUrl);
 
+    final activeLoc = intl.Intl.getCurrentLocale().toLowerCase();
+    final pdfDir = activeLoc.startsWith('en') ? pw.TextDirection.ltr : pw.TextDirection.rtl;
+    String pickLoc(String ckb, String kmr, String ar, String en) {
+      if (activeLoc.startsWith('en')) return en;
+      if (activeLoc.startsWith('ar')) return ar;
+      if (activeLoc.startsWith('kmr')) return kmr;
+      return ckb;
+    }
+
     final headerTitle = (cfg['header_title']?.toString().trim().isNotEmpty ?? false)
         ? cfg['header_title'].toString().trim()
-        : 'دکتۆر ڕۆم - دۆسیەی پزیشکی و ئەنجامی پشکنین';
+        : pickLoc(
+            'دکتۆر ڕۆم - دۆسیەی پزیشکی و ئەنجامی پشکنین',
+            'دکتۆر ڕۆم - دۆسیا نوژداری و ئەنجامێ پشکنینێ',
+            'دكتور روم - الملف الطبي ونتيجة الفحص',
+            'Dr. Room - Official Medical & Lab Report',
+          );
     final headerSubtitle =
         (cfg['header_subtitle']?.toString().trim().isNotEmpty ?? false)
             ? cfg['header_subtitle'].toString().trim()
             : 'Dr. Room Healthcare System & Lab Diagnostics';
     final footerText = (cfg['footer_text']?.toString().trim().isNotEmpty ?? false)
         ? cfg['footer_text'].toString().trim()
-        : 'ئەم ڕاپۆرتە بە فەرمی لەلایەن تاقیگەی باوەڕپێکراو پەسەندکراوە و پارێزراوە بە مۆری ئەلیکترۆنی.';
+        : pickLoc(
+            'ئەم ڕاپۆرتە بە فەرمی لەلایەن تاقیگەی باوەڕپێکراو پەسەندکراوە و پارێزراوە بە مۆری ئەلیکترۆنی.',
+            'ئەڤ ڕاپۆرتە ب فەرمی ژ لایێ تاقیگەها باوەرپێکری ڤە هاتیە پەسەندکرن و ب مۆرا ئەلکترۆنی پاراستی یە.',
+            'تم اعتماد هذا التقرير رسمياً من قبل المختبر المعتمد وموثق بالختم الإلكتروني.',
+            'This report is officially verified by an accredited laboratory and secured with an electronic stamp.',
+          );
     final emergencyPhone =
         (cfg['emergency_phone']?.toString().trim().isNotEmpty ?? false)
             ? cfg['emergency_phone'].toString().trim()
@@ -155,23 +174,23 @@ class MedicalReportPdfService {
     final showSignature = _parseBool(cfg['show_signature'], fallback: true);
     final sigName = (cfg['signature_name']?.toString().trim().isNotEmpty ?? false)
         ? cfg['signature_name'].toString().trim()
-        : 'بەڕێوەبەری پزیشکی و تاقیگە';
+        : pickLoc('بەڕێوەبەری پزیشکی و تاقیگە', 'ڕێڤەبەرێ نوژداری و تاقیگەهێ', 'المدير الطبي والمخبري', 'Medical & Lab Director');
     final sigTitle =
         (cfg['signature_title']?.toString().trim().isNotEmpty ?? false)
             ? cfg['signature_title'].toString().trim()
-            : 'واژووی فەرمی پەسەندکردن';
+            : pickLoc('واژووی فەرمی پەسەندکردن', 'واژووا فەرمی یا پەسەندکرنێ', 'التوقيع الرسمي للاعتماد', 'Official Approval Signature');
 
     final testName =
-        (result['test_name'] ?? result['test']?['name'] ?? 'پشکنینی تاقیگە')
+        (result['test_name'] ?? result['test']?['name'] ?? pickLoc('پشکنینی تاقیگە', 'پشکنینا تاقیگەهێ', 'فحص مخبري', 'Lab Test'))
             .toString();
     final labName =
         (result['lab_name'] ??
                 result['lab']?['user']?['name'] ??
                 result['lab']?['name'] ??
-                'تاقیگەی باوەڕپێکراو')
+                pickLoc('تاقیگەی باوەڕپێکراو', 'تاقیگەها باوەرپێکری', 'مختبر معتمد', 'Accredited Lab'))
             .toString();
     final patientName =
-        (result['patient_name'] ?? result['patient']?['name'] ?? 'نەخۆش')
+        (result['patient_name'] ?? result['patient']?['name'] ?? pickLoc('نەخۆش', 'نەخۆش', 'المريض', 'Patient'))
             .toString();
     final patientPhone =
         (result['patient_phone'] ?? result['patient']?['phone'] ?? '').toString();
@@ -214,7 +233,7 @@ class MedicalReportPdfService {
         pageTheme: pageTheme,
         build: (_) {
           return pw.Directionality(
-            textDirection: pw.TextDirection.rtl,
+            textDirection: pdfDir,
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
@@ -346,13 +365,14 @@ class MedicalReportPdfService {
     );
 
     // Additional attached pages (if lab uploaded a multi-page PDF)
+    final pageWord = pickLoc('پەڕەی', 'بەرپەڕێ', 'صفحة', 'Page');
     for (int i = 1; i < attachedPages.length; i++) {
       pdf.addPage(
         pw.Page(
           pageTheme: pageTheme,
           build: (_) {
             return pw.Directionality(
-              textDirection: pw.TextDirection.rtl,
+              textDirection: pdfDir,
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                 children: [
@@ -362,7 +382,7 @@ class MedicalReportPdfService {
                     headerSubtitle: headerSubtitle,
                     emergencyPhone: emergencyPhone,
                     showStamp: showStamp,
-                    reportRef: '$reportRef (پەڕەی ${i + 1})',
+                    reportRef: '$reportRef ($pageWord ${i + 1})',
                     createdAt: createdAt,
                     ttfBold: ttfBold,
                   ),

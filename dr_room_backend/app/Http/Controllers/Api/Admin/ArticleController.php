@@ -91,23 +91,31 @@ class ArticleController extends Controller
 
         $title_en = $request->title_en;
         $title_ar = $request->title_ar;
+        $title_kmr = $request->title_kmr;
         $category_en = $request->category_en;
         $category_ar = $request->category_ar;
+        $category_kmr = $request->category_kmr;
         $short_desc_en = $request->short_desc_en;
         $short_desc_ar = $request->short_desc_ar;
+        $short_desc_kmr = $request->short_desc_kmr;
         $content_en = $request->content_en;
         $content_ar = $request->content_ar;
+        $content_kmr = $request->content_kmr;
 
         try {
             $tr = new GoogleTranslate();
             if (!$title_en && $request->title) $title_en = $tr->setTarget('en')->translate($request->title);
             if (!$title_ar && $request->title) $title_ar = $tr->setTarget('ar')->translate($request->title);
+            if (!$title_kmr && $request->title) $title_kmr = \App\Services\TranslationService::translate($request->title, 'kmr', 'ckb');
             if (!$category_en && $request->category) $category_en = $tr->setTarget('en')->translate($request->category);
             if (!$category_ar && $request->category) $category_ar = $tr->setTarget('ar')->translate($request->category);
+            if (!$category_kmr && $request->category) $category_kmr = \App\Services\TranslationService::translate($request->category, 'kmr', 'ckb');
             if (!$short_desc_en && $request->short_desc) $short_desc_en = $tr->setTarget('en')->translate($request->short_desc);
             if (!$short_desc_ar && $request->short_desc) $short_desc_ar = $tr->setTarget('ar')->translate($request->short_desc);
+            if (!$short_desc_kmr && $request->short_desc) $short_desc_kmr = \App\Services\TranslationService::translate($request->short_desc, 'kmr', 'ckb');
             if (!$content_en && $request->content) $content_en = $tr->setTarget('en')->translate($request->content);
             if (!$content_ar && $request->content) $content_ar = $tr->setTarget('ar')->translate($request->content);
+            if (!$content_kmr && $request->content) $content_kmr = \App\Services\TranslationService::translate($request->content, 'kmr', 'ckb');
         } catch (\Exception $e) {
             \Log::error('Translation error: ' . $e->getMessage());
         }
@@ -116,15 +124,19 @@ class ArticleController extends Controller
             'title' => $request->title,
             'title_en' => $title_en,
             'title_ar' => $title_ar,
+            'title_kmr' => $title_kmr,
             'category' => $request->category ?? 'گشتی',
             'category_en' => $category_en ?? 'General',
             'category_ar' => $category_ar ?? 'عام',
+            'category_kmr' => $category_kmr ?? 'گشتی',
             'short_desc' => $request->short_desc,
             'short_desc_en' => $short_desc_en,
             'short_desc_ar' => $short_desc_ar,
+            'short_desc_kmr' => $short_desc_kmr,
             'content' => $request->content,
             'content_en' => $content_en,
             'content_ar' => $content_ar,
+            'content_kmr' => $content_kmr,
             'symptoms' => $medical['symptoms'] ?? null,
             'steps' => $medical['steps'] ?? null,
             'dos' => $medical['dos'] ?? null,
@@ -172,9 +184,10 @@ class ArticleController extends Controller
         if ($request->has('title') && $request->title != $article->title) {
             try {
                 $tr = new GoogleTranslate();
-                $data['title_en'] = $tr->setTarget('en')->translate($request->title);
+                $data['title_en'] = $request->title_en ?: $tr->setTarget('en')->translate($request->title);
                 $tr2 = new GoogleTranslate();
-                $data['title_ar'] = $tr2->setTarget('ar')->translate($request->title);
+                $data['title_ar'] = $request->title_ar ?: $tr2->setTarget('ar')->translate($request->title);
+                $data['title_kmr'] = $request->title_kmr ?: \App\Services\TranslationService::translate($request->title, 'kmr', 'ckb');
             } catch (\Exception $e) {
                 \Log::error('Translation error: ' . $e->getMessage());
             }
@@ -183,9 +196,20 @@ class ArticleController extends Controller
         if ($request->has('category') && $request->category != $article->category) {
             try {
                 $tr = new GoogleTranslate();
-                $data['category_en'] = $tr->setTarget('en')->translate($request->category);
+                $data['category_en'] = $request->category_en ?: $tr->setTarget('en')->translate($request->category);
                 $tr2 = new GoogleTranslate();
-                $data['category_ar'] = $tr2->setTarget('ar')->translate($request->category);
+                $data['category_ar'] = $request->category_ar ?: $tr2->setTarget('ar')->translate($request->category);
+                $data['category_kmr'] = $request->category_kmr ?: \App\Services\TranslationService::translate($request->category, 'kmr', 'ckb');
+            } catch (\Exception $e) {
+                \Log::error('Translation error: ' . $e->getMessage());
+            }
+        }
+
+        if ($request->has('short_desc') && $request->short_desc != $article->short_desc) {
+            try {
+                $data['short_desc_en'] = $request->short_desc_en ?: \App\Services\TranslationService::translate($request->short_desc, 'en', 'ckb');
+                $data['short_desc_ar'] = $request->short_desc_ar ?: \App\Services\TranslationService::translate($request->short_desc, 'ar', 'ckb');
+                $data['short_desc_kmr'] = $request->short_desc_kmr ?: \App\Services\TranslationService::translate($request->short_desc, 'kmr', 'ckb');
             } catch (\Exception $e) {
                 \Log::error('Translation error: ' . $e->getMessage());
             }
@@ -194,9 +218,10 @@ class ArticleController extends Controller
         if ($request->has('content') && $request->content != $article->content) {
             try {
                 $tr = new GoogleTranslate();
-                $data['content_en'] = $tr->setTarget('en')->translate($request->content);
+                $data['content_en'] = $request->content_en ?: $tr->setTarget('en')->translate($request->content);
                 $tr2 = new GoogleTranslate();
-                $data['content_ar'] = $tr2->setTarget('ar')->translate($request->content);
+                $data['content_ar'] = $request->content_ar ?: $tr2->setTarget('ar')->translate($request->content);
+                $data['content_kmr'] = $request->content_kmr ?: \App\Services\TranslationService::translate($request->content, 'kmr', 'ckb');
             } catch (\Exception $e) {
                 \Log::error('Translation error: ' . $e->getMessage());
             }

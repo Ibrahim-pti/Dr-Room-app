@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\User;
 use App\Models\Medication;
+use App\Models\MedicationCategory;
 use App\Models\PharmacyOffer;
 use App\Models\PharmacyReview;
-use App\Models\MedicationCategory;
+use App\Models\User;
+use App\Support\ApiLocale;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class PharmacyApiController extends Controller
@@ -16,21 +17,33 @@ class PharmacyApiController extends Controller
     /**
      * Get medication categories with icons and names
      */
-    public function categories()
+    public function categories(Request $request)
     {
+        $lang = ApiLocale::current($request);
         $categories = MedicationCategory::where('is_active', true)
             ->orderBy('sort_order', 'asc')
-            ->get();
+            ->get()
+            ->map(function ($cat) use ($lang) {
+                $arr = $cat->toArray();
+                $arr['name'] = ApiLocale::pickField($cat, 'name', $lang, $cat->name);
+                $arr['name_ku'] = $cat->name;
+                $arr['name_kmr'] = $cat->name_kmr ?: $cat->name;
+                return $arr;
+            });
 
         if ($categories->isEmpty()) {
-            $categories = collect([
-                ['id' => 1, 'name' => 'هەمووی', 'name_ar' => 'الكل', 'name_en' => 'All', 'icon' => '💊'],
-                ['id' => 2, 'name' => 'ئازارشکێن', 'name_ar' => 'مسكنات الألم', 'name_en' => 'Painkillers', 'icon' => '⚡'],
-                ['id' => 3, 'name' => 'دژەهەوکردن', 'name_ar' => 'مضادات الالتهاب', 'name_en' => 'Anti-inflammatory', 'icon' => '🛡️'],
-                ['id' => 4, 'name' => 'ڤیتامین', 'name_ar' => 'فيتامينات', 'name_en' => 'Vitamins', 'icon' => '🍊'],
-                ['id' => 5, 'name' => 'گەدە و هەرس', 'name_ar' => 'المعدة والجهاز الهضمي', 'name_en' => 'Stomach & Digestion', 'icon' => '🫀'],
-                ['id' => 6, 'name' => 'منداڵان', 'name_ar' => 'أدوية الأطفال', 'name_en' => 'Children', 'icon' => '👶'],
-            ]);
+            $fallbackList = [
+                ['id' => 1, 'name' => 'هەمووی', 'name_ku' => 'هەمووی', 'name_kmr' => 'هەمی', 'name_ar' => 'الكل', 'name_en' => 'All', 'icon' => '💊'],
+                ['id' => 2, 'name' => 'ئازارشکێن', 'name_ku' => 'ئازارشکێن', 'name_kmr' => 'ئازارشکێن', 'name_ar' => 'مسكنات الألم', 'name_en' => 'Painkillers', 'icon' => '⚡'],
+                ['id' => 3, 'name' => 'دژەهەوکردن', 'name_ku' => 'دژەهەوکردن', 'name_kmr' => 'دژەهەودان', 'name_ar' => 'مضادات الالتهاب', 'name_en' => 'Anti-inflammatory', 'icon' => '🛡️'],
+                ['id' => 4, 'name' => 'ڤیتامین', 'name_ku' => 'ڤیتامین', 'name_kmr' => 'ڤیتامین', 'name_ar' => 'فيتامينات', 'name_en' => 'Vitamins', 'icon' => '🍊'],
+                ['id' => 5, 'name' => 'گەدە و هەرس', 'name_ku' => 'گەدە و هەرس', 'name_kmr' => 'گەدە و هەرس', 'name_ar' => 'المعدة والجهاز الهضمي', 'name_en' => 'Stomach & Digestion', 'icon' => '🫀'],
+                ['id' => 6, 'name' => 'منداڵان', 'name_ku' => 'منداڵان', 'name_kmr' => 'زارۆک', 'name_ar' => 'أدوية الأطفال', 'name_en' => 'Children', 'icon' => '👶'],
+            ];
+            $categories = collect(array_map(static function (array $item) use ($lang): array {
+                $item['name'] = ApiLocale::pickField($item, 'name', $lang, $item['name']);
+                return $item;
+            }, $fallbackList));
         }
 
         return response()->json([
@@ -44,72 +57,43 @@ class PharmacyApiController extends Controller
      */
     public function index(Request $request)
     {
+        $lang = ApiLocale::current($request);
         $query = User::with(['pharmacy'])
             ->where('role', 'pharmacy')
             ->where('status', 'approved');
 
         if ($request->filled('city')) {
             $city = $request->query('city');
-            $query->whereHas('pharmacy', function($q) use ($city) {
-                $q->where('city', $city)->orWhere('location', 'like', "%{$city}%");
+            $query->whereHas('pharmacy', function ($q) use ($city) {
+                $q->where('city', $city)
+                    ->orWhere('location', 'like', "%{$city}%")
+                    ->orWhere('location_kmr', 'like', "%{$city}%")
+                    ->orWhere('location_ar', 'like', "%{$city}%")
+                    ->orWhere('location_en', 'like', "%{$city}%");
             });
         }
 
         if ($request->filled('search')) {
             $search = $request->query('search');
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('name_kmr', 'like', "%{$search}%")
                   ->orWhere('name_ar', 'like', "%{$search}%")
                   ->orWhere('name_en', 'like', "%{$search}%")
-                  ->orWhereHas('pharmacy', function($pq) use ($search) {
+                  ->orWhereHas('pharmacy', function ($pq) use ($search) {
                       $pq->where('location', 'like', "%{$search}%")
+                         ->orWhere('location_kmr', 'like', "%{$search}%")
+                         ->orWhere('location_ar', 'like', "%{$search}%")
+                         ->orWhere('location_en', 'like', "%{$search}%")
                          ->orWhere('city', 'like', "%{$search}%");
                   });
             });
         }
 
         $users = $query->get();
-            
-        $pharmacies = $users->map(function($user) {
-            $pharmacy = $user->pharmacy;
-            $image = $pharmacy && $pharmacy->image_path 
-                ? (str_starts_with($pharmacy->image_path, 'http') ? $pharmacy->image_path : asset('storage/' . $pharmacy->image_path)) 
-                : ($user->profile_image ? (str_starts_with($user->profile_image, 'http') ? $user->profile_image : asset('storage/' . $user->profile_image)) : null);
 
-            $gallery = [];
-            if ($pharmacy && !empty($pharmacy->gallery_images)) {
-                $rawGallery = is_array($pharmacy->gallery_images) ? $pharmacy->gallery_images : json_decode($pharmacy->gallery_images, true);
-                if (is_array($rawGallery)) {
-                    $gallery = array_map(function($img) {
-                        return str_starts_with($img, 'http') ? $img : asset('storage/' . $img);
-                    }, $rawGallery);
-                }
-            }
-
-            return [
-                'id' => $user->id,
-                'name' => $user->name,
-                'name_ar' => $user->name_ar ?? $user->name,
-                'name_en' => $user->name_en ?? $user->name,
-                'email' => $user->email,
-                'phone' => $pharmacy && $pharmacy->phone ? $pharmacy->phone : ($user->phone ?? '07501234567'),
-                'address' => $pharmacy && $pharmacy->location ? $pharmacy->location : 'هەولێر، شەقامی ١٠٠ مەتری',
-                'location' => $pharmacy && $pharmacy->location ? $pharmacy->location : 'هەولێر، شەقامی ١٠٠ مەتری',
-                'city' => $pharmacy && $pharmacy->city ? $pharmacy->city : 'هەولێر',
-                'profile_image' => $image,
-                'gallery_images' => $gallery,
-                'delivery_fee' => $pharmacy && $pharmacy->delivery_fee !== null ? (double)$pharmacy->delivery_fee : 3000.0,
-                'delivery_time' => $pharmacy && $pharmacy->delivery_time ? $pharmacy->delivery_time : '۲۰-۳۰ خولەک',
-                'rating' => $pharmacy && $pharmacy->rating ? (double)$pharmacy->rating : 4.9,
-                'total_reviews' => $pharmacy && $pharmacy->total_reviews ? (int)$pharmacy->total_reviews : 0,
-                'is_open' => $pharmacy && $pharmacy->is_open !== null ? (bool)$pharmacy->is_open : true,
-                'is_verified' => true,
-                'facebook_url' => $pharmacy ? $pharmacy->facebook_url : null,
-                'latitude' => $pharmacy && $pharmacy->latitude ? (double)$pharmacy->latitude : null,
-                'longitude' => $pharmacy && $pharmacy->longitude ? (double)$pharmacy->longitude : null,
-                'bio' => $pharmacy ? $pharmacy->bio : null,
-                'available_days' => $pharmacy ? $pharmacy->available_days : null,
-            ];
+        $pharmacies = $users->map(function ($user) use ($lang) {
+            return $this->formatPharmacy($user, $lang);
         });
 
         // Filter by open or rating if requested
@@ -126,51 +110,90 @@ class PharmacyApiController extends Controller
     /**
      * Get specific pharmacy profile detail
      */
-    public function show($id)
+    public function show(Request $request, $id)
     {
+        $lang = ApiLocale::current($request);
         $user = User::with(['pharmacy'])->where('role', 'pharmacy')->findOrFail($id);
-        $pharmacy = $user->pharmacy;
 
-        $image = $pharmacy && $pharmacy->image_path 
-            ? (str_starts_with($pharmacy->image_path, 'http') ? $pharmacy->image_path : asset('storage/' . $pharmacy->image_path)) 
+        return response()->json([
+            'success' => true,
+            'data' => $this->formatPharmacy($user, $lang),
+        ]);
+    }
+
+    private function formatPharmacy(User $user, string $lang): array
+    {
+        $pharmacy = $user->pharmacy;
+        $image = $pharmacy && $pharmacy->image_path
+            ? (str_starts_with($pharmacy->image_path, 'http') ? $pharmacy->image_path : asset('storage/' . $pharmacy->image_path))
             : ($user->profile_image ? (str_starts_with($user->profile_image, 'http') ? $user->profile_image : asset('storage/' . $user->profile_image)) : null);
 
         $gallery = [];
         if ($pharmacy && !empty($pharmacy->gallery_images)) {
             $rawGallery = is_array($pharmacy->gallery_images) ? $pharmacy->gallery_images : json_decode($pharmacy->gallery_images, true);
             if (is_array($rawGallery)) {
-                $gallery = array_map(function($img) {
+                $gallery = array_map(function ($img) {
                     return str_starts_with($img, 'http') ? $img : asset('storage/' . $img);
                 }, $rawGallery);
             }
         }
 
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'name_ar' => $user->name_ar ?? $user->name,
-                'name_en' => $user->name_en ?? $user->name,
-                'email' => $user->email,
-                'phone' => $pharmacy && $pharmacy->phone ? $pharmacy->phone : ($user->phone ?? '07501234567'),
-                'address' => $pharmacy && $pharmacy->location ? $pharmacy->location : 'هەولێر، شەقامی ١٠٠ مەتری',
-                'city' => $pharmacy && $pharmacy->city ? $pharmacy->city : 'هەولێر',
-                'profile_image' => $image,
-                'gallery_images' => $gallery,
-                'delivery_fee' => $pharmacy && $pharmacy->delivery_fee !== null ? (double)$pharmacy->delivery_fee : 3000.0,
-                'delivery_time' => $pharmacy && $pharmacy->delivery_time ? $pharmacy->delivery_time : '۲۰-۳۰ خولەک',
-                'rating' => $pharmacy && $pharmacy->rating ? (double)$pharmacy->rating : 4.9,
-                'total_reviews' => $pharmacy && $pharmacy->total_reviews ? (int)$pharmacy->total_reviews : 0,
-                'is_open' => $pharmacy && $pharmacy->is_open !== null ? (bool)$pharmacy->is_open : true,
-                'is_verified' => true,
-                'facebook_url' => $pharmacy ? $pharmacy->facebook_url : null,
-                'latitude' => $pharmacy && $pharmacy->latitude ? (double)$pharmacy->latitude : null,
-                'longitude' => $pharmacy && $pharmacy->longitude ? (double)$pharmacy->longitude : null,
-                'bio' => $pharmacy ? $pharmacy->bio : null,
-                'available_days' => $pharmacy ? $pharmacy->available_days : null,
-            ]
-        ]);
+        $rawCity = $pharmacy && $pharmacy->city ? $pharmacy->city : 'Erbil';
+        $defaultLocCkb = 'هەولێر، شەقامی ١٠٠ مەتری';
+        $defaultLocKmr = 'هەولێر، جادەیا ١٠٠ مەتری';
+        $defaultLocAr = 'أربيل، شارع ١٠٠ متر';
+        $defaultLocEn = 'Erbil, 100m Street';
+
+        $locCkb = ($pharmacy && $pharmacy->location) ? $pharmacy->location : $defaultLocCkb;
+        $locKmr = ($pharmacy && $pharmacy->location_kmr) ? $pharmacy->location_kmr : $defaultLocKmr;
+        $locAr = ($pharmacy && $pharmacy->location_ar) ? $pharmacy->location_ar : $defaultLocAr;
+        $locEn = ($pharmacy && $pharmacy->location_en) ? $pharmacy->location_en : $defaultLocEn;
+        $selectedLocation = ApiLocale::pick(['ckb' => $locCkb, 'kmr' => $locKmr, 'ar' => $locAr, 'en' => $locEn], $lang, $locCkb);
+
+        $defaultDeliveryTime = ApiLocale::pick([
+            'ckb' => '٢٠-٣٠ خولەک',
+            'kmr' => '٢٠-٣٠ خوولەک',
+            'ar'  => '٢٠-٣٠ دقيقة',
+            'en'  => '20-30 min',
+        ], $lang);
+
+        return [
+            'id' => $user->id,
+            'name' => ApiLocale::pickField($user, 'name', $lang, $user->name ?? ''),
+            'name_ku' => $user->name,
+            'name_kmr' => $user->name_kmr ?? $user->name,
+            'name_ar' => $user->name_ar ?? $user->name,
+            'name_en' => $user->name_en ?? $user->name,
+            'email' => $user->email,
+            'phone' => $pharmacy && $pharmacy->phone ? $pharmacy->phone : ($user->phone ?? '07501234567'),
+            'address' => $selectedLocation,
+            'location' => $selectedLocation,
+            'location_ku' => $locCkb,
+            'location_kmr' => $locKmr,
+            'location_ar' => $locAr,
+            'location_en' => $locEn,
+            'city' => ApiLocale::cityName($rawCity, $lang),
+            'city_ku' => ApiLocale::cityName($rawCity, 'ckb'),
+            'city_kmr' => ApiLocale::cityName($rawCity, 'kmr'),
+            'city_ar' => ApiLocale::cityName($rawCity, 'ar'),
+            'city_en' => ApiLocale::cityName($rawCity, 'en'),
+            'profile_image' => $image,
+            'gallery_images' => $gallery,
+            'delivery_fee' => $pharmacy && $pharmacy->delivery_fee !== null ? (double) $pharmacy->delivery_fee : 3000.0,
+            'delivery_time' => ($pharmacy && $pharmacy->delivery_time && $lang === 'ckb') ? $pharmacy->delivery_time : $defaultDeliveryTime,
+            'rating' => $pharmacy && $pharmacy->rating ? (double) $pharmacy->rating : 4.9,
+            'total_reviews' => $pharmacy && $pharmacy->total_reviews ? (int) $pharmacy->total_reviews : 0,
+            'is_open' => $pharmacy && $pharmacy->is_open !== null ? (bool) $pharmacy->is_open : true,
+            'is_verified' => true,
+            'facebook_url' => $pharmacy ? $pharmacy->facebook_url : null,
+            'latitude' => $pharmacy && $pharmacy->latitude ? (double) $pharmacy->latitude : null,
+            'longitude' => $pharmacy && $pharmacy->longitude ? (double) $pharmacy->longitude : null,
+            'bio' => $pharmacy ? ApiLocale::pickField($pharmacy, 'bio', $lang, $pharmacy->bio ?? '') : null,
+            'bio_ar' => $pharmacy?->bio_ar,
+            'bio_en' => $pharmacy?->bio_en,
+            'bio_kmr' => $pharmacy?->bio_kmr,
+            'available_days' => $pharmacy ? $pharmacy->available_days : null,
+        ];
     }
 
     /**
@@ -178,28 +201,47 @@ class PharmacyApiController extends Controller
      */
     public function medications(Request $request, $id)
     {
+        $lang = ApiLocale::current($request);
         $query = Medication::where('user_id', $id)
             ->where('is_active', true);
 
-        if ($request->filled('category') && $request->query('category') !== 'هەمووی') {
-            $category = $request->query('category');
-            $query->where('category', $category);
+        if ($request->filled('category')) {
+            $category = trim((string) $request->query('category'));
+            if (!in_array(mb_strtolower($category), ['all', 'هەمووی', 'هەمی', 'الكل'], true)) {
+                $query->where(function ($q) use ($category) {
+                    $q->where('category', $category)
+                        ->orWhere('category_kmr', $category)
+                        ->orWhere('category_ar', $category)
+                        ->orWhere('category_en', $category);
+                });
+            }
         }
 
         if ($request->filled('search')) {
             $search = $request->query('search');
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%");
+                  ->orWhere('name_kmr', 'like', "%{$search}%")
+                  ->orWhere('name_ar', 'like', "%{$search}%")
+                  ->orWhere('name_en', 'like', "%{$search}%")
+                  ->orWhere('description', 'like', "%{$search}%")
+                  ->orWhere('description_kmr', 'like', "%{$search}%")
+                  ->orWhere('description_ar', 'like', "%{$search}%")
+                  ->orWhere('description_en', 'like', "%{$search}%");
             });
         }
 
         $medications = $query->orderBy('id', 'asc')->get();
 
-        $medications->transform(function($medication) {
-            $medication->image_url = $medication->image_path 
-                ? (str_starts_with($medication->image_path, 'http') ? $medication->image_path : asset('storage/' . $medication->image_path)) 
+        $medications->transform(function ($medication) use ($lang) {
+            $medication->image_url = $medication->image_path
+                ? (str_starts_with($medication->image_path, 'http') ? $medication->image_path : asset('storage/' . $medication->image_path))
                 : null;
+            $medication->localized_name = ApiLocale::pickField($medication, 'name', $lang, $medication->name ?? '');
+            $medication->localized_description = ApiLocale::pickField($medication, 'description', $lang, $medication->description ?? '');
+            $medication->localized_category = ApiLocale::pickField($medication, 'category', $lang, $medication->category ?? '');
+            $medication->localized_badge = ApiLocale::pickField($medication, 'badge', $lang, $medication->badge ?? '');
+            $medication->localized_dosage_form = ApiLocale::pickField($medication, 'dosage_form', $lang, $medication->dosage_form ?? '');
             return $medication;
         });
 
@@ -212,8 +254,9 @@ class PharmacyApiController extends Controller
     /**
      * Get offers for a specific pharmacy
      */
-    public function offers($id)
+    public function offers(Request $request, $id)
     {
+        $lang = ApiLocale::current($request);
         $offers = PharmacyOffer::where('user_id', $id)
             ->where('is_active', true)
             ->where(function ($query) {
@@ -227,10 +270,12 @@ class PharmacyApiController extends Controller
             ->orderBy('id', 'desc')
             ->get();
 
-        $offers->transform(function($offer) {
-            $offer->image_url = $offer->image_path 
-                ? (str_starts_with($offer->image_path, 'http') ? $offer->image_path : asset('storage/' . $offer->image_path)) 
+        $offers->transform(function ($offer) use ($lang) {
+            $offer->image_url = $offer->image_path
+                ? (str_starts_with($offer->image_path, 'http') ? $offer->image_path : asset('storage/' . $offer->image_path))
                 : null;
+            $offer->localized_title = ApiLocale::pickField($offer, 'title', $lang, $offer->title ?? '');
+            $offer->localized_description = ApiLocale::pickField($offer, 'description', $lang, $offer->description ?? '');
             return $offer;
         });
 
@@ -245,12 +290,12 @@ class PharmacyApiController extends Controller
      */
     public function reviews($id)
     {
-        $reviews = PharmacyReview::with('user:id,name,profile_image')
+        $reviews = PharmacyReview::with('user:id,name,name_kmr,name_ar,name_en,profile_image')
             ->where('pharmacy_id', $id)
             ->latest()
             ->get();
 
-        $reviews->transform(function($review) {
+        $reviews->transform(function ($review) {
             if ($review->user && $review->user->profile_image) {
                 $review->user->profile_image_url = str_starts_with($review->user->profile_image, 'http')
                     ? $review->user->profile_image
@@ -270,6 +315,7 @@ class PharmacyApiController extends Controller
      */
     public function storeReview(Request $request, $id)
     {
+        $lang = ApiLocale::current($request);
         $request->validate([
             'rating' => 'required|numeric|min:1|max:5',
             'comment' => 'nullable|string|max:1000',
@@ -279,7 +325,15 @@ class PharmacyApiController extends Controller
 
         $userId = Auth::id();
         if (!$userId) {
-            return response()->json(['success' => false, 'message' => 'تکایە سەرەتا بچۆ ژوورەوە'], 401);
+            return response()->json([
+                'success' => false,
+                'message' => ApiLocale::pick([
+                    'ckb' => 'تکایە سەرەتا بچۆ ژوورەوە',
+                    'kmr' => 'هیڤیدارین ل دەستپێکێ بچۆ ژۆرڤە',
+                    'ar'  => 'يرجى تسجيل الدخول أولاً',
+                    'en'  => 'Please sign in first',
+                ], $lang),
+            ], 401);
         }
 
         $review = PharmacyReview::create([
@@ -302,8 +356,13 @@ class PharmacyApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Review submitted successfully',
-            'data' => $review->load('user:id,name,profile_image')
+            'message' => ApiLocale::pick([
+                'ckb' => 'هەڵسەنگاندنەکەت بە سەرکەوتوویی تۆمارکرا',
+                'kmr' => 'هەلسەنگاندنا تە ب سەرکەفتی هاتە تۆمارکرن',
+                'ar'  => 'تم إرسال تقييمك بنجاح',
+                'en'  => 'Review submitted successfully',
+            ], $lang),
+            'data' => $review->load('user:id,name,name_kmr,name_ar,name_en,profile_image')
         ], 201);
     }
 }

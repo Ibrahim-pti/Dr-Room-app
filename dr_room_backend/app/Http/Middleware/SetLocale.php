@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\ApiLocale;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -15,22 +16,28 @@ class SetLocale
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $locale = $request->query('lang')
-            ?? ($request->hasSession() && session()->has('locale') ? session()->get('locale') : null)
-            ?? $request->header('Accept-Language');
+        $target = null;
 
-        if ($locale) {
-            $primary = strtolower(trim(explode('-', explode(',', $locale)[0])[0]));
-            if (in_array($primary, ['ckb', 'kmr', 'bdn', 'ku', 'ar', 'en'])) {
-                $target = $primary === 'ku' ? 'ckb' : ($primary === 'bdn' ? 'kmr' : $primary);
-                app()->setLocale($target);
-                if ($request->hasSession()) {
-                    session()->put('locale', $target);
-                }
+        foreach ([
+            $request->query('lang'),
+            $request->query('locale'),
+            $request->hasSession() && session()->has('locale') ? session()->get('locale') : null,
+            $request->header('Accept-Language'),
+        ] as $candidate) {
+            $norm = ApiLocale::normalize(is_string($candidate) ? $candidate : null);
+            if ($norm !== null) {
+                $target = $norm;
+                break;
+            }
+        }
+
+        if ($target !== null) {
+            app()->setLocale($target);
+            if ($request->hasSession()) {
+                session()->put('locale', $target);
             }
         }
 
         return $next($request);
     }
-
 }

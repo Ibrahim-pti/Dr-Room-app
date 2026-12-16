@@ -21,6 +21,9 @@ class TicketNotificationService
             $titleKu = $isNewTicket
                 ? "تیکێتی نوێ لەلایەن {$patientName} 📩"
                 : "پەیامی نوێ لە تیکێتی #{$ticket->ticket_number}";
+            $titleKmr = $isNewTicket
+                ? "تیکێتەکا نوو ژ لایێ {$patientName} 📩"
+                : "پەیامەکا نوو د تیکێتا #{$ticket->ticket_number}";
             $titleAr = $isNewTicket
                 ? "تذكرة دعم جديدة من {$patientName} 📩"
                 : "رسالة جديدة في التذكرة #{$ticket->ticket_number}";
@@ -28,7 +31,11 @@ class TicketNotificationService
                 ? "New Support Ticket from {$patientName} 📩"
                 : "New Message on Ticket #{$ticket->ticket_number}";
 
-            $bodyKu = "تیکێتی #{$ticket->ticket_number}: " . mb_substr($messageText, 0, 80);
+            $excerpt = mb_substr($messageText, 0, 80);
+            $bodyKu = "تیکێتی #{$ticket->ticket_number}: {$excerpt}";
+            $bodyKmr = "تیکێتا #{$ticket->ticket_number}: {$excerpt}";
+            $bodyAr = "التذكرة #{$ticket->ticket_number}: {$excerpt}";
+            $bodyEn = "Ticket #{$ticket->ticket_number}: {$excerpt}";
 
             // 1. Get all admin user IDs
             $adminIds = User::where('role', 'admin')->pluck('id')->toArray();
@@ -41,11 +48,13 @@ class TicketNotificationService
                 AppNotification::create([
                     'user_id' => $adminId,
                     'title' => $titleKu,
+                    'title_kmr' => $titleKmr,
                     'title_ar' => $titleAr,
                     'title_en' => $titleEn,
                     'message' => $bodyKu,
-                    'message_ar' => $bodyKu,
-                    'message_en' => $bodyKu,
+                    'message_kmr' => $bodyKmr,
+                    'message_ar' => $bodyAr,
+                    'message_en' => $bodyEn,
                     'type' => 'ticket_message',
                     'data' => [
                         'target' => 'admin_ticket',
@@ -55,11 +64,11 @@ class TicketNotificationService
                 ]);
             }
 
-            // 3. Send Push Notification via FCM
-            app(FcmService::class)->sendToUsers(
+            // 3. Send localized Push Notification via FCM
+            app(FcmService::class)->sendLocalizedToUsers(
                 $adminIds,
-                $titleKu,
-                $bodyKu,
+                ['ckb' => $titleKu, 'kmr' => $titleKmr, 'ar' => $titleAr, 'en' => $titleEn],
+                ['ckb' => $bodyKu, 'kmr' => $bodyKmr, 'ar' => $bodyAr, 'en' => $bodyEn],
                 [
                     'target' => 'admin_ticket',
                     'ticket_id' => (string) $ticket->id,
@@ -84,20 +93,25 @@ class TicketNotificationService
             }
 
             $titleKu = "وەڵامی نوێ بۆ تیکێتی #{$ticket->ticket_number} 💬";
+            $titleKmr = "بەرسڤا نوو بۆ تیکێتا #{$ticket->ticket_number} 💬";
             $titleAr = "رد جديد على تذكرتك #{$ticket->ticket_number} 💬";
             $titleEn = "New Reply on Ticket #{$ticket->ticket_number} 💬";
 
-            $bodyKu = "پشتیوانی دکتۆر ڕۆم: " . mb_substr($replyText, 0, 80);
-            $bodyAr = "الدعم الفني: " . mb_substr($replyText, 0, 80);
-            $bodyEn = "Support: " . mb_substr($replyText, 0, 80);
+            $excerpt = mb_substr($replyText, 0, 80);
+            $bodyKu = "پشتیوانی دکتۆر ڕۆم: {$excerpt}";
+            $bodyKmr = "پشتەڤانیا دکتۆر ڕۆم: {$excerpt}";
+            $bodyAr = "الدعم الفني: {$excerpt}";
+            $bodyEn = "Support: {$excerpt}";
 
             // 1. In-app notification
             AppNotification::create([
                 'user_id' => $patientId,
                 'title' => $titleKu,
+                'title_kmr' => $titleKmr,
                 'title_ar' => $titleAr,
                 'title_en' => $titleEn,
                 'message' => $bodyKu,
+                'message_kmr' => $bodyKmr,
                 'message_ar' => $bodyAr,
                 'message_en' => $bodyEn,
                 'type' => 'ticket_reply',
@@ -109,10 +123,10 @@ class TicketNotificationService
             ]);
 
             // 2. FCM Push notification
-            app(FcmService::class)->sendToUsers(
+            app(FcmService::class)->sendLocalizedToUsers(
                 [$patientId],
-                $titleKu,
-                $bodyKu,
+                ['ckb' => $titleKu, 'kmr' => $titleKmr, 'ar' => $titleAr, 'en' => $titleEn],
+                ['ckb' => $bodyKu, 'kmr' => $bodyKmr, 'ar' => $bodyAr, 'en' => $bodyEn],
                 [
                     'target' => 'support_ticket',
                     'ticket_id' => (string) $ticket->id,
@@ -137,27 +151,33 @@ class TicketNotificationService
             }
 
             $statusLabels = [
-                'resolved' => ['ku' => 'چارەسەرکرا ✅', 'ar' => 'تم الحل ✅', 'en' => 'Resolved ✅'],
-                'closed' => ['ku' => 'داخرا 🔒', 'ar' => 'مغلقة 🔒', 'en' => 'Closed 🔒'],
-                'in_progress' => ['ku' => 'لە ژێر کاردایە ⏳', 'ar' => 'قيد المعالجة ⏳', 'en' => 'In Progress ⏳'],
+                'resolved' => ['ku' => 'چارەسەرکرا ✅', 'kmr' => 'چارەسەربوو ✅', 'ar' => 'تم الحل ✅', 'en' => 'Resolved ✅'],
+                'closed' => ['ku' => 'داخرا 🔒', 'kmr' => 'هاتە گرتن 🔒', 'ar' => 'مغلقة 🔒', 'en' => 'Closed 🔒'],
+                'in_progress' => ['ku' => 'لە ژێر کاردایە ⏳', 'kmr' => 'ل بن کاردایە ⏳', 'ar' => 'قيد المعالجة ⏳', 'en' => 'In Progress ⏳'],
             ];
 
-            $label = $statusLabels[$newStatus] ?? ['ku' => $newStatus, 'ar' => $newStatus, 'en' => $newStatus];
+            $label = $statusLabels[$newStatus] ?? ['ku' => $newStatus, 'kmr' => $newStatus, 'ar' => $newStatus, 'en' => $newStatus];
 
             $titleKu = "بارودۆخی تیکێتی #{$ticket->ticket_number} گۆڕدرا بۆ {$label['ku']}";
+            $titleKmr = "رەوشا تیکێتا #{$ticket->ticket_number} هاتە گوهۆڕین بۆ {$label['kmr']}";
             $titleAr = "حالة التذكرة #{$ticket->ticket_number} أصبحت {$label['ar']}";
             $titleEn = "Ticket #{$ticket->ticket_number} status changed to {$label['en']}";
 
             $bodyKu = "تیکێتەکەت سەبارەت بە ({$ticket->subject}) خرایە دۆخی {$label['ku']}.";
+            $bodyKmr = "تیکێتا تە دەربارەی ({$ticket->subject}) چوو د رەوشا {$label['kmr']}.";
+            $bodyAr = "تذكرتك بخصوص ({$ticket->subject}) أصبحت في حالة {$label['ar']}.";
+            $bodyEn = "Your ticket regarding ({$ticket->subject}) is now {$label['en']}.";
 
             AppNotification::create([
                 'user_id' => $patientId,
                 'title' => $titleKu,
+                'title_kmr' => $titleKmr,
                 'title_ar' => $titleAr,
                 'title_en' => $titleEn,
                 'message' => $bodyKu,
-                'message_ar' => $bodyKu,
-                'message_en' => $bodyKu,
+                'message_kmr' => $bodyKmr,
+                'message_ar' => $bodyAr,
+                'message_en' => $bodyEn,
                 'type' => 'ticket_status',
                 'data' => [
                     'target' => 'support_ticket',
@@ -167,10 +187,10 @@ class TicketNotificationService
                 ],
             ]);
 
-            app(FcmService::class)->sendToUsers(
+            app(FcmService::class)->sendLocalizedToUsers(
                 [$patientId],
-                $titleKu,
-                $bodyKu,
+                ['ckb' => $titleKu, 'kmr' => $titleKmr, 'ar' => $titleAr, 'en' => $titleEn],
+                ['ckb' => $bodyKu, 'kmr' => $bodyKmr, 'ar' => $bodyAr, 'en' => $bodyEn],
                 [
                     'target' => 'support_ticket',
                     'ticket_id' => (string) $ticket->id,

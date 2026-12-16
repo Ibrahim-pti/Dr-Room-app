@@ -288,21 +288,34 @@ class AdminDriverController extends Controller
 
         try {
             $title = 'هەژماری گەیاندنەکەت پەسەندکرا 🎉';
+            $titleKmr = 'هەژمارێ گەهاندنێ یێ تە هاتە پەسەندکرن 🎉';
+            $titleAr = 'تمت الموافقة على حساب التوصيل 🎉';
+            $titleEn = 'Driver Account Approved 🎉';
             $msg = 'پیرۆزە! ئێستا دەتوانیت بە ژمارەی مۆبایل و وشەی تێپەڕەکەت بچیتە ناو ئەپی دکتۆر ڕۆم.';
+            $msgKmr = 'پیرۆزە! نوکە دشێی ب ژمارا مۆبایلێ و پەیڤا نهێنی بچییە د ناڤ ئەپا دکتۆر ڕۆم دا.';
+            $msgAr = 'مبارك! يمكنك الآن الدخول إلى تطبيق دكتور روم برقم هاتفك وكلمة المرور.';
+            $msgEn = 'Congrats! You can now sign in to Dr. Room with your phone number and password.';
             AppNotification::create([
                 'user_id' => $user->id,
                 'title' => $title,
-                'title_ar' => 'تمت الموافقة على حساب التوصيل 🎉',
-                'title_en' => 'Driver Account Approved 🎉',
+                'title_kmr' => $titleKmr,
+                'title_ar' => $titleAr,
+                'title_en' => $titleEn,
                 'message' => $msg,
-                'message_ar' => 'مبارك! يمكنك الآن الدخول إلى تطبيق دكتور روم برقم هاتفك وكلمة المرور.',
-                'message_en' => 'Congrats! You can now sign in to Dr. Room with your phone number and password.',
+                'message_kmr' => $msgKmr,
+                'message_ar' => $msgAr,
+                'message_en' => $msgEn,
                 'type' => 'system',
                 'data' => ['target' => 'driver_dashboard'],
                 'is_read' => false,
             ]);
 
-            app(FcmService::class)->sendToUsers([$user->id], $title, $msg, ['target' => 'driver_dashboard', 'type' => 'driver_approved']);
+            app(FcmService::class)->sendLocalizedToUsers(
+                [$user->id],
+                ['ckb' => $title, 'kmr' => $titleKmr, 'ar' => $titleAr, 'en' => $titleEn],
+                ['ckb' => $msg, 'kmr' => $msgKmr, 'ar' => $msgAr, 'en' => $msgEn],
+                ['target' => 'driver_dashboard', 'type' => 'driver_approved']
+            );
         } catch (\Throwable $e) {}
 
         $smsSent = false;
@@ -439,21 +452,34 @@ class AdminDriverController extends Controller
 
         try {
             $title = 'پارەی کاش پاکتاو و سفرکرایەوە ✅';
+            $titleKmr = 'پارێ کاش هاتە پاکتاوکرن و سفرکرن ✅';
+            $titleAr = 'تمت تصفية المبالغ النقدية ✅';
+            $titleEn = 'Cash Balance Reset ✅';
             $msg = 'ئەدمین پارەی کاشی وەرگیراوی پاکتاوکرد و سفرکردەوە (داهات و ژمارەی کارەکانت وەک خۆیان پارێزراون).';
+            $msgKmr = 'ئەدمینی پارێ کاش یێ وەرگرتی پاکتاوکر و سفرکر (داهات و ژمارا کارێن تە وەک خۆ پاراستی نە).';
+            $msgAr = 'قام المشرف بتصفية المبالغ النقدية المستلمة (تبقى أرباحك وعدد طلباتك محفوظة كما هي).';
+            $msgEn = 'Admin has settled and reset your collected cash balance (your delivery earnings remain intact).';
             AppNotification::create([
                 'user_id' => $user->id,
                 'title' => $title,
-                'title_ar' => 'تمت تصفية المبالغ النقدية ✅',
-                'title_en' => 'Cash Balance Reset ✅',
+                'title_kmr' => $titleKmr,
+                'title_ar' => $titleAr,
+                'title_en' => $titleEn,
                 'message' => $msg,
-                'message_ar' => 'قام المشرف بتصفية المبالغ النقدية المستلمة (تبقى أرباحك وعدد طلباتك محفوظة كما هي).',
-                'message_en' => 'Admin has settled and reset your collected cash balance (your delivery earnings remain intact).',
+                'message_kmr' => $msgKmr,
+                'message_ar' => $msgAr,
+                'message_en' => $msgEn,
                 'type' => 'system',
                 'data' => ['target' => 'driver_dashboard'],
                 'is_read' => false,
             ]);
 
-            app(FcmService::class)->sendToUsers([$user->id], $title, $msg, ['target' => 'driver_dashboard', 'type' => 'driver_earnings_reset']);
+            app(FcmService::class)->sendLocalizedToUsers(
+                [$user->id],
+                ['ckb' => $title, 'kmr' => $titleKmr, 'ar' => $titleAr, 'en' => $titleEn],
+                ['ckb' => $msg, 'kmr' => $msgKmr, 'ar' => $msgAr, 'en' => $msgEn],
+                ['target' => 'driver_dashboard', 'type' => 'driver_earnings_reset']
+            );
         } catch (\Throwable $e) {}
 
         return response()->json([

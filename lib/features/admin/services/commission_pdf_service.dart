@@ -89,13 +89,22 @@ class CommissionPdfService {
     final generatedAt = data['generated_at']?.toString() ??
         intl.DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now());
 
+    final activeLocale = intl.Intl.getCurrentLocale().toLowerCase();
+    final pdfDir = activeLocale.startsWith('en') ? pw.TextDirection.ltr : pw.TextDirection.rtl;
+    final pageStr = activeLocale.startsWith('en')
+        ? 'Page'
+        : (activeLocale.startsWith('ar') ? 'صفحة' : (activeLocale.startsWith('kmr') ? 'بەرپەڕ' : 'لاپەڕە'));
+    final ofStr = activeLocale.startsWith('en')
+        ? 'of'
+        : (activeLocale.startsWith('ar') ? 'من' : (activeLocale.startsWith('kmr') ? 'ژ' : 'لە'));
+
     final pdf = pw.Document();
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(28),
         theme: pw.ThemeData.withFont(base: ttf, bold: ttfBold),
-        textDirection: pw.TextDirection.rtl,
+        textDirection: pdfDir,
         footer: (context) => pw.Column(
           children: [
             pw.Divider(color: _border),
@@ -104,7 +113,7 @@ class CommissionPdfService {
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
                 pw.Text(footer, style: const pw.TextStyle(fontSize: 8.5, color: _muted)),
-                pw.Text('لاپەڕە ${context.pageNumber} لە ${context.pagesCount}',
+                pw.Text('$pageStr ${context.pageNumber} $ofStr ${context.pagesCount}',
                     style: const pw.TextStyle(fontSize: 8.5, color: _muted)),
               ],
             ),

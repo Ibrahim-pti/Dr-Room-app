@@ -218,12 +218,14 @@ class _AdminBannersScreenState extends State<AdminBannersScreen> {
                               );
                               request.headers['Authorization'] = 'Bearer $token';
                               request.headers['Accept'] = 'application/json';
+                              request.headers['Accept-Language'] = ApiClient.activeLocale;
                               request.fields['title'] = titleController.text.trim();
 
                               if (titleController.text.trim().isNotEmpty) {
                                 final tr = await TranslationHelper.translate(titleController.text.trim());
                                 request.fields['title_en'] = tr['en'] ?? '';
                                 request.fields['title_ar'] = tr['ar'] ?? '';
+                                request.fields['title_kmr'] = tr['kmr'] ?? '';
                               }
 
                               request.fields['is_active'] = '1';

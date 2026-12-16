@@ -119,22 +119,47 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
   }
 
   String _getCategoryLabel(String id, BuildContext context) {
-    final lang = context.locale.languageCode;
+    final lang = context.locale.languageCode.toLowerCase();
     if (id == 'All') {
-      return lang == 'ar' ? 'الكل' : (lang == 'en' ? 'All' : 'هەمووی');
+      return switch (lang) {
+        'ar' => 'الكل',
+        'en' => 'All',
+        'kmr' => 'هەمی',
+        _ => 'هەمووی',
+      };
     } else if (id == 'Labs') {
-      return lang == 'ar' ? 'المختبرات' : (lang == 'en' ? 'Laboratories' : 'لیستی تاقیگەکان');
+      return switch (lang) {
+        'ar' => 'المختبرات',
+        'en' => 'Laboratories',
+        'kmr' => 'لیستا تاقیگەهان',
+        _ => 'لیستی تاقیگەکان',
+      };
     } else {
-      return lang == 'ar' ? 'الممرضين' : (lang == 'en' ? 'Nurses' : 'لیستی پەرستاران');
+      return switch (lang) {
+        'ar' => 'الممرضين',
+        'en' => 'Nurses',
+        'kmr' => 'لیستا پەرستاران',
+        _ => 'لیستی پەرستاران',
+      };
     }
   }
 
   String _getSectionTitle(String type, BuildContext context) {
-    final lang = context.locale.languageCode;
+    final lang = context.locale.languageCode.toLowerCase();
     if (type == 'labs') {
-      return lang == 'ar' ? 'المختبرات' : (lang == 'en' ? 'Laboratories' : 'تاقیگەکان');
+      return switch (lang) {
+        'ar' => 'المختبرات',
+        'en' => 'Laboratories',
+        'kmr' => 'تاقیگەهـ',
+        _ => 'تاقیگەکان',
+      };
     } else {
-      return lang == 'ar' ? 'الممرضين' : (lang == 'en' ? 'Nurses' : 'پەرستارەکان');
+      return switch (lang) {
+        'ar' => 'الممرضين',
+        'en' => 'Nurses',
+        'kmr' => 'پەرستار',
+        _ => 'پەرستارەکان',
+      };
     }
   }
 
@@ -189,9 +214,12 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               color: isDark ? Colors.white : const Color(0xFF0F172A),
             ),
             decoration: InputDecoration(
-              hintText: lang == 'ar'
-                  ? 'البحث عن مختبر، ممرض...'
-                  : (lang == 'en' ? 'Search for lab, nurse...' : 'گەڕان بۆ تاقیگە، پەرستار...'),
+              hintText: switch (lang.toLowerCase()) {
+                'ar' => 'البحث عن مختبر، ممرض...',
+                'en' => 'Search for lab, nurse...',
+                'kmr' => 'لێگەڕیان ل تاقیگەهـ، پەرستار...',
+                _ => 'گەڕان بۆ تاقیگە، پەرستار...',
+              },
               hintStyle: const TextStyle(
                 fontFamily: 'Rabar',
                 color: Color(0xFF94A3B8),
@@ -346,9 +374,12 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                                 ),
                                 const SizedBox(height: 18),
                                 Text(
-                                  lang == 'ar'
-                                      ? 'لم يتم العثور على أي نتائج'
-                                      : (lang == 'en' ? 'No results found' : 'هیچ ئەنجامێک نەدۆزرایەوە'),
+                                  switch (lang.toLowerCase()) {
+                                    'ar' => 'لم يتم العثور على أي نتائج',
+                                    'en' => 'No results found',
+                                    'kmr' => 'چ ئەنجامەک نەهاتە دیتن',
+                                    _ => 'هیچ ئەنجامێک نەدۆزرایەوە',
+                                  },
                                   style: TextStyle(
                                     fontFamily: 'Rabar',
                                     fontWeight: FontWeight.bold,
@@ -358,11 +389,12 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  lang == 'ar'
-                                      ? 'تأكد من كتابة اسم المختبر أو الممرض بشكل صحيح'
-                                      : (lang == 'en'
-                                          ? 'Make sure the lab or nurse name is spelled correctly'
-                                          : 'دڵنیابە لە دروستی نووسینی ناوی تاقیگە یان پەرستارەکە'),
+                                  switch (lang.toLowerCase()) {
+                                    'ar' => 'تأكد من كتابة اسم المختبر أو الممرض بشكل صحيح',
+                                    'en' => 'Make sure the lab or nurse name is spelled correctly',
+                                    'kmr' => 'پشتڕاست ببە ژ دروستییا نڤیسینا ناڤێ تاقیگەهێ یان پەرستاری',
+                                    _ => 'دڵنیابە لە دروستی نووسینی ناوی تاقیگە یان پەرستارەکە',
+                                  },
                                   style: const TextStyle(
                                     fontFamily: 'Rabar',
                                     color: Color(0xFF94A3B8),

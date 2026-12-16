@@ -248,13 +248,29 @@ class AdminReportPdfService {
       localeCode: payload.localeCode,
     );
 
+    final pdfDir = payload.localeCode.toLowerCase().startsWith('en')
+        ? pw.TextDirection.ltr
+        : pw.TextDirection.rtl;
+    final pageStr = switch (payload.localeCode.toLowerCase()) {
+      'en' => 'Page',
+      'ar' => 'صفحة',
+      'kmr' => 'بەرپەڕ',
+      _ => 'لاپەڕە',
+    };
+    final ofStr = switch (payload.localeCode.toLowerCase()) {
+      'en' => 'of',
+      'ar' => 'من',
+      'kmr' => 'ژ',
+      _ => 'لە',
+    };
+
     final pdf = pw.Document();
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(26),
         theme: pw.ThemeData.withFont(base: regData, bold: boldData),
-        textDirection: pw.TextDirection.rtl,
+        textDirection: pdfDir,
         footer: (context) => pw.Column(
           children: [
             pw.Divider(color: _border, thickness: 0.7),
@@ -267,7 +283,7 @@ class AdminReportPdfService {
                   style: const pw.TextStyle(fontSize: 8, color: _muted),
                 ),
                 pw.Text(
-                  'لاپەڕە ${context.pageNumber} لە ${context.pagesCount}',
+                  '$pageStr ${context.pageNumber} $ofStr ${context.pagesCount}',
                   style: const pw.TextStyle(fontSize: 8, color: _muted),
                 ),
               ],

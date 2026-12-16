@@ -1186,24 +1186,32 @@ Critical Rules:
     // 2. Check image path/filename clues
     if (imageFile != null) {
       final p = imageFile.path.toLowerCase();
+      int? clueIndex;
       if (p.contains('panadol') || p.contains('paracetamol')) {
-        return Map<String, dynamic>.from(library[1]);
+        clueIndex = 1;
       } else if (p.contains('augmentin')) {
-        return Map<String, dynamic>.from(library[2]);
+        clueIndex = 2;
       } else if (p.contains('omeprazole') || p.contains('losec')) {
-        return Map<String, dynamic>.from(library[3]);
+        clueIndex = 3;
       } else if (p.contains('brufen') || p.contains('ibuprofen')) {
-        return Map<String, dynamic>.from(library[4]);
+        clueIndex = 4;
       } else if (p.contains('cipro')) {
-        return Map<String, dynamic>.from(library[5]);
+        clueIndex = 5;
       } else if (p.contains('metformin') || p.contains('glucophage')) {
-        return Map<String, dynamic>.from(library[6]);
+        clueIndex = 6;
       } else if (p.contains('lipitor') || p.contains('atorvastatin')) {
-        return Map<String, dynamic>.from(library[7]);
+        clueIndex = 7;
       } else if (p.contains('flagyl') || p.contains('metro')) {
-        return Map<String, dynamic>.from(library[8]);
+        clueIndex = 8;
       } else if (p.contains('ventolin') || p.contains('salbutamol')) {
-        return Map<String, dynamic>.from(library[9]);
+        clueIndex = 9;
+      }
+
+      if (clueIndex != null) {
+        final safeIdx = clueIndex < library.length ? clueIndex : (clueIndex % library.length);
+        final res = Map<String, dynamic>.from(library[safeIdx]);
+        res['mode'] = mode;
+        return res;
       }
 
       // Consistent hashing based on image length to deterministically pick a realistic profile
@@ -1431,6 +1439,58 @@ Critical Rules:
           'warnings': 'Contraindicated in patients with active peptic ulcer or renal impairment.',
         },
         {
+          'title': 'Ciprofloxacin 500mg',
+          'category': 'Fluoroquinolone Antibiotic',
+          'confidence': '99.0%',
+          'summary': 'Treats urinary tract infections, kidney infections, bacterial diarrhea, and respiratory tract infections.',
+          'markers': [
+            {'name': 'Active Ingredient', 'value': 'Ciprofloxacin 500mg', 'status': 'Active', 'isNormal': true},
+            {'name': 'Form', 'value': 'Tablet', 'status': 'Normal', 'isNormal': true},
+            {'name': 'Dosage', 'value': 'Twice daily (every 12 hours)', 'status': 'Guidance', 'isNormal': true},
+          ],
+          'recommendations': 'Drink plenty of water throughout the course.',
+          'warnings': 'Avoid taking with dairy products, milk, or calcium supplements.',
+        },
+        {
+          'title': 'Metformin 850mg (Glucophage)',
+          'category': 'Blood Sugar Regulator • Antidiabetic',
+          'confidence': '99.2%',
+          'summary': 'Helps regulate blood glucose levels in type 2 diabetes and polycystic ovary syndrome.',
+          'markers': [
+            {'name': 'Active Ingredient', 'value': 'Metformin HCl 850mg', 'status': 'Active', 'isNormal': true},
+            {'name': 'Form', 'value': 'Tablet', 'status': 'Normal', 'isNormal': true},
+            {'name': 'Dosage', 'value': '1-2 tablets daily with meals', 'status': 'Guidance', 'isNormal': true},
+          ],
+          'recommendations': 'Schedule regular kidney function tests as advised by your doctor.',
+          'warnings': 'Swallow with or immediately after meals to minimize stomach upset.',
+        },
+        {
+          'title': 'Atorvastatin 20mg (Lipitor)',
+          'category': 'Cholesterol & Lipid Lowering Statin',
+          'confidence': '99.1%',
+          'summary': 'Reduces LDL cholesterol and triglycerides to protect arteries and reduce cardiovascular risk.',
+          'markers': [
+            {'name': 'Active Ingredient', 'value': 'Atorvastatin 20mg', 'status': 'Active', 'isNormal': true},
+            {'name': 'Form', 'value': 'Tablet', 'status': 'Normal', 'isNormal': true},
+            {'name': 'Dosage', 'value': 'Once daily in the evening', 'status': 'Guidance', 'isNormal': true},
+          ],
+          'recommendations': 'Combine with a balanced diet and regular physical activity.',
+          'warnings': 'Report any unexplained muscle pain or weakness to your doctor immediately.',
+        },
+        {
+          'title': 'Flagyl 500mg (Metronidazole)',
+          'category': 'Antiprotozoal & Anaerobic Antibiotic',
+          'confidence': '99.0%',
+          'summary': 'Used for amoebiasis, severe bacterial diarrhea, dental/gum infections, and abdominal infections.',
+          'markers': [
+            {'name': 'Active Ingredient', 'value': 'Metronidazole 500mg', 'status': 'Active', 'isNormal': true},
+            {'name': 'Form', 'value': 'Tablet', 'status': 'Normal', 'isNormal': true},
+            {'name': 'Dosage', 'value': '3 times daily for 5-7 days', 'status': 'Guidance', 'isNormal': true},
+          ],
+          'recommendations': 'Take after meals with a full glass of water.',
+          'warnings': 'Strictly avoid alcohol during treatment and for 48 hours afterward.',
+        },
+        {
           'title': 'Ventolin Inhaler',
           'category': 'Bronchodilator • Asthma Relief',
           'confidence': '99.5%',
@@ -1513,6 +1573,58 @@ Critical Rules:
           ],
           'recommendations': 'هەمیشە پشتی خوارنێ ب تێراتی بخۆ.',
           'warnings': 'بۆ نەخۆشێن برینا گەدەی قەدەغەیە.',
+        },
+        {
+          'title': 'Ciprofloxacin (سیپرۆفلۆکساسین 500mg)',
+          'category': 'ئەنتی بایۆتیکێ بهێز دژی بەکتریایێ',
+          'confidence': '99.0%',
+          'summary': 'بۆ هەوکرنا ڕێکا میزێ، گولچیسکان، زکچوونا بەکتریایی و هەوکرنا سنگێ دهێتە بکارئینان.',
+          'markers': [
+            {'name': 'پێکهاتەیا چالاک', 'value': 'Ciprofloxacin 500mg', 'status': 'چالاک', 'isNormal': true},
+            {'name': 'شێوازێ دەرمانی', 'value': 'حەب (Tablet)', 'status': 'نۆرمال', 'isNormal': true},
+            {'name': 'ژەم و دەم', 'value': 'ڕۆژێ ٢ جاران (هەر ١٢ دەمژمێران)', 'status': 'شیرەت', 'isNormal': true},
+          ],
+          'recommendations': 'ل گەل ڤی دەرمانی ڕۆژانە ئاڤا زۆر ڤەخۆ.',
+          'warnings': 'دگەل شیر و بەرهەمێن شیری د ئێک دەم دا نەخۆ.',
+        },
+        {
+          'title': 'Metformin (گلوکۆفاج 850mg)',
+          'category': 'ڕێکخەرێ شەکرێ د خوینێ دا',
+          'confidence': '99.2%',
+          'summary': 'هاریکارییا ڕێکخستنا ئاستێ شەکرێ د خوینێ دا دکەت بۆ نەخۆشێن شەکرێ ژ جۆرێ دووێ.',
+          'markers': [
+            {'name': 'پێکهاتەیا چالاک', 'value': 'Metformin HCl 850mg', 'status': 'چالاک', 'isNormal': true},
+            {'name': 'شێوازێ دەرمانی', 'value': 'حەب (Tablet)', 'status': 'نۆرمال', 'isNormal': true},
+            {'name': 'ژەم و دەم', 'value': '١-٢ حەب ڕۆژانە دگەل خوارنێ', 'status': 'شیرەت', 'isNormal': true},
+          ],
+          'recommendations': 'ب بەردەوامی پشکنینا گولچیسکان ئەنجام بدە.',
+          'warnings': 'دگەل نانخوارنێ یان پشتی خوارنێ بێخۆ دا گەدە نەئێشیت.',
+        },
+        {
+          'title': 'Atorvastatin (لیپیتۆر 20mg)',
+          'category': 'دابەزێنەرێ کۆلیسترۆل و چەوریا خوینێ',
+          'confidence': '99.1%',
+          'summary': 'چەورییا زیانبەخش د خوینێ دا کێم دکەت و دلی و دەماران ژ گیرانێ دپارێزیت.',
+          'markers': [
+            {'name': 'پێکهاتەیا چالاک', 'value': 'Atorvastatin 20mg', 'status': 'چالاک', 'isNormal': true},
+            {'name': 'شێوازێ دەرمانی', 'value': 'حەب (Tablet)', 'status': 'نۆرمال', 'isNormal': true},
+            {'name': 'ژەم و دەم', 'value': 'ڕۆژێ ١ حەب شەڤان بەری نڤستنێ', 'status': 'شیرەت', 'isNormal': true},
+          ],
+          'recommendations': 'وەرزشێ بکە و ژ خوارنێن چەور دووربکەڤە.',
+          'warnings': 'ئەگەر ئێشانا ماسوولکان چێبوو زوو نوژدارێ خۆ ئاگەهدار بکە.',
+        },
+        {
+          'title': 'Flagyl (فلاجیل 500mg)',
+          'category': 'دژی مشەخۆر و بەکتریایێ',
+          'confidence': '99.0%',
+          'summary': 'بۆ چارەسەرکرنا ئەمیبا، زکچوونا دژوار و هەوکرنا ددان و ڕوڤیکان دهێتە بکارئینان.',
+          'markers': [
+            {'name': 'پێکهاتەیا چالاک', 'value': 'Metronidazole 500mg', 'status': 'چالاک', 'isNormal': true},
+            {'name': 'شێوازێ دەرمانی', 'value': 'حەب (Tablet)', 'status': 'نۆرمال', 'isNormal': true},
+            {'name': 'ژەم و دەم', 'value': 'ڕۆژێ ٣ جاران بۆ ماوێ ٥-٧ ڕۆژان', 'status': 'شیرەت', 'isNormal': true},
+          ],
+          'recommendations': 'پشتی خوارنێ دگەل پەرداخەکێ ئاڤێ بخۆ.',
+          'warnings': 'د دەمێ چارەسەریێ دا کحوول قەدەغەیە.',
         },
         {
           'title': 'Ventolin (ڤێنتۆلین بەخاخ)',

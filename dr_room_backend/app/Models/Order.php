@@ -56,7 +56,7 @@ class Order extends Model
         if ($minutes < 60) {
             return [
                 'ckb' => "{$minutes} خولەک",
-                'kmr' => "{$minutes} خولەک",
+                'kmr' => "{$minutes} خوولەک",
                 'ar' => "{$minutes} دقيقة",
                 'en' => "{$minutes} min",
             ];

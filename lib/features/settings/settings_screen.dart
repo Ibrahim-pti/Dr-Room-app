@@ -14,6 +14,9 @@ import 'personal_information_screen.dart';
 import 'help_support_screen.dart';
 import 'privacy_policy_screen.dart';
 import '../../core/services/store_review_service.dart';
+import '../../core/services/push_notification_service.dart';
+import '../admin/services/analytics_report_service.dart';
+import '../doctors/all_doctors_screen.dart';
 import '../checkout/payment_history_screen.dart';
 import '../doctors/favorite_doctors_screen.dart';
 import '../records/medical_records_screen.dart';
@@ -1103,9 +1106,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   ) {
     final isSelected = context.locale == locale;
     return InkWell(
-      onTap: () {
-        context.setLocale(locale);
+      onTap: () async {
+        final messenger = context;
         Navigator.pop(context);
+        await ApiClient.setActiveLocale(locale.languageCode, syncBackend: true);
+        AnalyticsReportService.clearCache();
+        AllDoctorsScreen.clearCache();
+        if (!messenger.mounted) return;
+        await messenger.setLocale(locale);
+        PushNotificationService.instance.reRegisterToken();
       },
       borderRadius: BorderRadius.circular(16),
       child: Container(

@@ -28,6 +28,24 @@ class ServiceCategory extends Model
         'first_aid' => 'کەتەگۆری فریاگوزاری',
     ];
 
+    public static function localizedScopes(?string $locale = null): array
+    {
+        $lang = \App\Support\ApiLocale::normalize($locale) ?? \App\Support\ApiLocale::current();
+        $map = [
+            'nursing'   => ['ckb' => 'خزمەتگوزاری پەرستاری', 'kmr' => 'خزمەتگوزاریێن پەرستاریێ', 'ar' => 'خدمات التمريض', 'en' => 'Nursing Services'],
+            'lab'       => ['ckb' => 'پشکنینەکانی تاقیگە', 'kmr' => 'پشکنینێن تاقیگەهێ', 'ar' => 'فحوصات المختبر', 'en' => 'Laboratory Tests'],
+            'pharmacy'  => ['ckb' => 'بەشەکانی دەرمانخانە', 'kmr' => 'پشکێن دەرمانخانێ', 'ar' => 'أقسام الصيدلية', 'en' => 'Pharmacy Categories'],
+            'doctor'    => ['ckb' => 'پسپۆڕی پزیشکان', 'kmr' => 'پسپۆڕیێن نوژداران', 'ar' => 'تخصصات الأطباء', 'en' => 'Doctor Specialties'],
+            'xray'      => ['ckb' => 'خزمەتگوزاری تیشک', 'kmr' => 'خزمەتگوزاریێن تیشکێ', 'ar' => 'خدمات الأشعة', 'en' => 'Radiology Services'],
+            'first_aid' => ['ckb' => 'کەتەگۆری فریاگوزاری', 'kmr' => 'بەشێ هەوارچوونێ', 'ar' => 'فئات الإسعافات', 'en' => 'First Aid Categories'],
+        ];
+        $out = [];
+        foreach ($map as $k => $v) {
+            $out[$k] = $v[$lang] ?? $v['ckb'];
+        }
+        return $out;
+    }
+
     protected static function booted(): void
     {
         static::saving(function (self $category) {

@@ -8,6 +8,7 @@ import '../../core/utils/api_client.dart';
 import '../../core/utils/localization_extensions.dart';
 
 class AllDoctorsScreen extends StatefulWidget {
+  static void clearCache() => _AllDoctorsScreenState.clearCache();
 
   const AllDoctorsScreen({super.key});
 
@@ -17,6 +18,12 @@ class AllDoctorsScreen extends StatefulWidget {
 
 class _AllDoctorsScreenState extends State<AllDoctorsScreen> {
   static List<dynamic>? _cachedDoctors;
+  static String? _cachedDoctorsLocale;
+
+  static void clearCache() {
+    _cachedDoctors = null;
+    _cachedDoctorsLocale = null;
+  }
 
   bool _isLoading = true;
   List<dynamic> _doctors = [];
@@ -24,7 +31,8 @@ class _AllDoctorsScreenState extends State<AllDoctorsScreen> {
   @override
   void initState() {
     super.initState();
-    if (_cachedDoctors != null) {
+    final lang = ApiClient.activeLocale;
+    if (_cachedDoctors != null && _cachedDoctorsLocale == lang) {
       _doctors = _cachedDoctors!;
       _isLoading = false;
       _fetchDoctors(background: true);
@@ -44,6 +52,7 @@ class _AllDoctorsScreenState extends State<AllDoctorsScreen> {
           setState(() {
             _doctors = jsonDecode(response.body);
             _cachedDoctors = _doctors;
+            _cachedDoctorsLocale = ApiClient.activeLocale;
           });
         }
       }

@@ -117,7 +117,7 @@ class PatientRecordsDetailsTest extends TestCase
         $this->assertSame('تاقیگەی ڕێبین', $labRes['lab_name']);
         $this->assertSame('Rebin Lab', $labRes['lab_name_en']);
         $this->assertSame('07501112233', $labRes['lab_phone']);
-        $this->assertSame('Erbil', $labRes['lab_city']);
+        $this->assertSame('هەولێر', $labRes['lab_city']);
         $this->assertSame('Complete Blood Count', $labRes['test_name_en']);
 
         $nurseRes = $this->actingAs($patient)

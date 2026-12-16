@@ -44,11 +44,17 @@ class TranslateController extends Controller
             'text' => 'required|string',
         ]);
 
+        $lang = \App\Support\ApiLocale::current($request);
         $text = trim($request->text);
         if (empty($text)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Text cannot be empty'
+                'message' => \App\Support\ApiLocale::pick([
+                    'ckb' => 'دەقەکە ناتوانێت بەتاڵ بێت',
+                    'kmr' => 'نڤیسین نەشێت ڤاڵا بیت',
+                    'ar' => 'لا يمكن أن يكون النص فارغاً',
+                    'en' => 'Text cannot be empty',
+                ], $lang),
             ], 400);
         }
 

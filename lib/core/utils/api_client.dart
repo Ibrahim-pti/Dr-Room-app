@@ -74,16 +74,51 @@ class ApiClient {
     return _prefs ??= await SharedPreferences.getInstance();
   }
 
+  static String? _activeLocale;
+
+  static String get activeLocale => normalizeLocale(_activeLocale ?? 'ckb');
+
+  static String normalizeLocale(String? raw) {
+    final cleaned = (raw ?? '').trim().toLowerCase();
+    if (cleaned.startsWith('kmr') || cleaned.startsWith('bdn')) return 'kmr';
+    if (cleaned.startsWith('ar')) return 'ar';
+    if (cleaned.startsWith('en')) return 'en';
+    if (cleaned.startsWith('ckb') || cleaned.startsWith('ku')) return 'ckb';
+    return 'ckb';
+  }
+
+  static Future<void> setActiveLocale(String? localeCode, {bool syncBackend = false}) async {
+    final normalized = normalizeLocale(localeCode);
+    _activeLocale = normalized;
+    final prefs = await _getPrefs();
+    await prefs.setString('locale', normalized);
+    if (syncBackend) {
+      await syncLocaleToBackend(normalized);
+    }
+  }
+
+  static Future<void> syncLocaleToBackend([String? localeCode]) async {
+    try {
+      final prefs = await _getPrefs();
+      final token = prefs.getString('auth_token');
+      if (token == null || token.isEmpty) return;
+      final normalized = normalizeLocale(localeCode ?? activeLocale);
+      await put('/profile', body: {'locale': normalized});
+    } catch (_) {}
+  }
+
   static Future<Map<String, String>> _getHeaders() async {
     final prefs = await _getPrefs();
     final token = prefs.getString('auth_token');
-    final localeStr = prefs.getString('locale') ?? prefs.getString('easy_localization') ?? 'ckb';
-    final lang = localeStr.contains('_') ? localeStr.split('_')[0] : localeStr;
+    final stored = _activeLocale ?? prefs.getString('locale') ?? prefs.getString('easy_localization') ?? 'ckb';
+    final lang = normalizeLocale(stored);
+    _activeLocale ??= lang;
 
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       'Accept-Language': lang,
+      'X-App-Locale': lang,
       if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
     };
   }
@@ -179,7 +214,15 @@ class ApiClient {
     }
   }
 
-  static Uri _uri(String endpoint) => Uri.parse('$baseUrl$endpoint');
+  static Uri _uri(String endpoint) {
+    final rawUri = Uri.parse('$baseUrl$endpoint');
+    final params = Map<String, String>.from(rawUri.queryParameters);
+    if (!params.containsKey('lang') && !params.containsKey('locale')) {
+      params['lang'] = activeLocale;
+      return rawUri.replace(queryParameters: params);
+    }
+    return rawUri;
+  }
 
   static Future<http.Response> get(String endpoint) =>
       _send(endpoint, (headers) => http.get(_uri(endpoint), headers: headers));
@@ -235,8 +278,7 @@ class ApiClient {
     final prefs = await _getPrefs();
     final token = prefs.getString('auth_token');
     final hadAuth = token != null && token.isNotEmpty;
-    final localeStr = prefs.getString('locale') ?? prefs.getString('easy_localization') ?? 'ckb';
-    final lang = localeStr.contains('_') ? localeStr.split('_')[0] : localeStr;
+    final lang = activeLocale;
 
     final uri = _uri(endpoint);
     final request = http.MultipartRequest(method, uri);
@@ -244,6 +286,7 @@ class ApiClient {
     request.headers.addAll({
       'Accept': 'application/json',
       'Accept-Language': lang,
+      'X-App-Locale': lang,
       if (hadAuth) 'Authorization': 'Bearer $token',
     });
 

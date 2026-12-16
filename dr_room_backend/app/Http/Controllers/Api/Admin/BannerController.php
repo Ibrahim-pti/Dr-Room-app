@@ -27,14 +27,16 @@ class BannerController extends Controller
 
         $path = $request->file('image')->store('banners', 'public');
 
-        $title_en = null;
-        $title_ar = null;
+        $title_en = $request->title_en;
+        $title_ar = $request->title_ar;
+        $title_kmr = $request->title_kmr;
         if ($request->title) {
             try {
                 $tr = new GoogleTranslate();
-                $title_en = $tr->setTarget('en')->translate($request->title);
+                if (!$title_en) $title_en = $tr->setTarget('en')->translate($request->title);
                 $tr2 = new GoogleTranslate();
-                $title_ar = $tr2->setTarget('ar')->translate($request->title);
+                if (!$title_ar) $title_ar = $tr2->setTarget('ar')->translate($request->title);
+                if (!$title_kmr) $title_kmr = \App\Services\TranslationService::translate($request->title, 'kmr', 'ckb');
             } catch (\Exception $e) {
                 \Log::error('Translation error: ' . $e->getMessage());
             }
@@ -44,6 +46,7 @@ class BannerController extends Controller
             'title' => $request->title,
             'title_en' => $title_en,
             'title_ar' => $title_ar,
+            'title_kmr' => $title_kmr,
             'image_path' => $path,
             'link_url' => $request->link_url,
             'is_active' => $request->is_active ?? true,
@@ -82,9 +85,10 @@ class BannerController extends Controller
         if ($request->has('title') && $request->title && $request->title != $banner->title) {
             try {
                 $tr = new GoogleTranslate();
-                $data['title_en'] = $tr->setTarget('en')->translate($request->title);
+                $data['title_en'] = $request->title_en ?: $tr->setTarget('en')->translate($request->title);
                 $tr2 = new GoogleTranslate();
-                $data['title_ar'] = $tr2->setTarget('ar')->translate($request->title);
+                $data['title_ar'] = $request->title_ar ?: $tr2->setTarget('ar')->translate($request->title);
+                $data['title_kmr'] = $request->title_kmr ?: \App\Services\TranslationService::translate($request->title, 'kmr', 'ckb');
             } catch (\Exception $e) {
                 \Log::error('Translation error: ' . $e->getMessage());
             }

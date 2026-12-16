@@ -37,6 +37,7 @@ class AdminPharmacyController extends Controller
             'name' => $request->name,
             'name_ar' => $request->name_ar ?? $request->name,
             'name_en' => $request->name_en ?? $request->name,
+            'name_kmr' => $request->name_kmr ?? $request->name,
             'email' => $email,
             'phone' => $request->phone,
             'password' => Hash::make('password123'),
@@ -70,7 +71,7 @@ class AdminPharmacyController extends Controller
             'address' => 'nullable|string|max:255',
         ]);
 
-        $userData = $request->only(['name', 'name_ar', 'name_en', 'phone', 'status']);
+        $userData = $request->only(['name', 'name_ar', 'name_en', 'name_kmr', 'phone', 'status']);
         $user->update($userData);
 
         if ($user->pharmacy) {
@@ -104,9 +105,11 @@ class AdminPharmacyController extends Controller
         \App\Models\AppNotification::create([
             'user_id' => $user->id,
             'title' => 'هەژمارەکەت پەسەندکرا',
+            'title_kmr' => 'هەژمارێ تە هاتە پەسەندکرن',
             'title_en' => 'Account Approved',
             'title_ar' => 'تمت الموافقة على حسابك',
             'message' => 'پیرۆزە! هەژماری دەرمانخانەکەت لەلایەن ئەدمینەوە پەسەندکرا.',
+            'message_kmr' => 'پیرۆزە! هەژمارێ دەرمانخانا تە ژ لایێ ئەدمینی ڤە هاتە پەسەندکرن.',
             'message_en' => 'Congratulations! Your pharmacy account has been approved by admin.',
             'message_ar' => 'مبروك! تمت الموافقة على حساب الصيدلية الخاص بك.',
             'type' => 'system',

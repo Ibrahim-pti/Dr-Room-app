@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:dr_room/core/utils/api_client.dart';
 import 'dart:convert';
@@ -110,7 +111,7 @@ class CheckoutProvider extends ChangeNotifier {
             _lastError = err['message'].toString();
           }
         } catch (_) {}
-        _lastError ??= 'کێشە لە تۆمارکردنی داواکاری ڕوویدا (${response.statusCode})';
+        _lastError ??= 'checkout_order_failed'.tr(args: ['${response.statusCode}']);
         debugPrint('Checkout Failed: ${response.body}');
         return null;
       }

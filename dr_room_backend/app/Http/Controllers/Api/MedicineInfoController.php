@@ -55,11 +55,13 @@ class MedicineInfoController extends Controller
     {
         $validated = $request->validate([
             'query' => 'required|string|min:2|max:100',
-            'lang' => 'nullable|string|in:en,ckb,kmr,ar',
+            'lang' => 'nullable|string',
         ]);
 
         $query = trim($validated['query']);
-        $lang = $validated['lang'] ?? 'en';
+        $lang = !empty($validated['lang'])
+            ? (\App\Support\ApiLocale::normalize($validated['lang']) ?? 'en')
+            : \App\Support\ApiLocale::current($request, 'en');
 
         // The translated copy is cached under its own key, so the slow
         // translation runs once per medicine per language rather than on
@@ -148,7 +150,11 @@ class MedicineInfoController extends Controller
             }
 
             foreach ($present as $index => $field) {
-                $result[$field] = trim($pieces[$index]);
+                $val = trim($pieces[$index]);
+                if ($lang === 'kmr' && $val !== '' && preg_match('/[a-zA-ZçÇêÊîÎşŞûÛ]/u', $val)) {
+                    $val = \App\Services\TranslationService::hawarToKurdishArabic($val);
+                }
+                $result[$field] = $val;
             }
 
             $result['lang'] = $lang;

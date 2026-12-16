@@ -20,6 +20,7 @@ class DriverController extends Controller
 
     public function dashboard(Request $request)
     {
+        $lang = \App\Support\ApiLocale::current($request);
         $user = $request->user() ?: Auth::user();
         $driver = Driver::firstOrCreate(['user_id' => $user->id]);
 
@@ -36,12 +37,13 @@ class DriverController extends Controller
             ->orderByDesc('driver_assigned_at')
             ->orderByDesc('id')
             ->get()
-            ->map(fn ($o) => $this->formatDriverOrder($o, $driver))
+            ->map(fn ($o) => $this->formatDriverOrder($o, $driver, $lang))
             ->values();
 
         $finance = $driver->calculateFinancialSummary(
             $request->query('month'),
-            $request->query('day')
+            $request->query('day'),
+            $lang
         );
         $selectedMonth = $finance['selected_month'];
         $selectedDay = $finance['selected_day'] ?? null;
@@ -52,7 +54,7 @@ class DriverController extends Controller
             $selectedDay,
             $withRelations
         )
-            ->map(fn ($o) => $this->formatDriverOrder($o, $driver))
+            ->map(fn ($o) => $this->formatDriverOrder($o, $driver, $lang))
             ->values();
 
         $fieldProfile = $driver->resolvedFieldProfile();
@@ -104,7 +106,7 @@ class DriverController extends Controller
             })
             ->sortBy(fn ($o) => $this->dispatch->distanceForDriver($o, $driver) ?? 999999.0)
             ->take(25)
-            ->map(fn ($o) => $this->formatDriverOrder($o, $driver))
+            ->map(fn ($o) => $this->formatDriverOrder($o, $driver, $lang))
             ->values();
 
         $unreadNotifications = AppNotification::where('user_id', $user->id)
@@ -116,10 +118,14 @@ class DriverController extends Controller
                 'driver' => array_merge([
                     'id' => $driver->id,
                     'user_id' => $user->id,
-                    'name' => $user->name,
+                    'name' => \App\Support\ApiLocale::pickField($user, 'name', $lang, $user->name ?? ''),
+                    'name_ku' => $user->name,
+                    'name_kmr' => $user->name_kmr ?? $user->name,
+                    'name_ar' => $user->name_ar ?? $user->name,
+                    'name_en' => $user->name_en ?? $user->name,
                     'phone' => $user->phone,
                     'avatar_url' => $user->avatar_url,
-                    'city' => $driver->city,
+                    'city' => \App\Support\ApiLocale::cityName($driver->city, $lang),
                     'vehicle_type' => $driver->vehicle_type,
                     'plate_number' => $driver->plate_number,
                     'service_scope' => $driver->service_scope,
@@ -526,8 +532,9 @@ class DriverController extends Controller
         ]);
     }
 
-    private function formatDriverOrder(Order $order, ?Driver $viewerDriver = null): array
+    private function formatDriverOrder(Order $order, ?Driver $viewerDriver = null, ?string $locale = null): array
     {
+        $lang = \App\Support\ApiLocale::normalize($locale) ?? \App\Support\ApiLocale::current();
         $patientDetails = is_array($order->patient_details)
             ? $order->patient_details
             : (json_decode((string) $order->patient_details, true) ?: []);
@@ -542,21 +549,21 @@ class DriverController extends Controller
         $pickupLng = null;
 
         if ($isNursing) {
-            $pickupName = 'خزمەتگوزاری پەرستاری ماڵەوە';
+            $pickupName = \App\Support\ApiLocale::serviceTypeLabel('nursing', $lang);
         } elseif ($isLab && $order->assignedLab) {
             $u = $order->assignedLab;
             $l = $u->lab;
-            $pickupName = $u->name ?? 'تاقیگە';
+            $pickupName = \App\Support\ApiLocale::pickField($u, 'name', $lang, \App\Support\ApiLocale::serviceTypeLabel('lab', $lang));
             $pickupPhone = filled($u->phone) ? $u->phone : ($l->phone ?? '');
-            $pickupAddress = $l->location ?? '';
+            $pickupAddress = $l ? \App\Support\ApiLocale::pickField($l, 'location', $lang, $l->location ?? '') : '';
             $pickupLat = $l && $l->latitude !== null ? (float) $l->latitude : null;
             $pickupLng = $l && $l->longitude !== null ? (float) $l->longitude : null;
         } elseif ($order->assignedPharmacy) {
             $u = $order->assignedPharmacy;
             $p = $u->pharmacy;
-            $pickupName = $u->name ?? 'دەرمانخانە';
+            $pickupName = \App\Support\ApiLocale::pickField($u, 'name', $lang, \App\Support\ApiLocale::serviceTypeLabel('pharmacy', $lang));
             $pickupPhone = filled($u->phone) ? $u->phone : ($p->phone ?? '');
-            $pickupAddress = $p->location ?? '';
+            $pickupAddress = $p ? \App\Support\ApiLocale::pickField($p, 'location', $lang, $p->location ?? '') : '';
             $pickupLat = $p && $p->latitude !== null ? (float) $p->latitude : null;
             $pickupLng = $p && $p->longitude !== null ? (float) $p->longitude : null;
         } else {
@@ -567,7 +574,9 @@ class DriverController extends Controller
                 if (!empty($ex['lab_name'])) { $pickupName = $ex['lab_name']; break; }
             }
             if ($pickupName === '') {
-                $pickupName = $isLab ? 'تاقیگەی پزیشکی' : 'دەرمانخانە';
+                $pickupName = $isLab
+                    ? \App\Support\ApiLocale::serviceTypeLabel('lab', $lang)
+                    : \App\Support\ApiLocale::serviceTypeLabel('pharmacy', $lang);
             }
         }
 
@@ -578,6 +587,7 @@ class DriverController extends Controller
             'id' => $order->id,
             'order_number' => '#' . $order->id,
             'service_type' => $order->service_type,
+            'service_type_label' => \App\Support\ApiLocale::serviceTypeLabel($order->service_type, $lang),
             'is_lab' => $isLab,
             'is_nursing' => $isNursing,
             'assigned_nurse_id' => $order->assigned_nurse_id,
@@ -599,7 +609,7 @@ class DriverController extends Controller
             'driver_delivered_at' => $order->driver_delivered_at?->toIso8601String(),
             'delivered_at_display' => $effectiveDt?->format('Y-m-d H:i'),
             'delivered_date' => $effectiveDt?->format('Y-m-d'),
-            'delivered_weekday' => Driver::weekdayKurdish($effectiveDt),
+            'delivered_weekday' => Driver::weekdayKurdish($effectiveDt, $lang),
             'delivered_month' => $effectiveDt?->format('Y-m'),
             'is_settled' => $viewerDriver ? $viewerDriver->isOrderSettled($order) : false,
             'created_at' => $order->created_at?->toIso8601String(),
@@ -611,7 +621,9 @@ class DriverController extends Controller
                 'lng' => $pickupLng,
             ],
             'patient' => [
-                'name' => filled($patientDetails['name'] ?? null) ? $patientDetails['name'] : ($order->patient?->name ?? 'نەخۆش'),
+                'name' => filled($patientDetails['name'] ?? null)
+                    ? $patientDetails['name']
+                    : ($order->patient ? \App\Support\ApiLocale::pickField($order->patient, 'name', $lang) : \App\Support\ApiLocale::pick(['ckb' => 'نەخۆش', 'kmr' => 'نەخۆش', 'ar' => 'مريض', 'en' => 'Patient'], $lang)),
                 'phone' => filled($patientDetails['phone'] ?? null) ? $patientDetails['phone'] : ($order->patient?->phone ?? ''),
                 'age' => $patientDetails['age'] ?? null,
                 'gender' => $patientDetails['patient_gender'] ?? ($patientDetails['gender'] ?? null),
@@ -623,7 +635,7 @@ class DriverController extends Controller
             ],
             'prescription_url' => $order->extractPrescriptionUrl(),
             'items' => collect($order->items ?? [])->map(fn ($it) => [
-                'name' => $it->item_name ?? $it->name ?? 'خزمەتگوزاری',
+                'name' => $it->item_name ?? $it->name ?? \App\Support\ApiLocale::pick(['ckb' => 'خزمەتگوزاری', 'kmr' => 'خزمەتگوزاری', 'ar' => 'خدمة', 'en' => 'Service'], $lang),
                 'quantity' => (int) ($it->quantity ?? 1),
                 'price' => (float) ($it->price ?? 0),
             ])->values(),

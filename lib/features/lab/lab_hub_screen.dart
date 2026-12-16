@@ -49,13 +49,15 @@ class _LabHubScreenState extends State<LabHubScreen> {
   }
 
   String _getStaffName(Map<String, dynamic> staff) {
-    final lang = context.locale.languageCode;
+    final lang = context.locale.languageCode.toLowerCase();
     String name = '';
     if (lang == 'ar' && staff['name_ar'] != null && staff['name_ar'].toString().trim().isNotEmpty) {
       name = staff['name_ar'].toString().trim();
     } else if (lang == 'en' && staff['name_en'] != null && staff['name_en'].toString().trim().isNotEmpty) {
       name = staff['name_en'].toString().trim();
-    } else if ((lang == 'ckb' || lang == 'kmr') && staff['name_ku'] != null && staff['name_ku'].toString().trim().isNotEmpty) {
+    } else if (lang == 'kmr' && staff['name_kmr'] != null && staff['name_kmr'].toString().trim().isNotEmpty) {
+      name = staff['name_kmr'].toString().trim();
+    } else if ((lang == 'ckb' || lang == 'ku' || lang == 'kmr') && staff['name_ku'] != null && staff['name_ku'].toString().trim().isNotEmpty) {
       name = staff['name_ku'].toString().trim();
     } else {
       name = (staff['name'] ?? staff['name_en'] ?? '').toString().trim();
@@ -63,7 +65,8 @@ class _LabHubScreenState extends State<LabHubScreen> {
 
     if (name.toLowerCase() == 'aesha fatih') {
       if (lang == 'ar') return 'عائشة فاتح';
-      if (lang == 'ckb' || lang == 'kmr') return 'عائشە فاتیح';
+      if (lang == 'kmr') return 'عایشە فاتیح';
+      if (lang == 'ckb' || lang == 'ku') return 'عائشە فاتیح';
       return 'Aesha Fatih';
     }
 
@@ -333,6 +336,7 @@ class _LabHubScreenState extends State<LabHubScreen> {
           return {
             'id': p['id'].toString(),
             'title': p['name'] ?? '',
+            'title_kmr': p['name_kmr'] ?? p['name'] ?? '',
             'title_en': p['name_en'] ?? p['name'] ?? '',
             'title_ar': p['name_ar'] ?? p['name'] ?? '',
             'tests': testsStr,
@@ -345,6 +349,9 @@ class _LabHubScreenState extends State<LabHubScreen> {
             'popular': idx == 0,
             'lab_id': p['lab_id'] ?? p['lab_user_id'],
             'lab_name': p['lab_name'] ?? '',
+            'lab_name_kmr': p['lab_name_kmr'] ?? p['lab_name'] ?? '',
+            'lab_name_ar': p['lab_name_ar'] ?? p['lab_name'] ?? '',
+            'lab_name_en': p['lab_name_en'] ?? p['lab_name'] ?? '',
           };
         }).toList();
       }
@@ -373,6 +380,7 @@ class _LabHubScreenState extends State<LabHubScreen> {
                 gatheredPackages.add({
                   'id': '${labId}_pkg_${pMap['id']}',
                   'title': pMap['name'] ?? '',
+                  'title_kmr': pMap['name_kmr'] ?? pMap['name'] ?? '',
                   'title_en': pMap['name_en'] ?? pMap['name'] ?? '',
                   'title_ar': pMap['name_ar'] ?? pMap['name'] ?? '',
                   'tests':
@@ -410,9 +418,18 @@ class _LabHubScreenState extends State<LabHubScreen> {
             'id': s['id'].toString(),
             'nurse_id': s['nurse_id']?.toString() ?? s['id'].toString(),
             'name': s['name'] ?? '',
+            'name_ku': s['name_ku'] ?? s['name'] ?? '',
+            'name_kmr': s['name_kmr'] ?? s['name'] ?? '',
             'name_en': s['name_en'] ?? s['name'] ?? '',
             'name_ar': s['name_ar'] ?? s['name'] ?? '',
             'title': s['title'] ?? s['specialty'] ?? '',
+            'title_kmr': s['title_kmr'] ?? s['specialty_kmr'] ?? s['title'] ?? '',
+            'title_en': s['title_en'] ?? s['specialty_en'] ?? s['title'] ?? '',
+            'title_ar': s['title_ar'] ?? s['specialty_ar'] ?? s['title'] ?? '',
+            'specialty': s['specialty'] ?? s['title'] ?? '',
+            'specialty_kmr': s['specialty_kmr'] ?? '',
+            'specialty_en': s['specialty_en'] ?? '',
+            'specialty_ar': s['specialty_ar'] ?? '',
             'lab': s['lab_name'] ?? '',
             'lab_id': s['lab_id'] ?? s['lab_user_id'] ?? s['id'],
             'rating': (s['rating'] as num?)?.toDouble() ?? 5.0,

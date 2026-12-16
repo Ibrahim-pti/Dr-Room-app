@@ -131,7 +131,7 @@ class AppointmentSlotService
                             'time' => $cursor->format('H:i'),
                             'label' => $cursor->format('h:i A'),
                             'taken' => true,
-                            'reason' => $schedule->reason ?: __('بەردەست نییە'),
+                            'reason' => $schedule->reason ?: __('Not Available'),
                         ];
                     } else {
                         // Regular slot

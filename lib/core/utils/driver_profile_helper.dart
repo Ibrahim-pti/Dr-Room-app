@@ -61,12 +61,12 @@ class DriverProfileHelper {
       return dynamicLabels[key];
     }
     return switch (key) {
-      'diploma_lab' => 'دبلۆم شیکاری نەخۆشی',
-      'bsc_lab' => 'بەکالۆریۆس شیکاری',
-      'diploma_nursing' => 'دبلۆم پەرستاری',
-      'bsc_nursing' => 'بەکالۆریۆس پەرستاری',
-      'high_school_course' => 'خولی پەرستاری',
-      'other' => 'بڕوانامەی گشتی',
+      'diploma_lab' => 'edu_diploma_lab'.tr(),
+      'bsc_lab' => 'edu_bsc_lab'.tr(),
+      'diploma_nursing' => 'edu_diploma_nursing'.tr(),
+      'bsc_nursing' => 'edu_bsc_nursing'.tr(),
+      'high_school_course' => 'edu_high_school_course'.tr(),
+      'other' => 'edu_other'.tr(),
       _ => key,
     };
   }
@@ -80,15 +80,15 @@ class DriverProfileHelper {
       return dynamicLabels[key]!;
     }
     return switch (key) {
-      'venipuncture' => 'کێشانی خوێن',
-      'pediatric_draw' => 'وەرگرتنی خوێن بۆ منداڵان',
-      'deep_vein_draw' => 'دۆزینەوەی دەماری دیپ (سەخت)',
-      'cannula_iv' => 'کانۆلا و سروم',
-      'injections' => 'دەرزیدان',
-      'wound_care' => 'پانسمان',
-      'vital_signs' => 'نیشانە زیندووەکان',
-      'cold_chain' => 'تیوب و ساردکەر (CBC/ESR)',
-      'pharma_handling' => 'گەیاندنی دەرمانی هەستیار',
+      'venipuncture' => 'skill_venipuncture'.tr(),
+      'pediatric_draw' => 'skill_pediatric_draw'.tr(),
+      'deep_vein_draw' => 'skill_deep_vein_draw'.tr(),
+      'cannula_iv' => 'skill_cannula_iv'.tr(),
+      'injections' => 'skill_injections'.tr(),
+      'wound_care' => 'skill_wound_care'.tr(),
+      'vital_signs' => 'skill_vital_signs'.tr(),
+      'cold_chain' => 'skill_cold_chain'.tr(),
+      'pharma_handling' => 'skill_pharma_handling'.tr(),
       _ => key,
     };
   }

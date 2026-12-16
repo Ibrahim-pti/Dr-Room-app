@@ -13,6 +13,7 @@ class MedicationCategory extends Model
         'name',
         'name_ar',
         'name_en',
+        'name_kmr',
         'icon',
         'sort_order',
         'is_active',

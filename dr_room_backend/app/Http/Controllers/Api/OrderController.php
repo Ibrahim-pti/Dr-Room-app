@@ -13,7 +13,7 @@ class OrderController extends Controller
 {
     public function index(Request $request)
     {
-        $lang = $request->header('Accept-Language', $request->query('lang', 'ckb'));
+        $lang = \App\Support\ApiLocale::current($request);
         $orders = Order::where('patient_id', Auth::id())
             ->with(['items', 'assignedNurse.nurse', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedDriver.driver'])
             ->orderBy('created_at', 'desc')
@@ -26,7 +26,7 @@ class OrderController extends Controller
 
     public function show(Request $request, $id)
     {
-        $lang = $request->header('Accept-Language', $request->query('lang', 'ckb'));
+        $lang = \App\Support\ApiLocale::current($request);
         $order = Order::where('patient_id', Auth::id())
             ->with(['items', 'assignedNurse.nurse', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedDriver.driver'])
             ->findOrFail($id);
@@ -164,8 +164,16 @@ class OrderController extends Controller
                             return response()->json(['message' => 'دەرمانێکی هەڵبژێردراو سەر بەم دەرمانخانەیە نییە'], 422);
                         }
                         $boxPrice = max(0.0, (float) $med->price);
-                        $unit = (string) ($extra['unit'] ?? 'پاکەت');
-                        if ($unit !== 'پاکەت' && $boxPrice > 0) {
+                        $unit = trim((string) ($extra['unit'] ?? ''));
+                        $unitLower = mb_strtolower($unit, 'UTF-8');
+                        $isWholeBox = $unit === '' ||
+                            in_array($unitLower, ['پاکەت', 'packet', 'box', 'علبة', 'قووتی'], true) ||
+                            str_contains($unitLower, 'پاکەت') ||
+                            str_contains($unitLower, 'packet') ||
+                            str_contains($unitLower, 'box') ||
+                            str_contains($unitLower, 'قووتی') ||
+                            str_contains($unitLower, 'علب');
+                        if (!$isWholeBox && $boxPrice > 0) {
                             $divisor = $boxPrice > 2500 ? 3.0 : 2.0;
                             $piece = round(($boxPrice / $divisor) / 250.0) * 250.0;
                             $resolvedPrice = max(min(500.0, $boxPrice), min($piece, $boxPrice));
@@ -421,9 +429,7 @@ class OrderController extends Controller
      */
     public function formatOrder($order, string $lang = 'ckb'): array
     {
-        $langCode = strtolower(substr($lang, 0, 3));
-        if ($langCode === 'kur' || $langCode === 'ku') $langCode = 'ckb';
-        if (!in_array($langCode, ['ckb', 'kmr', 'ar', 'en'])) $langCode = 'ckb';
+        $langCode = \App\Support\ApiLocale::normalize($lang) ?? \App\Support\ApiLocale::current();
 
         $serviceTitles = $this->getServiceTitles($order->service_type ?? '');
         $statusLabels = $this->getStatusLabels($order->status ?? 'pending');
@@ -460,7 +466,7 @@ class OrderController extends Controller
                 'image_url' => $imgUrl,
                 'profile_image' => $imgUrl,
                 'phone' => $u->phone ?? ($n->phone ?? null),
-                'specialty' => $n->specialty ?? null,
+                'specialty' => $n ? \App\Support\ApiLocale::pickField($n, 'specialty', $langCode, $n->specialty ?? '') : null,
                 'specialty_en' => $n->specialty_en ?? ($n->specialty ?? null),
                 'specialty_ar' => $n->specialty_ar ?? ($n->specialty ?? null),
                 'specialty_kmr' => $n->specialty_kmr ?? ($n->specialty ?? null),
@@ -498,7 +504,10 @@ class OrderController extends Controller
                 'avatar' => $imgUrl,
                 'image_url' => $imgUrl,
                 'phone' => $u->phone ?? ($p->phone ?? null),
-                'location' => $p?->location,
+                'location' => $p ? \App\Support\ApiLocale::pickField($p, 'location', $langCode, $p->location ?? '') : null,
+                'location_en' => $p?->location_en,
+                'location_ar' => $p?->location_ar,
+                'location_kmr' => $p?->location_kmr,
                 'latitude' => $p && $p->latitude !== null ? (float) $p->latitude : null,
                 'longitude' => $p && $p->longitude !== null ? (float) $p->longitude : null,
             ];
@@ -535,7 +544,10 @@ class OrderController extends Controller
                 'avatar' => $imgUrl,
                 'image_url' => $imgUrl,
                 'phone' => $u->phone ?? ($l->phone ?? null),
-                'location' => $l?->location,
+                'location' => $l ? \App\Support\ApiLocale::pickField($l, 'location', $langCode, $l->location ?? '') : null,
+                'location_en' => $l?->location_en,
+                'location_ar' => $l?->location_ar,
+                'location_kmr' => $l?->location_kmr,
                 'latitude' => $l && $l->latitude !== null ? (float) $l->latitude : null,
                 'longitude' => $l && $l->longitude !== null ? (float) $l->longitude : null,
             ];
@@ -550,11 +562,15 @@ class OrderController extends Controller
             $d = $u->driver;
             $assignedDriver = [
                 'id' => $u->id,
-                'name' => $u->name,
+                'name' => \App\Support\ApiLocale::pickField($u, 'name', $langCode, $u->name ?? ''),
+                'name_en' => $u->name_en ?: $u->name,
+                'name_ar' => $u->name_ar ?: $u->name,
+                'name_kmr' => $u->name_kmr ?: $u->name,
+                'name_ckb' => $u->name,
                 'phone' => $u->phone,
                 'avatar' => $u->avatar_url,
                 'age' => $d?->age,
-                'city' => $d?->city,
+                'city' => \App\Support\ApiLocale::cityName($d?->city, $langCode),
                 'neighborhood' => $d?->neighborhood,
                 'vehicle_type' => $d?->vehicle_type ?? 'motorcycle',
                 'plate_number' => $d?->plate_number,

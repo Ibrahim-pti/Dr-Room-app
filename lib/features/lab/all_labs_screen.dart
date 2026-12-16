@@ -44,8 +44,9 @@ class _AllLabsScreenState extends State<AllLabsScreen> {
   }
 
   String _tr(String key, BuildContext ctx) {
-    final lang = ctx.locale.languageCode;
-    final isKurdish = lang == 'ckb' || lang == 'ku';
+    final lang = ctx.locale.languageCode.toLowerCase();
+    final isBadini = lang == 'kmr';
+    final isKurdish = lang == 'ckb' || lang == 'ku' || isBadini;
     final isArabic = lang == 'ar';
 
     switch (key) {

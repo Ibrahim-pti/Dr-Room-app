@@ -200,25 +200,34 @@ class AdminPatientController extends Controller
 
         $patient = $this->patientQuery()->findOrFail($id);
 
+        $titleKmr = $request->title_kmr ?? $request->title;
+        $titleAr = $request->title_ar ?? $request->title;
+        $titleEn = $request->title_en ?? $request->title;
+        $msgKmr = $request->message_kmr ?? $request->message;
+        $msgAr = $request->message_ar ?? $request->message;
+        $msgEn = $request->message_en ?? $request->message;
+
         // 1. Create in-app notification
         AppNotification::create([
             'user_id' => $patient->id,
             'title' => $request->title,
-            'title_ar' => $request->title,
-            'title_en' => $request->title,
+            'title_kmr' => $titleKmr,
+            'title_ar' => $titleAr,
+            'title_en' => $titleEn,
             'message' => $request->message,
-            'message_ar' => $request->message,
-            'message_en' => $request->message,
+            'message_kmr' => $msgKmr,
+            'message_ar' => $msgAr,
+            'message_en' => $msgEn,
             'type' => 'admin_notice',
             'is_read' => false,
         ]);
 
         // 2. Dispatch FCM push notification
         try {
-            app(FcmService::class)->sendToUsers(
+            app(FcmService::class)->sendLocalizedToUsers(
                 [$patient->id],
-                $request->title,
-                $request->message,
+                ['ckb' => $request->title, 'kmr' => $titleKmr, 'ar' => $titleAr, 'en' => $titleEn],
+                ['ckb' => $request->message, 'kmr' => $msgKmr, 'ar' => $msgAr, 'en' => $msgEn],
                 ['type' => 'admin_notice']
             );
         } catch (\Throwable $e) {}

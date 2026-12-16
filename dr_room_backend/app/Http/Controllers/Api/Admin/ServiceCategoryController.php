@@ -11,10 +11,11 @@ use Illuminate\Validation\Rule;
 class ServiceCategoryController extends Controller
 {
     /** The scope list, so the admin app builds its tabs from the server. */
-    public function scopes()
+    public function scopes(Request $request)
     {
+        $lang = \App\Support\ApiLocale::current($request);
         return response()->json(
-            collect(ServiceCategory::SCOPES)
+            collect(ServiceCategory::localizedScopes($lang))
                 ->map(fn ($label, $value) => [
                     'value' => $value,
                     'label' => $label,
@@ -40,14 +41,16 @@ class ServiceCategoryController extends Controller
         $data = $this->validated($request);
         $data['image_path'] = $this->storeImage($request);
 
-        if (empty($data['name_en']) || empty($data['name_ar'])) {
+        if (empty($data['name_en']) || empty($data['name_ar']) || empty($data['name_kmr'])) {
             try {
-                $tr = new \Stichoza\GoogleTranslate\GoogleTranslate();
                 if (empty($data['name_en']) && !empty($data['name'])) {
-                    $data['name_en'] = $tr->setTarget('en')->translate($data['name']);
+                    $data['name_en'] = \App\Services\TranslationService::translate($data['name'], 'en', 'ckb');
                 }
                 if (empty($data['name_ar']) && !empty($data['name'])) {
-                    $data['name_ar'] = $tr->setTarget('ar')->translate($data['name']);
+                    $data['name_ar'] = \App\Services\TranslationService::translate($data['name'], 'ar', 'ckb');
+                }
+                if (empty($data['name_kmr']) && !empty($data['name'])) {
+                    $data['name_kmr'] = \App\Services\TranslationService::translate($data['name'], 'kmr', 'ckb');
                 }
             } catch (\Exception $e) {
                 \Log::error('Category translation error: ' . $e->getMessage());
@@ -64,14 +67,16 @@ class ServiceCategoryController extends Controller
         $category = ServiceCategory::findOrFail($id);
         $data = $this->validated($request, $category->id);
 
-        if (empty($data['name_en']) || empty($data['name_ar'])) {
+        if (empty($data['name_en']) || empty($data['name_ar']) || empty($data['name_kmr'])) {
             try {
-                $tr = new \Stichoza\GoogleTranslate\GoogleTranslate();
                 if (empty($data['name_en']) && !empty($data['name'])) {
-                    $data['name_en'] = $tr->setTarget('en')->translate($data['name']);
+                    $data['name_en'] = \App\Services\TranslationService::translate($data['name'], 'en', 'ckb');
                 }
                 if (empty($data['name_ar']) && !empty($data['name'])) {
-                    $data['name_ar'] = $tr->setTarget('ar')->translate($data['name']);
+                    $data['name_ar'] = \App\Services\TranslationService::translate($data['name'], 'ar', 'ckb');
+                }
+                if (empty($data['name_kmr']) && !empty($data['name'])) {
+                    $data['name_kmr'] = \App\Services\TranslationService::translate($data['name'], 'kmr', 'ckb');
                 }
             } catch (\Exception $e) {
                 \Log::error('Category translation error: ' . $e->getMessage());
@@ -131,6 +136,7 @@ class ServiceCategoryController extends Controller
             ],
             'name_en'     => 'nullable|string|max:255',
             'name_ar'     => 'nullable|string|max:255',
+            'name_kmr'    => 'nullable|string|max:255',
             'icon'        => 'nullable|string|max:80',
             'color'       => 'nullable|string|max:9',
             'description' => 'nullable|string',

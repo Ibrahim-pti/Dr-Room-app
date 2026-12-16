@@ -1050,6 +1050,7 @@ class _AdminArticlesScreenState extends State<AdminArticlesScreen> {
 
                                           request.headers['Authorization'] = 'Bearer $token';
                                           request.headers['Accept'] = 'application/json';
+                                          request.headers['Accept-Language'] = ApiClient.activeLocale;
 
                                           // Kurdish (default)
                                           request.fields['title'] = titleController.text.trim();

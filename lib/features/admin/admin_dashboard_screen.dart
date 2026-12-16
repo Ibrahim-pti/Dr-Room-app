@@ -74,11 +74,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   void _openScreen(Widget screen) {
+    final isEn = context.locale.languageCode.toLowerCase() == 'en';
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) =>
-            Directionality(textDirection: TextDirection.rtl, child: screen),
+        builder: (context) => Directionality(
+          textDirection: isEn ? TextDirection.ltr : TextDirection.rtl,
+          child: screen,
+        ),
       ),
     );
   }

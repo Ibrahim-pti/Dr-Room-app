@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 
 import '../utils/api_client.dart';
@@ -35,10 +36,10 @@ class WaylPaymentResult {
   }
 
   factory WaylPaymentResult.cancelled() {
-    return const WaylPaymentResult(
+    return WaylPaymentResult(
       isSuccess: false,
       isCancelled: true,
-      errorMessage: 'پارەدانەکە هەڵوەشێنرایەوە',
+      errorMessage: 'wayl_cancelled_msg'.tr(),
     );
   }
 
@@ -197,7 +198,7 @@ class WaylPaymentService {
     throw Exception(
       (message != null && message.isNotEmpty)
           ? message
-          : 'نەتوانرا لینکی پارەدانی Wayl دروست بکرێت (${response.statusCode})',
+          : 'wayl_create_link_failed'.tr(args: ['${response.statusCode}']),
     );
   }
 
@@ -223,7 +224,7 @@ class WaylPaymentService {
       );
     }
 
-    throw Exception(data['message']?.toString() ?? 'پشکنینی دۆخی پارەدان سەرکەوتوو نەبوو');
+    throw Exception(data['message']?.toString() ?? 'wayl_status_check_failed'.tr());
   }
 
   /// Notify our backend that the user explicitly cancelled this payment attempt.

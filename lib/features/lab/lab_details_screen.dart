@@ -213,10 +213,9 @@ class _LabDetailsScreenState extends State<LabDetailsScreen> {
   }
 
   String _tr(String key, BuildContext context) {
-    final isKurdish =
-        context.locale.languageCode == 'ckb' ||
-        context.locale.languageCode == 'ku';
-    final isArabic = context.locale.languageCode == 'ar';
+    final lang = context.locale.languageCode.toLowerCase();
+    final isKurdish = lang == 'ckb' || lang == 'ku' || lang == 'kmr';
+    final isArabic = lang == 'ar';
 
     switch (key) {
       case 'lab_details':

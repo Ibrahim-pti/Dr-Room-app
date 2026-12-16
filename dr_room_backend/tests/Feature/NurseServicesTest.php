@@ -314,12 +314,12 @@ class NurseServicesTest extends TestCase
         $this->getJson('/api/nurses')
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('nurses.0.name_ckb', 'پەرستار ئاسۆ بادینی')
+            ->assertJsonPath('nurses.0.name_ckb', 'پەرستار ئاسۆ')
             ->assertJsonPath('nurses.0.name_kmr', 'پەرستار ئاسۆ بادینی')
             ->assertJsonPath('nurses.0.name_ar', 'الممرض آسو')
             ->assertJsonPath('nurses.0.name_en', 'Nurse Aso')
             ->assertJsonPath('nurses.0.specialty_ckb', 'چاودێری گشتی')
-            ->assertJsonPath('nurses.0.specialty_kmr', 'چاودێری گشتی')
+            ->assertJsonPath('nurses.0.specialty_kmr', 'چاڤدێریا گشتی')
             ->assertJsonPath('nurses.0.specialty_ar', 'رعاية عامة')
             ->assertJsonPath('nurses.0.specialty_en', 'General Care');
     }
