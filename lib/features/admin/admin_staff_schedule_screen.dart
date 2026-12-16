@@ -14,7 +14,9 @@ import '../../core/utils/time_format_utils.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
+import 'services/admin_report_pdf_service.dart';
 import 'staff_schedule_helper.dart';
+import 'widgets/admin_pdf_actions.dart';
 
 class AdminStaffScheduleScreen extends StatefulWidget {
   final bool embedded;
@@ -333,6 +335,13 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
         iconColor: _accent,
         iconBackgroundColor: _accent.withValues(alpha: 0.1),
         showBackButton: true,
+        actions: [
+          AdminPdfActions(
+            enabled: !_isLoading,
+            accentColor: _accent,
+            buildPayload: () => _buildSchedulePdfPayload(rows, onShiftCount, onlineCount),
+          ),
+        ],
       ),
       body: body,
     );
@@ -369,6 +378,25 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
             ],
           ),
         ),
+        if (widget.embedded)
+          AdminPdfActions(
+            compact: true,
+            enabled: !_isLoading,
+            accentColor: _accent,
+            buildPayload: () {
+              final rows = StaffScheduleHelper.filterDrivers(
+                _allDrivers,
+                roleFilter: _roleFilter,
+                selectedDay: _selectedDay,
+                selectedShift: _selectedShift,
+                query: _searchCtrl.text,
+                includeOffDuty: _showOffDutyOnEmpty,
+              );
+              final onShift = _allDrivers.where((d) => d['is_on_shift_now'] == true).length;
+              final online = _allDrivers.where((d) => d['duty_status'] == 'available').length;
+              return _buildSchedulePdfPayload(rows, onShift, online);
+            },
+          ),
         IconButton(
           tooltip: 'admin_staff_schedule_refresh'.tr(),
           onPressed: _loadDrivers,
@@ -377,6 +405,95 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
             size: 20,
             color: _accent,
           ),
+        ),
+      ],
+    );
+  }
+
+  AdminReportPayload _buildSchedulePdfPayload(
+    List<Map<String, dynamic>> rows,
+    int onShiftCount,
+    int onlineCount,
+  ) {
+    final locale = _localeCode;
+    return AdminReportPayload(
+      reportTitle: 'خشتەی شەفت و کارمەندان',
+      reportSubtitle: 'ڕۆژ: ${_dayLabel(_selectedDay)}',
+      fileNamePrefix: 'StaffSchedule_$_selectedDay',
+      accentColor: AdminReportPdfService.blue,
+      badgeLabel: _dayLabel(_selectedDay),
+      localeCode: locale,
+      filterNotes: [
+        if (_roleFilter != StaffScheduleHelper.roleAll) 'بەش: $_roleFilter',
+        if (_selectedShift != StaffScheduleHelper.shiftAll)
+          'شەفت: ${StaffScheduleHelper.shiftTitleKey(_selectedShift).tr()}',
+        if (_searchCtrl.text.trim().isNotEmpty) 'گەڕان: ${_searchCtrl.text.trim()}',
+      ],
+      kpis: [
+        AdminPdfKpi(
+          label: 'کۆی ستاف',
+          value: '${_allDrivers.length}',
+          color: AdminReportPdfService.blue,
+        ),
+        AdminPdfKpi(
+          label: 'لە شەفتدان',
+          value: '$onShiftCount',
+          color: AdminReportPdfService.emerald,
+        ),
+        AdminPdfKpi(
+          label: 'ئێستا لە هێڵ',
+          value: '$onlineCount',
+          color: AdminReportPdfService.teal,
+        ),
+        AdminPdfKpi(
+          label: 'پیشاندراو',
+          value: '${rows.length}',
+          color: AdminReportPdfService.indigo,
+        ),
+      ],
+      sections: [
+        AdminPdfSection(
+          title: 'خشتەی ستاف بۆ ڕۆژی ${_dayLabel(_selectedDay)}',
+          emptyMessage: 'هیچ ستافێک بۆ ئەم ڕۆژ و شەفتە نەدۆزرایەوە',
+          columns: const [
+            AdminPdfColumn(header: 'ناو', flex: 1.9),
+            AdminPdfColumn(header: 'مۆبایل', flex: 1.3),
+            AdminPdfColumn(header: 'بەش', flex: 1.2),
+            AdminPdfColumn(header: 'شەفت', flex: 1.1),
+            AdminPdfColumn(header: 'کات (١٢ سەعاتی)', flex: 1.7),
+            AdminPdfColumn(header: 'دۆخ', flex: 1.1),
+          ],
+          rows: rows.map((d) {
+            final dayInfo = StaffScheduleHelper.dayScheduleFor(d, _selectedDay);
+            final dayIsOpen = dayInfo['is_available'] == true;
+            final range12 = dayIsOpen
+                ? TimeFormatUtils.format12Range(
+                    dayInfo['start_time'].toString(),
+                    dayInfo['end_time'].toString(),
+                    localeCode: locale,
+                  )
+                : 'پشوو / نەکارە';
+            final shiftTitle = StaffScheduleHelper.shiftTitleKey(
+              dayInfo['shift_key'].toString(),
+            ).tr();
+            final (dutyLabel, _) = _dutyInfo(d['duty_status']?.toString());
+            return [
+              AdminPdfCell(AdminReportPdfService.clean(d['name']), bold: true),
+              AdminPdfCell(AdminReportPdfService.clean(d['phone'])),
+              AdminPdfCell(_roleLabel(d)),
+              AdminPdfCell(dayIsOpen ? shiftTitle : 'پشوو'),
+              AdminPdfCell(range12),
+              AdminPdfCell(
+                dutyLabel,
+                bold: true,
+                color: d['duty_status'] == 'available'
+                    ? AdminReportPdfService.emerald
+                    : (d['duty_status'] == 'busy'
+                        ? AdminReportPdfService.amber
+                        : AdminReportPdfService.slate),
+              ),
+            ];
+          }).toList(),
         ),
       ],
     );

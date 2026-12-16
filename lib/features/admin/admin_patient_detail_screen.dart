@@ -9,6 +9,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
+import 'services/admin_report_pdf_service.dart';
+import 'widgets/admin_pdf_actions.dart';
 
 class AdminPatientDetailScreen extends StatefulWidget {
   final int patientId;
@@ -260,6 +262,13 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen> {
         iconColor: const Color(0xFF0D9488),
         iconBackgroundColor: const Color(0xFF0D9488).withValues(alpha: 0.1),
         showBackButton: true,
+        actions: [
+          AdminPdfActions(
+            enabled: !_isLoading && _patient != null,
+            accentColor: const Color(0xFF0D9488),
+            buildPayload: _buildPatientDetailPdfPayload,
+          ),
+        ],
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -933,6 +942,84 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen> {
               );
             },
           ),
+      ],
+    );
+  }
+
+  AdminReportPayload _buildPatientDetailPdfPayload() {
+    final p = _patient ?? const {};
+    final emr = p['emr'] is Map ? p['emr'] as Map : const {};
+    final orders = (p['orders'] as List?) ?? const [];
+    final isBlocked = p['is_blocked'] == true;
+    final blood = (emr['blood_type'] ?? '').toString().trim();
+    final chronic = (emr['chronic_diseases'] as List?)
+            ?.map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .join('، ') ??
+        '';
+    final allergies = (emr['allergies'] as List?)
+            ?.map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .join('، ') ??
+        '';
+    final totalSpent = orders.fold<double>(
+      0,
+      (sum, o) => sum + (double.tryParse('${o is Map ? o['total_price'] ?? 0 : 0}') ?? 0),
+    );
+    final lang = Localizations.localeOf(context).languageCode;
+
+    return AdminReportPayload(
+      reportTitle: AdminReportPdfService.clean(p['name'] ?? widget.initialName ?? 'نەخۆش'),
+      reportSubtitle: 'دۆسیەی تەواوی نەخۆش و مێژووی داواکارییەکان',
+      fileNamePrefix: 'Patient_${widget.patientId}',
+      accentColor: AdminReportPdfService.teal,
+      badgeLabel: isBlocked ? 'بلۆککراو' : 'چالاک',
+      localeCode: lang,
+      kpis: [
+        AdminPdfKpi(label: 'داواکارییەکان', value: '${orders.length}', color: AdminReportPdfService.teal),
+        AdminPdfKpi(label: 'کۆی خەرجی', value: AdminReportPdfService.formatIqd(totalSpent), color: AdminReportPdfService.blue),
+        AdminPdfKpi(label: 'خاڵی دڵسۆزی', value: '${p['loyalty_points'] ?? 0}', color: AdminReportPdfService.amber),
+      ],
+      infoSectionTitle: 'زانیاری نەخۆش و دۆسیەی پزیشکی (EMR)',
+      infoItems: [
+        AdminPdfInfoItem(label: 'ناو', value: AdminReportPdfService.clean(p['name'])),
+        AdminPdfInfoItem(label: 'مۆبایل', value: AdminReportPdfService.clean(p['phone'])),
+        AdminPdfInfoItem(label: 'ئیمەیڵ', value: AdminReportPdfService.clean(p['email'])),
+        AdminPdfInfoItem(label: 'ناونیشان', value: AdminReportPdfService.clean(p['address'])),
+        AdminPdfInfoItem(label: 'گرووپی خوێن', value: blood.isNotEmpty ? blood : 'دیاری نەکراوە'),
+        AdminPdfInfoItem(label: 'نەخۆشی درێژخایەن', value: chronic.isNotEmpty ? chronic : 'نییە'),
+        AdminPdfInfoItem(label: 'حەساسیەت / هەستیاری', value: allergies.isNotEmpty ? allergies : 'نییە'),
+        AdminPdfInfoItem(label: 'تێبینی فریاکەوتن', value: AdminReportPdfService.clean(emr['emergency_notes'])),
+      ],
+      sections: [
+        AdminPdfSection(
+          title: 'مێژووی داواکارییەکان',
+          emptyMessage: 'هیچ داواکارییەک تۆمار نەکراوە',
+          columns: const [
+            AdminPdfColumn(header: 'ژمارە', flex: 1.0),
+            AdminPdfColumn(header: 'خزمەتگوزاری', flex: 2.0),
+            AdminPdfColumn(header: 'کات', flex: 1.4),
+            AdminPdfColumn(header: 'نرخ', flex: 1.1),
+            AdminPdfColumn(header: 'دۆخ', flex: 1.0),
+          ],
+          rows: orders.map((raw) {
+            final ord = raw is Map ? raw : const {};
+            final st = (ord['status'] ?? 'pending').toString();
+            final stLabel = st == 'completed'
+                ? 'سەرکەوتوو'
+                : (st == 'cancelled' ? 'هەڵوەشاوە' : 'چاوەڕوان');
+            final stColor = st == 'completed'
+                ? AdminReportPdfService.emerald
+                : (st == 'cancelled' ? AdminReportPdfService.red : AdminReportPdfService.amber);
+            return [
+              AdminPdfCell(AdminReportPdfService.clean(ord['order_number'] ?? '#${ord['id'] ?? ''}'), bold: true),
+              AdminPdfCell(AdminReportPdfService.clean(ord['service_title'])),
+              AdminPdfCell(AdminReportPdfService.formatDateTime12(ord['date'] ?? ord['created_at'], localeCode: lang)),
+              AdminPdfCell(AdminReportPdfService.formatIqd(ord['total_price'])),
+              AdminPdfCell(stLabel, bold: true, color: stColor),
+            ];
+          }).toList(),
+        ),
       ],
     );
   }

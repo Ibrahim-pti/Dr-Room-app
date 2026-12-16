@@ -8,6 +8,8 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../core/utils/api_client.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
+import 'services/admin_report_pdf_service.dart';
+import 'widgets/admin_pdf_actions.dart';
 
 /// One merged feed of reviews left on a lab or nurse,
 /// so a moderator does not have to check separate places.
@@ -186,6 +188,13 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
             ? const Color(0xFFD97706).withValues(alpha: 0.16)
             : const Color(0xFFFFFBEB),
         showBackButton: true,
+        actions: [
+          AdminPdfActions(
+            enabled: !_isLoading,
+            accentColor: const Color(0xFFD97706),
+            buildPayload: _buildReviewsPdfPayload,
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -386,5 +395,59 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
         ),
       ),
     ).animate().fadeIn(delay: (index * 40).ms);
+  }
+
+  AdminReportPayload _buildReviewsPdfPayload() {
+    final visibleCnt = _reviews.where((r) => r['is_hidden'] != true).length;
+    final hiddenCnt = _reviews.where((r) => r['is_hidden'] == true).length;
+    final avgRating = _reviews.isEmpty
+        ? 0.0
+        : _reviews.fold<double>(0, (s, r) => s + _toDouble(r['rating'])) / _reviews.length;
+    final lang = Localizations.localeOf(context).languageCode;
+
+    return AdminReportPayload(
+      reportTitle: 'admin_reviews_title'.tr(),
+      reportSubtitle: 'admin_reviews_subtitle'.tr(args: ['${_reviews.length}', '$hiddenCnt']),
+      fileNamePrefix: 'Reviews',
+      accentColor: AdminReportPdfService.amber,
+      badgeLabel: 'هەڵسەنگاندنەکان',
+      localeCode: lang,
+      kpis: [
+        AdminPdfKpi(label: 'کۆی گشتی', value: '${_reviews.length}', color: AdminReportPdfService.amber),
+        AdminPdfKpi(label: 'بینراو', value: '$visibleCnt', color: AdminReportPdfService.emerald),
+        AdminPdfKpi(label: 'شاردراوە', value: '$hiddenCnt', color: AdminReportPdfService.red),
+        AdminPdfKpi(label: 'تێکڕای ئەستێرە', value: '${avgRating.toStringAsFixed(1)} ★', color: AdminReportPdfService.blue),
+      ],
+      sections: [
+        AdminPdfSection(
+          title: 'لیستی هەڵسەنگاندن و کۆمێنتەکان',
+          emptyMessage: 'هیچ هەڵسەنگاندنێک نەدۆزرایەوە',
+          columns: const [
+            AdminPdfColumn(header: 'جۆر', flex: 1.0),
+            AdminPdfColumn(header: 'ناوەند / تاقیگە', flex: 1.6),
+            AdminPdfColumn(header: 'نەخۆش', flex: 1.3),
+            AdminPdfColumn(header: 'ئەستێرە', flex: 0.8),
+            AdminPdfColumn(header: 'تێبینی', flex: 2.0),
+            AdminPdfColumn(header: 'دۆخ', flex: 1.0),
+          ],
+          rows: _reviews.map((r) {
+            final isHidden = r['is_hidden'] == true;
+            final rating = _toDouble(r['rating']);
+            return [
+              AdminPdfCell(AdminReportPdfService.clean(r['type_label'])),
+              AdminPdfCell(AdminReportPdfService.clean(r['provider_name']), bold: true),
+              AdminPdfCell(AdminReportPdfService.clean(r['patient_name'])),
+              AdminPdfCell('${rating.toStringAsFixed(1)} ★'),
+              AdminPdfCell(AdminReportPdfService.clean(r['comment'])),
+              AdminPdfCell(
+                isHidden ? 'شاردراوە' : 'بینراو',
+                bold: true,
+                color: isHidden ? AdminReportPdfService.red : AdminReportPdfService.emerald,
+              ),
+            ];
+          }).toList(),
+        ),
+      ],
+    );
   }
 }

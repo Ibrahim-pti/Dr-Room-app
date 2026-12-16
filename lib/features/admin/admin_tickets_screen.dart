@@ -9,6 +9,8 @@ import '../../core/utils/api_client.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
+import 'services/admin_report_pdf_service.dart';
+import 'widgets/admin_pdf_actions.dart';
 
 class AdminTicketsScreen extends StatefulWidget {
   final int? initialTicketId;
@@ -141,6 +143,13 @@ class _AdminTicketsScreenState extends State<AdminTicketsScreen> {
         iconColor: const Color(0xFFEC4899),
         iconBackgroundColor: const Color(0xFFEC4899).withValues(alpha: 0.1),
         showBackButton: true,
+        actions: [
+          AdminPdfActions(
+            enabled: !_isLoading,
+            accentColor: const Color(0xFFEC4899),
+            buildPayload: _buildTicketsPdfPayload,
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -311,6 +320,62 @@ class _AdminTicketsScreenState extends State<AdminTicketsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  AdminReportPayload _buildTicketsPdfPayload() {
+    final openCnt = _tickets.where((t) => t['status'] == 'open').length;
+    final inProgCnt = _tickets.where((t) => t['status'] == 'in_progress').length;
+    final resolvedCnt = _tickets.where((t) => t['status'] == 'resolved' || t['status'] == 'closed').length;
+    final lang = Localizations.localeOf(context).languageCode;
+
+    return AdminReportPayload(
+      reportTitle: 'ڕاپۆرتی سکاڵا و پشتیوانی نەخۆشان',
+      reportSubtitle: 'تۆماری تیکێتەکانی پشتیوانی و دۆخی چارەسەر',
+      fileNamePrefix: 'SupportTickets',
+      accentColor: AdminReportPdfService.pink,
+      badgeLabel: 'پشتیوانی',
+      localeCode: lang,
+      filterNotes: [
+        if (_selectedStatus.isNotEmpty) 'دۆخی هەڵبژێردراو: ${_statusLabel(_selectedStatus)}',
+      ],
+      kpis: [
+        AdminPdfKpi(label: 'کۆی تیکێت', value: '${_tickets.length}', color: AdminReportPdfService.pink),
+        AdminPdfKpi(label: 'کراوە', value: '$openCnt', color: AdminReportPdfService.red),
+        AdminPdfKpi(label: 'لە کاردایە', value: '$inProgCnt', color: AdminReportPdfService.amber),
+        AdminPdfKpi(label: 'چارەسەرکراو / داخراو', value: '$resolvedCnt', color: AdminReportPdfService.emerald),
+      ],
+      sections: [
+        AdminPdfSection(
+          title: 'لیستی سکاڵا و تیکێتەکان',
+          emptyMessage: 'هیچ تیکێتێک نەدۆزرایەوە',
+          columns: const [
+            AdminPdfColumn(header: 'ژمارە', flex: 1.0),
+            AdminPdfColumn(header: 'بابەت', flex: 2.2),
+            AdminPdfColumn(header: 'نەخۆش / بەکارهێنەر', flex: 1.6),
+            AdminPdfColumn(header: 'کات (١٢ سەعاتی)', flex: 1.4),
+            AdminPdfColumn(header: 'دۆخ', flex: 1.1),
+          ],
+          rows: _tickets.map((t) {
+            final st = (t['status'] ?? 'open').toString();
+            final u = t['user'] is Map ? t['user'] as Map : const {};
+            final stColor = st == 'open'
+                ? AdminReportPdfService.red
+                : (st == 'in_progress'
+                    ? AdminReportPdfService.amber
+                    : (st == 'resolved'
+                        ? AdminReportPdfService.emerald
+                        : AdminReportPdfService.slate));
+            return [
+              AdminPdfCell(AdminReportPdfService.clean(t['ticket_number'] ?? '#${t['id'] ?? ''}'), bold: true),
+              AdminPdfCell(AdminReportPdfService.clean(t['subject'])),
+              AdminPdfCell(AdminReportPdfService.clean(u['name'] ?? 'نەخۆش')),
+              AdminPdfCell(AdminReportPdfService.formatDateTime12(t['created_at'], localeCode: lang)),
+              AdminPdfCell(_statusLabel(st), bold: true, color: stColor),
+            ];
+          }).toList(),
+        ),
+      ],
     );
   }
 }

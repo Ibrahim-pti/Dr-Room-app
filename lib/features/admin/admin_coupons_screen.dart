@@ -11,6 +11,8 @@ import '../../core/utils/api_client.dart';
 import '../../core/utils/currency.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
+import 'services/admin_report_pdf_service.dart';
+import 'widgets/admin_pdf_actions.dart';
 
 class AdminCouponsScreen extends StatefulWidget {
   const AdminCouponsScreen({super.key});
@@ -637,6 +639,12 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen>
         iconBackgroundColor: const Color(0xFF6366F1).withValues(alpha: 0.1),
         showBackButton: true,
         actions: [
+          AdminPdfActions(
+            compact: true,
+            enabled: !_isLoading,
+            accentColor: const Color(0xFF6366F1),
+            buildPayload: _buildCouponsPdfPayload,
+          ),
           IconButton(
             onPressed: () => _openAddEditDialog(),
             icon: const Icon(Icons.add_circle_outline, color: Color(0xFF6366F1), size: 26),
@@ -1632,6 +1640,86 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen>
             color: valueColor,
           ),
         ),
+      ],
+    );
+  }
+
+  AdminReportPayload _buildCouponsPdfPayload() {
+    final activeCnt = _coupons.where((c) => c['is_active'] == true || c['is_active'] == 1).length;
+    final usedCnt = _history.where((h) {
+      final st = (h['status'] ?? '').toString().toLowerCase();
+      return st != 'cancelled' && st != 'rejected';
+    }).length;
+    final totalDiscount = _history.fold<double>(
+      0,
+      (sum, h) => sum + (double.tryParse('${h['discount_amount'] ?? 0}') ?? 0),
+    );
+    final lang = Localizations.localeOf(context).languageCode;
+
+    return AdminReportPayload(
+      reportTitle: 'ڕاپۆرتی کۆدەکانی داشکاندن (پرۆمۆکۆد)',
+      reportSubtitle: 'هەموو کۆدەکان و مێژووی بەکارهێنان',
+      fileNamePrefix: 'Coupons',
+      accentColor: AdminReportPdfService.indigo,
+      badgeLabel: 'کۆدەکان',
+      localeCode: lang,
+      kpis: [
+        AdminPdfKpi(label: 'کۆی کۆدەکان', value: '${_coupons.length}', color: AdminReportPdfService.indigo),
+        AdminPdfKpi(label: 'کۆدی چالاک', value: '$activeCnt', color: AdminReportPdfService.emerald),
+        AdminPdfKpi(label: 'بەکارهێنانەکان', value: '$usedCnt', color: AdminReportPdfService.blue),
+        AdminPdfKpi(label: 'کۆی داشکاندن', value: AdminReportPdfService.formatIqd(totalDiscount), color: AdminReportPdfService.pink),
+      ],
+      sections: [
+        AdminPdfSection(
+          title: 'لیستی کۆدەکانی داشکاندن',
+          emptyMessage: 'هیچ کۆدێکی داشکاندن نەدۆزرایەوە',
+          columns: const [
+            AdminPdfColumn(header: 'کۆد', flex: 1.5),
+            AdminPdfColumn(header: 'بەها / جۆر', flex: 1.3),
+            AdminPdfColumn(header: 'بەکارهێنان', flex: 1.0),
+            AdminPdfColumn(header: 'بەرواری بەسەرچوون', flex: 1.4),
+            AdminPdfColumn(header: 'دۆخ', flex: 1.0),
+          ],
+          rows: _coupons.map((c) {
+            final isActive = c['is_active'] == true || c['is_active'] == 1;
+            final isPercent = c['discount_type'] == 'percentage';
+            final valStr = isPercent
+                ? '${c['discount_value']}%'
+                : AdminReportPdfService.formatIqd(c['discount_value']);
+            final uses = '${c['used_count'] ?? 0} / ${c['usage_limit'] ?? '∞'}';
+            return [
+              AdminPdfCell(AdminReportPdfService.clean(c['code']), bold: true),
+              AdminPdfCell(valStr),
+              AdminPdfCell(uses),
+              AdminPdfCell(AdminReportPdfService.formatDateTime12(c['expires_at'], localeCode: lang)),
+              AdminPdfCell(
+                isActive ? 'چالاک' : 'ناچالاک',
+                bold: true,
+                color: isActive ? AdminReportPdfService.emerald : AdminReportPdfService.slate,
+              ),
+            ];
+          }).toList(),
+        ),
+        if (_history.isNotEmpty)
+          AdminPdfSection(
+            title: 'مێژووی بەکارهێنانی کۆدەکان',
+            columns: const [
+              AdminPdfColumn(header: 'کۆد', flex: 1.2),
+              AdminPdfColumn(header: 'ئۆردەر', flex: 1.1),
+              AdminPdfColumn(header: 'بەکارهێنەر', flex: 1.6),
+              AdminPdfColumn(header: 'داشکاندن', flex: 1.2),
+              AdminPdfColumn(header: 'کۆی کۆتایی', flex: 1.2),
+            ],
+            rows: _history.take(150).map((h) {
+              return [
+                AdminPdfCell(AdminReportPdfService.clean(h['coupon_code']), bold: true),
+                AdminPdfCell(AdminReportPdfService.clean(h['order_number'] ?? '#${h['order_id'] ?? ''}')),
+                AdminPdfCell(AdminReportPdfService.clean(h['user_name'] ?? h['patient_name'])),
+                AdminPdfCell(AdminReportPdfService.formatIqd(h['discount_amount']), color: AdminReportPdfService.pink),
+                AdminPdfCell(AdminReportPdfService.formatIqd(h['total_price']), color: AdminReportPdfService.emerald),
+              ];
+            }).toList(),
+          ),
       ],
     );
   }

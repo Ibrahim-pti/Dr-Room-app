@@ -9,6 +9,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../utils/api_client.dart';
+import '../utils/time_format_utils.dart';
 
 /// Builds official Dr. Room branded Medical / Lab Result PDFs with Header, Logo,
 /// Watermark, Verified Stamp, Signature (تەوقیح), Footer, and wrapped lab files.
@@ -176,9 +177,10 @@ class MedicalReportPdfService {
         (result['patient_phone'] ?? result['patient']?['phone'] ?? '').toString();
     final resultValue = (result['result_value'] ?? '').toString().trim();
     final notes = (result['notes'] ?? '').toString().trim();
-    final createdAt = (result['created_at'] ??
+    final rawCreatedAt = (result['created_at'] ??
             intl.DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()))
         .toString();
+    final createdAt = TimeFormatUtils.format12DateTime(rawCreatedAt);
     final reportRef = 'DR-LAB-${result['id'] ?? '0'}';
 
     final pageTheme = pw.PageTheme(

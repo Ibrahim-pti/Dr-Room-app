@@ -10,6 +10,8 @@ import '../../core/utils/translation_helper.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'admin_app_bar.dart';
+import 'services/admin_report_pdf_service.dart';
+import 'widgets/admin_pdf_actions.dart';
 
 class AdminArticlesScreen extends StatefulWidget {
   final bool isRoot;
@@ -1378,6 +1380,13 @@ class _AdminArticlesScreenState extends State<AdminArticlesScreen> {
         iconBackgroundColor: const Color(0xFFEFF6FF),
         showBackButton: !widget.isRoot,
         actions: [
+          AdminPdfActions(
+            compact: true,
+            enabled: !_isLoading,
+            accentColor: const Color(0xFF2563EB),
+            buildPayload: _buildArticlesPdfPayload,
+          ),
+          const SizedBox(width: 6),
           GestureDetector(
             onTap: () => _showAddArticleModal(),
             child: Container(
@@ -1647,6 +1656,43 @@ class _AdminArticlesScreenState extends State<AdminArticlesScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  AdminReportPayload _buildArticlesPdfPayload() {
+    final lang = Localizations.localeOf(context).languageCode;
+    return AdminReportPayload(
+      reportTitle: 'ڕاپۆرتی بابەتەکانی فریاگوزاری و ڕێنمایی',
+      reportSubtitle: '${_articles.length} بابەتی بڵاوکراوە',
+      fileNamePrefix: 'Articles',
+      accentColor: AdminReportPdfService.blue,
+      badgeLabel: 'فریاگوزاری',
+      localeCode: lang,
+      filterNotes: [
+        if (_selectedFilter != 'هەمووی') 'کەتەگۆری: $_selectedFilter',
+      ],
+      kpis: [
+        AdminPdfKpi(label: 'کۆی بابەتەکان', value: '${_articles.length}', color: AdminReportPdfService.blue),
+        AdminPdfKpi(label: 'کەتەگۆرییەکان', value: '${_categories.length - 1}', color: AdminReportPdfService.indigo),
+      ],
+      sections: [
+        AdminPdfSection(
+          title: 'لیستی بابەتە بڵاوکراوەکان',
+          emptyMessage: 'هیچ بابەتێک تۆمار نەکراوە',
+          columns: const [
+            AdminPdfColumn(header: 'ناونیشان', flex: 2.3),
+            AdminPdfColumn(header: 'کەتەگۆری', flex: 1.3),
+            AdminPdfColumn(header: 'بەروار (١٢ سەعاتی)', flex: 1.4),
+          ],
+          rows: _articles.map((a) {
+            return [
+              AdminPdfCell(AdminReportPdfService.clean(a['title']), bold: true),
+              AdminPdfCell(AdminReportPdfService.clean(a['category'])),
+              AdminPdfCell(AdminReportPdfService.formatDateTime12(a['created_at'], localeCode: lang)),
+            ];
+          }).toList(),
+        ),
+      ],
     );
   }
 }

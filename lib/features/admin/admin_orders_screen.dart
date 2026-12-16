@@ -12,6 +12,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/utils/currency.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
+import 'services/admin_report_pdf_service.dart';
+import 'widgets/admin_pdf_actions.dart';
 
 class AdminOrdersScreen extends StatefulWidget {
   final bool isRoot;
@@ -233,6 +235,15 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
         iconColor: const Color(0xFF3B82F6),
         iconBackgroundColor: const Color(0xFFEFF6FF),
         showBackButton: !widget.isRoot,
+        actions: [
+          AdminPdfActions(
+            enabled: !context.watch<AdminOrderProvider>().isLoading,
+            accentColor: const Color(0xFF3B82F6),
+            buildPayload: () => _buildOrdersPdfPayload(
+              context.read<AdminOrderProvider>().orders,
+            ),
+          ),
+        ],
       ),
       body: Consumer<AdminOrderProvider>(
         builder: (context, provider, child) {
@@ -1737,5 +1748,97 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       }
     } catch (_) {}
+  }
+
+  AdminReportPayload _buildOrdersPdfPayload(List<dynamic> orders) {
+    final pendingCount = orders.where((o) {
+      final st = (o['status'] ?? '').toString().toLowerCase();
+      return st == 'pending' || st == 'new' || st.isEmpty;
+    }).length;
+    final processingCount = orders.where((o) {
+      final st = (o['status'] ?? '').toString().toLowerCase();
+      return st == 'processing' || st == 'accepted' || st == 'in_progress' || st == 'approved';
+    }).length;
+    final completedCount = orders.where((o) {
+      final st = (o['status'] ?? '').toString().toLowerCase();
+      return st == 'completed' || st == 'delivered' || st == 'done';
+    }).length;
+    final totalRevenue = orders.fold<double>(
+      0,
+      (sum, o) => sum + (double.tryParse('${o['total_price'] ?? 0}') ?? 0),
+    );
+    final lang = Localizations.localeOf(context).languageCode;
+
+    return AdminReportPayload(
+      reportTitle: 'ڕاپۆرتی گشتی داواکارییەکان',
+      reportSubtitle: 'هەموو ئۆردەرەکانی تاقیگە، پەرستاری و خزمەتگوزارییەکان',
+      fileNamePrefix: 'Orders',
+      accentColor: AdminReportPdfService.blue,
+      badgeLabel: 'داواکارییەکان',
+      localeCode: lang,
+      kpis: [
+        AdminPdfKpi(
+          label: 'کۆی داواکاری',
+          value: '${orders.length}',
+          color: AdminReportPdfService.blue,
+        ),
+        AdminPdfKpi(
+          label: 'تەواوکراو',
+          value: '$completedCount',
+          color: AdminReportPdfService.emerald,
+        ),
+        AdminPdfKpi(
+          label: 'لە جێبەجێکردن / نوێ',
+          value: '${pendingCount + processingCount}',
+          caption: '$pendingCount نوێ • $processingCount جێبەجێکردن',
+          color: AdminReportPdfService.amber,
+        ),
+        AdminPdfKpi(
+          label: 'کۆی داهاتی ئۆردەر',
+          value: AdminReportPdfService.formatIqd(totalRevenue),
+          color: AdminReportPdfService.indigo,
+        ),
+      ],
+      sections: [
+        AdminPdfSection(
+          title: 'تۆماری وردی داواکارییەکان',
+          emptyMessage: 'هیچ داواکارییەک نەدۆزرایەوە',
+          columns: const [
+            AdminPdfColumn(header: 'ژمارە', flex: 0.8),
+            AdminPdfColumn(header: 'نەخۆش', flex: 1.6),
+            AdminPdfColumn(header: 'بەش / دابینکەر', flex: 1.8),
+            AdminPdfColumn(header: 'کات (١٢ سەعاتی)', flex: 1.5),
+            AdminPdfColumn(header: 'کۆی نرخ', flex: 1.2),
+            AdminPdfColumn(header: 'دۆخ', flex: 1.1),
+          ],
+          rows: orders.map((o) {
+            final sender = _getSenderInfo(o);
+            final receiver = _getReceiverInfo(o);
+            final badge = _getStatusBadge(o['status']?.toString());
+            final rawStatus = (o['status'] ?? '').toString().toLowerCase();
+            final stColor = rawStatus == 'completed' || rawStatus == 'delivered' || rawStatus == 'done'
+                ? AdminReportPdfService.emerald
+                : (rawStatus == 'cancelled' || rawStatus == 'rejected'
+                    ? AdminReportPdfService.red
+                    : AdminReportPdfService.blue);
+            final ordNum = (o['order_number'] ?? '#${o['id'] ?? ''}').toString();
+            return [
+              AdminPdfCell(ordNum, bold: true),
+              AdminPdfCell(AdminReportPdfService.clean('${sender['name']} (${sender['phone']})')),
+              AdminPdfCell(AdminReportPdfService.clean('${receiver['type']} - ${receiver['name']}')),
+              AdminPdfCell(
+                AdminReportPdfService.formatDateTime12(o['created_at'], localeCode: lang),
+              ),
+              AdminPdfCell(AdminReportPdfService.formatIqd(o['total_price'])),
+              AdminPdfCell(
+                AdminReportPdfService.clean(badge['text']),
+                bold: true,
+                color: stColor,
+              ),
+            ];
+          }).toList(),
+        ),
+      ],
+    );
   }
 }

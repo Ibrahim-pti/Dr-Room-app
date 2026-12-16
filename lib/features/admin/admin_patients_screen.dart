@@ -10,6 +10,8 @@ import '../../core/utils/api_client.dart';
 import 'admin_app_bar.dart';
 import 'admin_patient_detail_screen.dart';
 import 'admin_ui.dart';
+import 'services/admin_report_pdf_service.dart';
+import 'widgets/admin_pdf_actions.dart';
 
 class AdminPatientsScreen extends StatefulWidget {
   const AdminPatientsScreen({super.key});
@@ -115,6 +117,13 @@ class _AdminPatientsScreenState extends State<AdminPatientsScreen> {
         iconColor: const Color(0xFF0D9488),
         iconBackgroundColor: const Color(0xFF0D9488).withValues(alpha: 0.1),
         showBackButton: true,
+        actions: [
+          AdminPdfActions(
+            enabled: !_isLoading,
+            accentColor: const Color(0xFF0D9488),
+            buildPayload: _buildPatientsPdfPayload,
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -404,6 +413,73 @@ class _AdminPatientsScreenState extends State<AdminPatientsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  AdminReportPayload _buildPatientsPdfPayload() {
+    final total = _meta['total'] ?? _patients.length;
+    final active = _meta['active_count'] ??
+        _patients.where((p) => p is Map && p['is_blocked'] != true).length;
+    final blocked = _patients.where((p) => p is Map && p['is_blocked'] == true).length;
+    final sumSpent = _patients.fold<double>(
+      0,
+      (sum, p) => sum + (double.tryParse('${p is Map ? p['total_spent'] ?? 0 : 0}') ?? 0),
+    );
+    final lang = Localizations.localeOf(context).languageCode;
+
+    return AdminReportPayload(
+      reportTitle: 'ڕاپۆرتی بەڕێوەبردنی نەخۆشەکان',
+      reportSubtitle: 'لیستی بەکارهێنەران و کۆی داواکارییەکان',
+      fileNamePrefix: 'Patients',
+      accentColor: AdminReportPdfService.teal,
+      badgeLabel: 'نەخۆشەکان',
+      localeCode: lang,
+      filterNotes: [
+        if (_filter != 'all') 'فلتەر: $_filter',
+        if (_search.isNotEmpty) 'گەڕان: $_search',
+      ],
+      kpis: [
+        AdminPdfKpi(label: 'کۆی نەخۆش', value: '$total', color: AdminReportPdfService.teal),
+        AdminPdfKpi(label: 'چالاک', value: '$active', color: AdminReportPdfService.emerald),
+        AdminPdfKpi(label: 'بلۆککراو', value: '$blocked', color: AdminReportPdfService.red),
+        AdminPdfKpi(
+          label: 'کۆی پارەدان',
+          value: AdminReportPdfService.formatIqd(sumSpent),
+          color: AdminReportPdfService.blue,
+        ),
+      ],
+      sections: [
+        AdminPdfSection(
+          title: 'لیستی نەخۆشە تۆمارکراوەکان',
+          emptyMessage: 'هیچ نەخۆشێک نەدۆزرایەوە',
+          columns: const [
+            AdminPdfColumn(header: 'ناوی نەخۆش', flex: 2.0),
+            AdminPdfColumn(header: 'مۆبایل', flex: 1.4),
+            AdminPdfColumn(header: 'داواکاری', flex: 0.9),
+            AdminPdfColumn(header: 'کۆی خەرجی', flex: 1.3),
+            AdminPdfColumn(header: 'تۆماربوون', flex: 1.2),
+            AdminPdfColumn(header: 'دۆخ', flex: 1.0),
+          ],
+          rows: _patients.map((raw) {
+            final p = raw is Map ? raw : const {};
+            final isBlocked = p['is_blocked'] == true;
+            return [
+              AdminPdfCell(AdminReportPdfService.clean(p['name']), bold: true),
+              AdminPdfCell(AdminReportPdfService.clean(p['phone'])),
+              AdminPdfCell('${p['orders_count'] ?? 0}'),
+              AdminPdfCell(AdminReportPdfService.formatIqd(p['total_spent'])),
+              AdminPdfCell(
+                AdminReportPdfService.formatDateTime12(p['created_at'], localeCode: lang),
+              ),
+              AdminPdfCell(
+                isBlocked ? 'بلۆککراو' : 'چالاک',
+                bold: true,
+                color: isBlocked ? AdminReportPdfService.red : AdminReportPdfService.emerald,
+              ),
+            ];
+          }).toList(),
+        ),
+      ],
     );
   }
 }

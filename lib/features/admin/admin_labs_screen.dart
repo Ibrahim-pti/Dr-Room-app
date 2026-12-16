@@ -12,6 +12,8 @@ import '../../core/widgets/app_bottom_sheet.dart';
 import '../nursing/nursing_service_types.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
+import 'services/admin_report_pdf_service.dart';
+import 'widgets/admin_pdf_actions.dart';
 
 class AdminLabsScreen extends StatefulWidget {
   final bool isRoot;
@@ -224,6 +226,18 @@ class _AdminLabsScreenState extends State<AdminLabsScreen>
         iconColor: Colors.white,
         iconBackgroundColor: const Color(0xFF8B5CF6),
         showBackButton: !widget.isRoot,
+        actions: [
+          AdminPdfActions(
+            enabled: !_isLoading,
+            accentColor: const Color(0xFF8B5CF6),
+            buildPayload: () => _buildLabsPdfPayload(
+              pendingLabs: pendingLabs,
+              approvedLabs: approvedLabs,
+              filteredPending: filteredPending,
+              filteredApproved: filteredApproved,
+            ),
+          ),
+        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -744,6 +758,11 @@ class _AdminLabsScreenState extends State<AdminLabsScreen>
                           color: primaryText,
                         ),
                       ),
+                    ),
+                    AdminPdfActions(
+                      compact: true,
+                      accentColor: const Color(0xFF8B5CF6),
+                      buildPayload: () => _buildSingleLabPdfPayload(user, isPending),
                     ),
                     IconButton(
                       onPressed: () => Navigator.pop(ctx),
@@ -1471,6 +1490,175 @@ class _AdminLabsScreenState extends State<AdminLabsScreen>
           ],
         ),
       ),
+    );
+  }
+
+  AdminReportPayload _buildLabsPdfPayload({
+    required List<dynamic> pendingLabs,
+    required List<dynamic> approvedLabs,
+    required List<dynamic> filteredPending,
+    required List<dynamic> filteredApproved,
+  }) {
+    final lang = _localeCode(context);
+    final rowsList = [...filteredPending, ...filteredApproved];
+    final homeSampleCount = _labs.where((u) {
+      final l = u is Map && u['lab'] is Map ? u['lab'] as Map : const {};
+      return l['home_sample_collection'] == true;
+    }).length;
+
+    return AdminReportPayload(
+      reportTitle: 'ڕاپۆرتی تاقیگە پزیشکییەکان',
+      reportSubtitle: 'admin_labs_subtitle'.tr(),
+      fileNamePrefix: 'Laboratories',
+      accentColor: AdminReportPdfService.violet,
+      badgeLabel: 'تاقیگەکان',
+      localeCode: lang,
+      filterNotes: [
+        if (_searchQuery.trim().isNotEmpty) 'گەڕان: ${_searchQuery.trim()}',
+      ],
+      kpis: [
+        AdminPdfKpi(
+          label: 'کۆی تاقیگەکان',
+          value: '${_labs.length}',
+          color: AdminReportPdfService.violet,
+        ),
+        AdminPdfKpi(
+          label: 'پەسەندکراو',
+          value: '${approvedLabs.length}',
+          color: AdminReportPdfService.emerald,
+        ),
+        AdminPdfKpi(
+          label: 'چاوەڕێکراو',
+          value: '${pendingLabs.length}',
+          color: AdminReportPdfService.amber,
+        ),
+        AdminPdfKpi(
+          label: 'سەردانی ماڵەوە',
+          value: '$homeSampleCount',
+          caption: 'وەرگرتنی نموونە',
+          color: AdminReportPdfService.blue,
+        ),
+      ],
+      sections: [
+        AdminPdfSection(
+          title: 'لیستی تاقیگەکان',
+          emptyMessage: 'هیچ تاقیگەیەک نەدۆزرایەوە',
+          columns: const [
+            AdminPdfColumn(header: 'ناوی تاقیگە', flex: 2.0),
+            AdminPdfColumn(header: 'مۆبایل', flex: 1.3),
+            AdminPdfColumn(header: 'شار / ناونیشان', flex: 1.6),
+            AdminPdfColumn(header: 'مۆڵەت', flex: 1.1),
+            AdminPdfColumn(header: 'پشکنین / پاکێج', flex: 1.1),
+            AdminPdfColumn(header: 'هەڵسەنگاندن', flex: 0.9),
+            AdminPdfColumn(header: 'دۆخ', flex: 1.0),
+          ],
+          rows: rowsList.map((raw) {
+            final u = raw is Map ? raw : const {};
+            final l = u['lab'] is Map ? u['lab'] as Map : const {};
+            final st = (u['status'] ?? 'approved').toString();
+            final isApproved = st == 'approved';
+            final testsLen = l['tests'] is List ? (l['tests'] as List).length : 0;
+            final pkgsLen = l['packages'] is List ? (l['packages'] as List).length : 0;
+            final loc = _localizedCityAndLocation(context, l);
+            return [
+              AdminPdfCell(AdminReportPdfService.clean(u['name']), bold: true),
+              AdminPdfCell(AdminReportPdfService.clean(u['phone'] ?? l['phone'])),
+              AdminPdfCell(AdminReportPdfService.clean(loc)),
+              AdminPdfCell(AdminReportPdfService.clean(l['license_number'])),
+              AdminPdfCell('$testsLen / $pkgsLen'),
+              AdminPdfCell('${l['rating'] ?? '0'} ★'),
+              AdminPdfCell(
+                isApproved ? 'پەسەندکراو' : 'چاوەڕێکراو',
+                bold: true,
+                color: isApproved
+                    ? AdminReportPdfService.emerald
+                    : AdminReportPdfService.amber,
+              ),
+            ];
+          }).toList(),
+        ),
+      ],
+    );
+  }
+
+  AdminReportPayload _buildSingleLabPdfPayload(dynamic user, bool isPending) {
+    final lang = _localeCode(context);
+    final l = user is Map && user['lab'] is Map ? user['lab'] as Map : const {};
+    final tests = l['tests'] is List ? l['tests'] as List : const [];
+    final packages = l['packages'] is List ? l['packages'] as List : const [];
+    final status = (user['status'] ?? (isPending ? 'pending' : 'approved')).toString();
+    final cityLoc = _localizedCityAndLocation(context, l);
+
+    return AdminReportPayload(
+      reportTitle: AdminReportPdfService.clean(user['name']),
+      reportSubtitle: 'پڕۆفایلی تەواوی تاقیگەی پزیشکی',
+      fileNamePrefix: 'Lab_${user['id'] ?? 'profile'}',
+      accentColor: AdminReportPdfService.violet,
+      badgeLabel: _statusLabel(status),
+      localeCode: lang,
+      infoSectionTitle: 'زانیارییەکانی مۆڵەت و پەیوەندی',
+      infoItems: [
+        AdminPdfInfoItem(label: 'ناوی تاقیگە', value: AdminReportPdfService.clean(user['name'])),
+        AdminPdfInfoItem(label: 'مۆبایل', value: AdminReportPdfService.clean(user['phone'] ?? l['phone'])),
+        AdminPdfInfoItem(label: 'ئیمەیڵ', value: AdminReportPdfService.clean(user['email'])),
+        AdminPdfInfoItem(label: 'شار و ناونیشان', value: AdminReportPdfService.clean(cityLoc)),
+        AdminPdfInfoItem(label: 'ژمارەی مۆڵەت', value: AdminReportPdfService.clean(l['license_number'])),
+        AdminPdfInfoItem(label: 'کاتژمێری کارکردن', value: AdminReportPdfService.clean(l['opening_hours'] ?? l['working_hours'])),
+        AdminPdfInfoItem(
+          label: 'وەرگرتنی نموونە لە ماڵەوە',
+          value: l['home_sample_collection'] == true ? 'بەردەستە' : 'بەردەست نییە',
+        ),
+        AdminPdfInfoItem(label: 'ئاستی ئامێرەکان', value: AdminReportPdfService.clean(l['equipment_level'])),
+        AdminPdfInfoItem(
+          label: 'داشکاندنی گشتی',
+          value: '${l['discount'] ?? 0}%',
+        ),
+        AdminPdfInfoItem(
+          label: 'بەرواری تۆماربوون',
+          value: AdminReportPdfService.formatDateTime12(
+            user['created_at'] ?? l['created_at'],
+            localeCode: lang,
+          ),
+        ),
+      ],
+      sections: [
+        if (tests.isNotEmpty)
+          AdminPdfSection(
+            title: 'پشکنینە بەردەستەکان (${tests.length})',
+            columns: const [
+              AdminPdfColumn(header: 'ناوی پشکنین', flex: 2.5),
+              AdminPdfColumn(header: 'جۆر', flex: 1.2),
+              AdminPdfColumn(header: 'داشکاندن', flex: 0.9),
+              AdminPdfColumn(header: 'نرخ', flex: 1.2),
+            ],
+            rows: tests.map((raw) {
+              final t = raw is Map ? raw : const {};
+              return [
+                AdminPdfCell(AdminReportPdfService.clean(t['name']), bold: true),
+                AdminPdfCell(AdminReportPdfService.clean(t['type'])),
+                AdminPdfCell('${t['discount'] ?? 0}%'),
+                AdminPdfCell(AdminReportPdfService.formatIqd(t['price'])),
+              ];
+            }).toList(),
+          ),
+        if (packages.isNotEmpty)
+          AdminPdfSection(
+            title: 'پاکێجە بەردەستەکان (${packages.length})',
+            columns: const [
+              AdminPdfColumn(header: 'ناوی پاکێج', flex: 2.2),
+              AdminPdfColumn(header: 'وەسف', flex: 2.0),
+              AdminPdfColumn(header: 'نرخ', flex: 1.2),
+            ],
+            rows: packages.map((raw) {
+              final p = raw is Map ? raw : const {};
+              return [
+                AdminPdfCell(AdminReportPdfService.clean(p['name']), bold: true),
+                AdminPdfCell(AdminReportPdfService.clean(p['description'])),
+                AdminPdfCell(AdminReportPdfService.formatIqd(p['price'])),
+              ];
+            }).toList(),
+          ),
+      ],
     );
   }
 }

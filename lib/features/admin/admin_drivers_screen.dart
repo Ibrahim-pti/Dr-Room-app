@@ -18,6 +18,8 @@ import 'admin_app_bar.dart';
 import 'admin_recruitment_options_screen.dart';
 import 'admin_staff_schedule_screen.dart';
 import 'admin_ui.dart';
+import 'services/admin_report_pdf_service.dart';
+import 'widgets/admin_pdf_actions.dart';
 
 class AdminDriversScreen extends StatefulWidget {
   const AdminDriversScreen({super.key});
@@ -519,6 +521,12 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
         iconBackgroundColor: const Color(0xFF10B981).withValues(alpha: 0.12),
         showBackButton: true,
         actions: [
+          AdminPdfActions(
+            compact: true,
+            enabled: !_isLoading,
+            accentColor: const Color(0xFF10B981),
+            buildPayload: _buildDriversPdfPayload,
+          ),
           IconButton(
             onPressed: _openRecruitmentOptions,
             icon: const Icon(Iconsax.book_1, color: Color(0xFFEA580C)),
@@ -3384,6 +3392,95 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
               fontWeight: FontWeight.bold,
             ),
           ),
+        ),
+      ],
+    );
+  }
+
+  AdminReportPayload _buildDriversPdfPayload() {
+    final total = int.tryParse('${_meta['total'] ?? _drivers.length}') ?? _drivers.length;
+    final online = int.tryParse('${_meta['online_count'] ?? 0}') ?? 0;
+    final busy = int.tryParse('${_meta['busy_count'] ?? 0}') ?? 0;
+    final pending = int.tryParse('${_meta['pending_count'] ?? 0}') ?? 0;
+    final lang = Localizations.localeOf(context).languageCode;
+
+    return AdminReportPayload(
+      reportTitle: 'ڕاپۆرتی کارمەندانی گەیاندن (دلیڤەری)',
+      reportSubtitle: 'لیستی شۆفێران و تیمی گەیاندن',
+      fileNamePrefix: 'DeliveryStaff',
+      accentColor: AdminReportPdfService.emerald,
+      badgeLabel: 'دلیڤەری',
+      localeCode: lang,
+      filterNotes: [
+        if (_dutyFilter != 'all') 'فلتەر: $_dutyFilter',
+        if (_search.trim().isNotEmpty) 'گەڕان: ${_search.trim()}',
+      ],
+      kpis: [
+        AdminPdfKpi(
+          label: 'کۆی کارمەندان',
+          value: '$total',
+          caption: 'تۆمارکراو',
+          color: AdminReportPdfService.emerald,
+        ),
+        AdminPdfKpi(
+          label: 'ئامادە (لە هێڵ)',
+          value: '$online',
+          caption: 'بەردەست',
+          color: AdminReportPdfService.blue,
+        ),
+        AdminPdfKpi(
+          label: 'لە گەیاندن',
+          value: '$busy',
+          caption: 'ئەرکی ئێستا',
+          color: AdminReportPdfService.indigo,
+        ),
+        AdminPdfKpi(
+          label: 'چاوەڕێکراو',
+          value: '$pending',
+          caption: 'پەسەندکردن',
+          color: AdminReportPdfService.amber,
+        ),
+      ],
+      sections: [
+        AdminPdfSection(
+          title: 'لیستی وردی کارمەندانی گەیاندن',
+          emptyMessage: 'هیچ کارمەندێکی گەیاندن نەدۆزرایەوە',
+          columns: const [
+            AdminPdfColumn(header: 'ناو', flex: 1.9),
+            AdminPdfColumn(header: 'مۆبایل', flex: 1.3),
+            AdminPdfColumn(header: 'شار / ناوچە', flex: 1.4),
+            AdminPdfColumn(header: 'ئەرک / ڕۆڵ', flex: 1.4),
+            AdminPdfColumn(header: 'ئەرکەکان', flex: 0.9),
+            AdminPdfColumn(header: 'داهات', flex: 1.2),
+            AdminPdfColumn(header: 'دۆخ', flex: 1.1),
+          ],
+          rows: _drivers.map((raw) {
+            final d = raw is Map ? raw : const {};
+            final st = (d['status'] ?? 'approved').toString();
+            final duty = (d['duty_status'] ?? 'offline').toString();
+            final cityParts = [
+              if ((d['city'] ?? '').toString().trim().isNotEmpty) '${d['city']}',
+              if ((d['neighborhood'] ?? '').toString().trim().isNotEmpty) '${d['neighborhood']}',
+            ].join(' - ');
+            final statusColor = st == 'pending'
+                ? AdminReportPdfService.amber
+                : (st == 'blocked' || st == 'rejected'
+                    ? AdminReportPdfService.red
+                    : (duty == 'available'
+                        ? AdminReportPdfService.emerald
+                        : (duty == 'busy'
+                            ? AdminReportPdfService.blue
+                            : AdminReportPdfService.slate)));
+            return [
+              AdminPdfCell(AdminReportPdfService.clean(d['name']), bold: true),
+              AdminPdfCell(AdminReportPdfService.clean(d['phone'])),
+              AdminPdfCell(AdminReportPdfService.clean(cityParts)),
+              AdminPdfCell(_applicantRoleLabel(d['applicant_role']?.toString())),
+              AdminPdfCell('${d['completed_deliveries'] ?? 0}'),
+              AdminPdfCell(AdminReportPdfService.formatIqd(d['total_earnings'])),
+              AdminPdfCell(_dutyLabel(duty, st), bold: true, color: statusColor),
+            ];
+          }).toList(),
         ),
       ],
     );

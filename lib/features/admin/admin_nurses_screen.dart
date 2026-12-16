@@ -10,6 +10,8 @@ import '../../core/widgets/app_bottom_sheet.dart';
 import '../nursing/nursing_service_types.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
+import 'services/admin_report_pdf_service.dart';
+import 'widgets/admin_pdf_actions.dart';
 
 class AdminNursesScreen extends StatefulWidget {
   final bool isRoot;
@@ -144,6 +146,18 @@ class _AdminNursesScreenState extends State<AdminNursesScreen>
         iconColor: const Color(0xFFEC4899),
         iconBackgroundColor: const Color(0xFFFDF2F8),
         showBackButton: !widget.isRoot,
+        actions: [
+          AdminPdfActions(
+            enabled: !_isLoading,
+            accentColor: const Color(0xFFEC4899),
+            buildPayload: () => _buildNursesPdfPayload(
+              pendingNurses: pendingNurses,
+              approvedNurses: approvedNurses,
+              filteredPending: filteredPending,
+              filteredApproved: filteredApproved,
+            ),
+          ),
+        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -537,6 +551,11 @@ class _AdminNursesScreenState extends State<AdminNursesScreen>
                           color: primaryText,
                         ),
                       ),
+                    ),
+                    AdminPdfActions(
+                      compact: true,
+                      accentColor: const Color(0xFFEC4899),
+                      buildPayload: () => _buildSingleNursePdfPayload(user),
                     ),
                     IconButton(
                       onPressed: () => Navigator.pop(ctx),
@@ -1000,6 +1019,169 @@ class _AdminNursesScreenState extends State<AdminNursesScreen>
           ],
         ),
       ),
+    );
+  }
+
+  AdminReportPayload _buildNursesPdfPayload({
+    required List<dynamic> pendingNurses,
+    required List<dynamic> approvedNurses,
+    required List<dynamic> filteredPending,
+    required List<dynamic> filteredApproved,
+  }) {
+    final lang = Localizations.localeOf(context).languageCode;
+    final rowsList = [...filteredPending, ...filteredApproved];
+    final availableCount = _nurses.where((u) {
+      final n = u is Map && u['nurse'] is Map ? u['nurse'] as Map : const {};
+      return n['is_available'] == true;
+    }).length;
+
+    return AdminReportPayload(
+      reportTitle: 'ڕاپۆرتی ناوەندە تەندروستییەکان و پەرستاران',
+      reportSubtitle: 'admin_health_centers'.tr(),
+      fileNamePrefix: 'HealthCenters',
+      accentColor: AdminReportPdfService.pink,
+      badgeLabel: 'ناوەندە تەندروستییەکان',
+      localeCode: lang,
+      filterNotes: [
+        if (_searchQuery.trim().isNotEmpty) 'گەڕان: ${_searchQuery.trim()}',
+      ],
+      kpis: [
+        AdminPdfKpi(
+          label: 'کۆی گشتی',
+          value: '${_nurses.length}',
+          caption: 'ناوەند و پەرستار',
+          color: AdminReportPdfService.pink,
+        ),
+        AdminPdfKpi(
+          label: 'پەسەندکراو',
+          value: '${approvedNurses.length}',
+          caption: 'چالاک لە سیستەم',
+          color: AdminReportPdfService.emerald,
+        ),
+        AdminPdfKpi(
+          label: 'چاوەڕێکراو',
+          value: '${pendingNurses.length}',
+          caption: 'پێداچوونەوە',
+          color: AdminReportPdfService.amber,
+        ),
+        AdminPdfKpi(
+          label: 'ئێستا لە هێڵ',
+          value: '$availableCount',
+          caption: 'بەردەست بۆ سەردان',
+          color: AdminReportPdfService.blue,
+        ),
+      ],
+      sections: [
+        AdminPdfSection(
+          title: 'لیستی ناوەندە تەندروستییەکان و پەرستاران',
+          emptyMessage: 'هیچ ناوەندێکی تەندروستی نەدۆزرایەوە',
+          columns: const [
+            AdminPdfColumn(header: 'ناو / ناوەند', flex: 2.1),
+            AdminPdfColumn(header: 'مۆبایل', flex: 1.4),
+            AdminPdfColumn(header: 'شار', flex: 1.1),
+            AdminPdfColumn(header: 'جۆر', flex: 1.3),
+            AdminPdfColumn(header: 'پسپۆڕی', flex: 1.5),
+            AdminPdfColumn(header: 'کرێ', flex: 1.1),
+            AdminPdfColumn(header: 'دۆخ', flex: 1.1),
+          ],
+          rows: rowsList.map((raw) {
+            final u = raw is Map ? raw : const {};
+            final n = u['nurse'] is Map ? u['nurse'] as Map : const {};
+            final st = (u['status'] ?? 'approved').toString();
+            final isApproved = st == 'approved';
+            final city = (n['city'] ?? '').toString().trim().isNotEmpty
+                ? NursingServiceTypes.cityDisplayName(n['city'], localeCode: lang)
+                : '—';
+            final sType = NursingServiceTypes.label(n['service_type'], localeCode: lang);
+            final feeVal = AdminReportPdfService.formatIqd(n['fee'], fallback: '—');
+            return [
+              AdminPdfCell(
+                AdminReportPdfService.clean(u['name']),
+                bold: true,
+              ),
+              AdminPdfCell(AdminReportPdfService.clean(u['phone'] ?? n['phone'])),
+              AdminPdfCell(city),
+              AdminPdfCell(sType),
+              AdminPdfCell(AdminReportPdfService.clean(n['specialty'])),
+              AdminPdfCell(feeVal),
+              AdminPdfCell(
+                isApproved ? 'پەسەندکراو' : 'چاوەڕێکراو',
+                bold: true,
+                color: isApproved
+                    ? AdminReportPdfService.emerald
+                    : AdminReportPdfService.amber,
+              ),
+            ];
+          }).toList(),
+        ),
+      ],
+    );
+  }
+
+  AdminReportPayload _buildSingleNursePdfPayload(dynamic user) {
+    final lang = Localizations.localeOf(context).languageCode;
+    final n = user is Map && user['nurse'] is Map ? user['nurse'] as Map : const {};
+    final customServices = n['custom_services'] is List ? n['custom_services'] as List : const [];
+    final city = (n['city'] ?? '').toString().trim().isNotEmpty
+        ? NursingServiceTypes.cityDisplayName(n['city'], localeCode: lang)
+        : '—';
+    final status = (user['status'] ?? 'approved').toString();
+
+    return AdminReportPayload(
+      reportTitle: AdminReportPdfService.clean(user['name']),
+      reportSubtitle: 'پڕۆفایلی ناوەندی تەندروستی / پەرستار',
+      fileNamePrefix: 'HealthCenter_${user['id'] ?? 'profile'}',
+      accentColor: AdminReportPdfService.pink,
+      badgeLabel: status == 'approved' ? 'پەسەندکراو' : 'چاوەڕێکراو',
+      localeCode: lang,
+      infoSectionTitle: 'زانیارییە گشتییەکان',
+      infoItems: [
+        AdminPdfInfoItem(label: 'ناو', value: AdminReportPdfService.clean(user['name'])),
+        AdminPdfInfoItem(label: 'مۆبایل', value: AdminReportPdfService.clean(user['phone'] ?? n['phone'])),
+        AdminPdfInfoItem(label: 'ئیمەیڵ', value: AdminReportPdfService.clean(user['email'])),
+        AdminPdfInfoItem(
+          label: 'جۆری خزمەتگوزاری',
+          value: NursingServiceTypes.label(n['service_type'], localeCode: lang),
+        ),
+        AdminPdfInfoItem(label: 'شار و ناونیشان', value: '$city ${AdminReportPdfService.clean(n['address'], fallback: '')}'.trim()),
+        AdminPdfInfoItem(label: 'پسپۆڕی', value: AdminReportPdfService.clean(n['specialty'])),
+        AdminPdfInfoItem(
+          label: 'ئەزموون',
+          value: (n['experience_years'] ?? '').toString().trim().isNotEmpty
+              ? '${n['experience_years']} ساڵ'
+              : '—',
+        ),
+        AdminPdfInfoItem(label: 'کرێ', value: AdminReportPdfService.formatIqd(n['fee'])),
+        AdminPdfInfoItem(
+          label: 'بەرواری تۆماربوون',
+          value: AdminReportPdfService.formatDateTime12(
+            user['created_at'] ?? n['created_at'],
+            localeCode: lang,
+          ),
+        ),
+        AdminPdfInfoItem(
+          label: 'دەربارە / بیۆگرافی',
+          value: AdminReportPdfService.clean(n['bio']),
+        ),
+      ],
+      sections: [
+        if (customServices.isNotEmpty)
+          AdminPdfSection(
+            title: 'خزمەتگوزارییە تایبەتەکان',
+            columns: const [
+              AdminPdfColumn(header: 'ناوی خزمەتگوزاری', flex: 2.6),
+              AdminPdfColumn(header: 'نرخ', flex: 1.2),
+            ],
+            rows: customServices.map((raw) {
+              final cs = raw is Map ? raw : const {};
+              final sName = cs['name'] ?? cs['title'] ?? cs['name_ckb'] ?? '—';
+              return [
+                AdminPdfCell(AdminReportPdfService.clean(sName), bold: true),
+                AdminPdfCell(AdminReportPdfService.formatIqd(cs['price'])),
+              ];
+            }).toList(),
+          ),
+      ],
     );
   }
 }

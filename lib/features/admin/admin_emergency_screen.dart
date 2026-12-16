@@ -7,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/utils/api_client.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
+import 'services/admin_report_pdf_service.dart';
+import 'widgets/admin_pdf_actions.dart';
 
 class AdminEmergencyScreen extends StatefulWidget {
   const AdminEmergencyScreen({super.key});
@@ -247,6 +249,12 @@ class _AdminEmergencyScreenState extends State<AdminEmergencyScreen> {
         iconBackgroundColor: const Color(0xFFFEE2E2),
         showBackButton: true,
         actions: [
+          AdminPdfActions(
+            compact: true,
+            enabled: !_isLoading,
+            accentColor: const Color(0xFFEF4444),
+            buildPayload: _buildEmergencyPdfPayload,
+          ),
           IconButton(
             onPressed: () => _openForm(),
             icon: Container(
@@ -465,5 +473,48 @@ class _AdminEmergencyScreenState extends State<AdminEmergencyScreen> {
         ],
       ),
     ).animate().fadeIn(delay: (index * 30).ms);
+  }
+
+  AdminReportPayload _buildEmergencyPdfPayload() {
+    final activeCnt = _contacts.where((c) => c['is_active'] == true || c['is_active'] == 1).length;
+    final lang = Localizations.localeOf(context).languageCode;
+
+    return AdminReportPayload(
+      reportTitle: 'ڕاپۆرتی ژمارە و ناوەندەکانی فریاکەوتن (SOS)',
+      reportSubtitle: 'هێڵە گەرمەکان و ناوەندەکانی فریاگوزاری',
+      fileNamePrefix: 'EmergencyContacts',
+      accentColor: AdminReportPdfService.red,
+      badgeLabel: 'فریاکەوتن',
+      localeCode: lang,
+      kpis: [
+        AdminPdfKpi(label: 'کۆی ژمارەکان', value: '${_contacts.length}', color: AdminReportPdfService.red),
+        AdminPdfKpi(label: 'چالاک', value: '$activeCnt', color: AdminReportPdfService.emerald),
+      ],
+      sections: [
+        AdminPdfSection(
+          title: 'لیستی ژمارەکانی فریاکەوتن',
+          emptyMessage: 'هیچ ژمارەیەک تۆمار نەکراوە',
+          columns: const [
+            AdminPdfColumn(header: 'ناوەند', flex: 1.8),
+            AdminPdfColumn(header: 'ژمارە', flex: 1.2),
+            AdminPdfColumn(header: 'وەسف', flex: 1.8),
+            AdminPdfColumn(header: 'دۆخ', flex: 0.9),
+          ],
+          rows: _contacts.map((c) {
+            final isActive = c['is_active'] == true || c['is_active'] == 1;
+            return [
+              AdminPdfCell(AdminReportPdfService.clean(c['title']), bold: true),
+              AdminPdfCell(AdminReportPdfService.clean(c['phone']), bold: true, color: AdminReportPdfService.red),
+              AdminPdfCell(AdminReportPdfService.clean(c['subtitle'])),
+              AdminPdfCell(
+                isActive ? 'چالاک' : 'ناچالاک',
+                bold: true,
+                color: isActive ? AdminReportPdfService.emerald : AdminReportPdfService.slate,
+              ),
+            ];
+          }).toList(),
+        ),
+      ],
+    );
   }
 }

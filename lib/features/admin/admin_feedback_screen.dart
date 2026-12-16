@@ -10,6 +10,8 @@ import '../../core/utils/translation_helper.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
+import 'services/admin_report_pdf_service.dart';
+import 'widgets/admin_pdf_actions.dart';
 
 /// Admin panel screen to create, translate, toggle (active/inactive), and review
 /// user feedback & rating surveys.
@@ -495,6 +497,13 @@ class _AdminFeedbackScreenState extends State<AdminFeedbackScreen> {
         iconBackgroundColor: _indigo.withValues(alpha: 0.12),
         showBackButton: true,
         actions: [
+          AdminPdfActions(
+            compact: true,
+            enabled: !_isLoading,
+            accentColor: _indigo,
+            buildPayload: _buildFeedbackPdfPayload,
+          ),
+          const SizedBox(width: 6),
           AdminUi.primaryAction(
             label: 'زیادکردن',
             icon: Iconsax.add,
@@ -827,6 +836,58 @@ class _AdminFeedbackScreenState extends State<AdminFeedbackScreen> {
         ],
       ),
     ).animate().fadeIn(delay: (index * 40).ms);
+  }
+
+  AdminReportPayload _buildFeedbackPdfPayload() {
+    final totalSurveys = _stats['total_surveys'] ?? _surveys.length;
+    final activeSurveys = _stats['active_surveys'] ??
+        _surveys.where((s) => s['is_active'] == true || s['is_active'] == 1).length;
+    final totalResponses = _stats['total_responses'] ?? 0;
+    final avgRating = double.tryParse('${_stats['overall_avg_rating'] ?? 0}') ?? 0.0;
+    final lang = Localizations.localeOf(context).languageCode;
+
+    return AdminReportPayload(
+      reportTitle: 'ڕاپۆرتی فیدباک و هەڵسەنگاندنی بەکارهێنەران',
+      reportSubtitle: 'پرسیارەکانی ڕازیبوون و کۆی وەڵامەکان',
+      fileNamePrefix: 'FeedbackSurveys',
+      accentColor: AdminReportPdfService.indigo,
+      badgeLabel: 'فیدباک',
+      localeCode: lang,
+      kpis: [
+        AdminPdfKpi(label: 'کۆی پرسیارەکان', value: '$totalSurveys', color: AdminReportPdfService.indigo),
+        AdminPdfKpi(label: 'چالاک', value: '$activeSurveys', color: AdminReportPdfService.emerald),
+        AdminPdfKpi(label: 'کۆی وەڵامەکان', value: '$totalResponses', color: AdminReportPdfService.blue),
+        AdminPdfKpi(label: 'تێکڕای گشتی', value: '${avgRating.toStringAsFixed(1)} ★', color: AdminReportPdfService.amber),
+      ],
+      sections: [
+        AdminPdfSection(
+          title: 'لیستی پرسیارەکانی فیدباک',
+          emptyMessage: 'هیچ فیدباکێک تۆمار نەکراوە',
+          columns: const [
+            AdminPdfColumn(header: 'ناونیشان', flex: 2.2),
+            AdminPdfColumn(header: 'وەڵامەکان', flex: 1.0),
+            AdminPdfColumn(header: 'تێکڕا', flex: 1.0),
+            AdminPdfColumn(header: 'دۆخ', flex: 1.0),
+          ],
+          rows: _surveys.map((s) {
+            final isActive = s['is_active'] == true || s['is_active'] == 1;
+            final title = s['title'] ?? s['title_ckb'] ?? s['title_en'] ?? '—';
+            final count = s['responses_count'] ?? 0;
+            final avg = double.tryParse('${s['responses_avg_rating'] ?? 0}') ?? 0.0;
+            return [
+              AdminPdfCell(AdminReportPdfService.clean(title), bold: true),
+              AdminPdfCell('$count'),
+              AdminPdfCell('${avg.toStringAsFixed(1)} ★'),
+              AdminPdfCell(
+                isActive ? 'چالاک' : 'ناچالاک',
+                bold: true,
+                color: isActive ? AdminReportPdfService.emerald : AdminReportPdfService.slate,
+              ),
+            ];
+          }).toList(),
+        ),
+      ],
+    );
   }
 }
 

@@ -25,15 +25,29 @@ class PatientRecordController extends Controller
             ->latest()
             ->get()
             ->map(function ($result) use ($patient) {
-                $labName = $result->lab?->user?->name ?? $result->lab?->name ?? 'تاقیگەی گشتی';
+                $lab = $result->lab;
+                $labUser = $lab?->user;
+                $labName = $labUser?->name ?? $lab?->name ?? 'تاقیگەی گشتی';
                 return [
                     'id' => $result->id,
+                    'lab_id' => $result->lab_id,
                     'lab_name' => $labName,
-                    'lab_phone' => $result->lab?->phone ?? ($result->lab?->user?->phone ?? null),
-                    'lab_location' => $result->lab?->location ?? null,
+                    'lab_name_en' => $labUser?->name_en ?? $labName,
+                    'lab_name_ar' => $labUser?->name_ar ?? $labName,
+                    'lab_name_kmr' => $labUser?->name_kmr ?? $labName,
+                    'lab_phone' => $lab?->phone ?? ($labUser?->phone ?? null),
+                    'lab_city' => $lab?->city ?? null,
+                    'lab_location' => $lab?->location ?? null,
+                    'lab_location_en' => $lab?->location_en ?? null,
+                    'lab_location_ar' => $lab?->location_ar ?? null,
+                    'lab_location_kmr' => $lab?->location_kmr ?? null,
+                    'lab_image' => $lab?->image_path ?? $labUser?->profile_image ?? null,
                     'patient_name' => $patient?->name ?? 'نەخۆش',
                     'patient_phone' => $patient?->phone ?? null,
                     'test_name' => $result->test?->name ?? 'پشکنینی تاقیگە',
+                    'test_name_en' => $result->test?->name_en ?? null,
+                    'test_name_ar' => $result->test?->name_ar ?? null,
+                    'test_name_kmr' => $result->test?->name_kmr ?? null,
                     'test_type' => $result->test?->type ?? null,
                     'result_value' => $result->result_value,
                     'status' => $result->status,
@@ -41,6 +55,7 @@ class PatientRecordController extends Controller
                     'official_report_url' => \Illuminate\Support\Facades\URL::signedRoute('reports.lab.official', ['result' => $result->id]),
                     'notes' => $result->notes,
                     'created_at' => $result->created_at ? $result->created_at->timezone('Asia/Baghdad')->format('Y-m-d H:i') : now('Asia/Baghdad')->format('Y-m-d H:i'),
+                    'created_at_iso' => $result->created_at?->toIso8601String(),
                     'created_at_human' => $result->created_at ? $result->created_at->diffForHumans() : 'Recently',
                 ];
             });
@@ -67,25 +82,48 @@ class PatientRecordController extends Controller
 
         $records = collect();
 
-        $cares = NursePatientCare::with(['nurse.user'])
+        $cares = NursePatientCare::with(['nurse.user', 'appointment'])
             ->where('patient_id', $patientId)
             ->latest()
             ->get();
 
         foreach ($cares as $care) {
+            $nurseModel = $care->nurse;
+            $nurseUser = $nurseModel?->user;
+            $careTime = $care->created_at?->timezone('Asia/Baghdad')->format('H:i');
             $dt = $care->date
                 ? (is_string($care->date) ? $care->date : $care->date->format('Y-m-d'))
                 : ($care->created_at?->timezone('Asia/Baghdad')->format('Y-m-d') ?? '');
+            if ($dt !== '' && !preg_match('/\d{2}:\d{2}/', $dt) && $careTime) {
+                $dt = $dt . ' ' . $careTime;
+            }
+            $apptServices = is_array($care->appointment?->services)
+                ? array_values(array_filter(array_map('strval', $care->appointment->services)))
+                : [];
+            $fullCareTitle = !empty($apptServices) ? implode('، ', $apptServices) : 'چاودێری پەرستاری';
+            $shortCareTitle = count($apptServices) > 1
+                ? $apptServices[0] . ' (+' . (count($apptServices) - 1) . ')'
+                : $fullCareTitle;
             $records->push([
                 'id' => 'care_' . $care->id,
                 'source' => 'care',
-                'title' => 'چاودێری پەرستاری',
-                'nurse_name' => $care->nurse?->user?->name ?? 'پەرستاری گەڕۆک',
+                'title' => $shortCareTitle,
+                'full_title' => $fullCareTitle,
+                'services' => $apptServices,
+                'nurse_name' => $nurseUser?->name ?? 'پەرستاری گەڕۆک',
+                'nurse_name_en' => $nurseUser?->name_en ?? null,
+                'nurse_name_ar' => $nurseUser?->name_ar ?? null,
+                'nurse_name_kmr' => $nurseUser?->name_kmr ?? null,
+                'nurse_phone' => $nurseModel?->phone ?? ($nurseUser?->phone ?? null),
+                'nurse_specialty' => $nurseModel?->specialty ?? null,
+                'service_type' => $care->appointment?->type ?? $nurseModel?->service_type ?? 'home_nursing',
+                'address' => $care->appointment?->address ?? null,
+                'fee' => $care->appointment?->fee !== null ? (float) $care->appointment->fee : null,
                 'date' => $dt,
                 'symptoms' => $care->symptoms,
                 'vitals' => is_array($care->vitals) ? $care->vitals : null,
                 'medication_given' => $care->medication_given,
-                'notes' => $care->notes,
+                'notes' => trim((string) ($care->notes ?? '')) ?: null,
                 'status' => 'تۆمارکراو',
                 'created_at' => $care->created_at?->timezone('Asia/Baghdad')->format('Y-m-d H:i') ?? now('Asia/Baghdad')->format('Y-m-d H:i'),
                 '_sort' => $care->created_at?->timestamp ?? 0,
@@ -101,13 +139,30 @@ class PatientRecordController extends Controller
 
         foreach ($nursingOrders as $order) {
             $names = $order->items?->pluck('item_name')->filter()->values() ?? collect();
+            $itemDetails = $order->items?->map(fn ($it) => [
+                'name' => $it->item_name,
+                'quantity' => (int) ($it->quantity ?? 1),
+                'price' => (float) ($it->price ?? 0),
+            ])->values()->all() ?? [];
             $fullTitle = $names->isNotEmpty() ? $names->join('، ') : 'خزمەتگوزاری پەرستاری';
             $shortTitle = $names->count() > 1
                 ? $names->first() . ' (+' . ($names->count() - 1) . ')'
                 : $fullTitle;
-            $nurseName = $order->assignedNurse?->name
-                ?? $order->assignedDriver?->name
-                ?? ($order->patient_details['staff_name'] ?? 'پەرستاری گەڕۆک');
+            $nurseUser = $order->assignedNurse;
+            $nurseModel = $nurseUser?->nurse;
+            $driverUser = $order->assignedDriver;
+            $nurseName = $nurseUser?->name
+                ?? ($order->patient_details['staff_name'] ?? null)
+                ?? $driverUser?->name
+                ?? 'پەرستاری گەڕۆک';
+            $nursePhone = $nurseModel?->phone
+                ?? $nurseUser?->phone
+                ?? ($order->patient_details['staff_phone'] ?? null);
+            $driverName = ($driverUser && $driverUser->id !== $nurseUser?->id) ? $driverUser->name : null;
+            $driverPhone = ($driverUser && $driverUser->id !== $nurseUser?->id) ? $driverUser->phone : null;
+            $resolvedLoc = $order->resolvePatientLocation();
+            $address = trim((string) ($resolvedLoc['address'] ?? ''));
+            $orderNotes = trim((string) ($resolvedLoc['notes'] ?? ''));
             $refDate = $order->scheduled_at ?? $order->updated_at ?? $order->created_at;
 
             $records->push([
@@ -117,12 +172,24 @@ class PatientRecordController extends Controller
                 'title' => $shortTitle,
                 'full_title' => $fullTitle,
                 'services' => $names->all(),
+                'items' => $itemDetails,
                 'nurse_name' => $nurseName,
+                'nurse_name_en' => $nurseUser?->name_en ?? null,
+                'nurse_name_ar' => $nurseUser?->name_ar ?? null,
+                'nurse_name_kmr' => $nurseUser?->name_kmr ?? null,
+                'nurse_phone' => $nursePhone,
+                'nurse_specialty' => $nurseModel?->specialty ?? null,
+                'driver_name' => $driverName,
+                'driver_phone' => $driverPhone,
+                'service_type' => $nurseModel?->service_type ?? ($order->service_type ?? 'home_nursing'),
+                'address' => $address !== '' ? $address : null,
+                'total_price' => (float) ($order->total_price ?? 0),
+                'payment_method' => $order->payment_method,
                 'date' => $refDate?->timezone('Asia/Baghdad')->format('Y-m-d H:i') ?? '',
                 'symptoms' => null,
                 'vitals' => null,
                 'medication_given' => null,
-                'notes' => $order->patient_details['notes'] ?? ($order->location_details['address'] ?? null),
+                'notes' => $orderNotes !== '' ? $orderNotes : null,
                 'status' => 'تەواوکراو',
                 'created_at' => $order->created_at?->timezone('Asia/Baghdad')->format('Y-m-d H:i') ?? '',
                 '_sort' => $order->created_at?->timestamp ?? 0,
@@ -138,17 +205,35 @@ class PatientRecordController extends Controller
             ->get();
 
         foreach ($nurseAppts as $appt) {
-            $services = is_array($appt->services) ? implode('، ', $appt->services) : '';
+            $nurseModel = $appt->nurse;
+            $nurseUser = $nurseModel?->user;
+            $apptServices = is_array($appt->services)
+                ? array_values(array_filter(array_map('strval', $appt->services)))
+                : [];
+            $fullApptTitle = !empty($apptServices) ? implode('، ', $apptServices) : 'سەردانی پەرستار';
+            $shortApptTitle = count($apptServices) > 1
+                ? $apptServices[0] . ' (+' . (count($apptServices) - 1) . ')'
+                : $fullApptTitle;
             $records->push([
                 'id' => 'appt_' . $appt->id,
                 'source' => 'appointment',
-                'title' => !empty($services) ? $services : 'سەردانی پەرستار',
-                'nurse_name' => $appt->nurse?->user?->name ?? 'پەرستاری گەڕۆک',
+                'title' => $shortApptTitle,
+                'full_title' => $fullApptTitle,
+                'services' => $apptServices,
+                'nurse_name' => $nurseUser?->name ?? 'پەرستاری گەڕۆک',
+                'nurse_name_en' => $nurseUser?->name_en ?? null,
+                'nurse_name_ar' => $nurseUser?->name_ar ?? null,
+                'nurse_name_kmr' => $nurseUser?->name_kmr ?? null,
+                'nurse_phone' => $nurseModel?->phone ?? ($nurseUser?->phone ?? null),
+                'nurse_specialty' => $nurseModel?->specialty ?? null,
+                'service_type' => $appt->type ?? $nurseModel?->service_type ?? 'home_nursing',
+                'address' => trim((string) ($appt->address ?? '')) ?: null,
+                'fee' => $appt->fee !== null ? (float) $appt->fee : null,
                 'date' => $appt->appointment_date ? \Carbon\Carbon::parse($appt->appointment_date)->format('Y-m-d H:i') : '',
                 'symptoms' => null,
                 'vitals' => null,
                 'medication_given' => null,
-                'notes' => $appt->notes,
+                'notes' => trim((string) ($appt->notes ?? '')) ?: null,
                 'status' => 'تەواوکراو',
                 'created_at' => $appt->created_at?->timezone('Asia/Baghdad')->format('Y-m-d H:i') ?? '',
                 '_sort' => $appt->created_at?->timestamp ?? 0,

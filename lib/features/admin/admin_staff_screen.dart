@@ -7,6 +7,8 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../core/utils/api_client.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
+import 'services/admin_report_pdf_service.dart';
+import 'widgets/admin_pdf_actions.dart';
 
 /// Staff accounts, their role, and the individual permissions each one holds.
 class AdminStaffScreen extends StatefulWidget {
@@ -94,6 +96,13 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
         iconBackgroundColor: const Color(0xFFEEF2FF),
         showBackButton: true,
         actions: [
+          AdminPdfActions(
+            compact: true,
+            enabled: !_isLoading,
+            accentColor: const Color(0xFF4F46E5),
+            buildPayload: _buildStaffPdfPayload,
+          ),
+          const SizedBox(width: 6),
           AdminUi.primaryAction(
             label: 'ستافی نوێ',
             icon: Iconsax.user_add,
@@ -354,6 +363,56 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
         setError(AdminUi.readError(res));
         return false;
       },
+    );
+  }
+
+  AdminReportPayload _buildStaffPdfPayload() {
+    final activeCnt = _staff.where((s) => s['status'] != 'blocked').length;
+    final blockedCnt = _staff.where((s) => s['status'] == 'blocked').length;
+    final lang = Localizations.localeOf(context).languageCode;
+
+    return AdminReportPayload(
+      reportTitle: 'ڕاپۆرتی ستاف و دەسەڵاتەکان',
+      reportSubtitle: 'هەژماری کارمەندان و بەڕێوەبەران',
+      fileNamePrefix: 'AdminStaff',
+      accentColor: AdminReportPdfService.indigo,
+      badgeLabel: 'ستاف',
+      localeCode: lang,
+      kpis: [
+        AdminPdfKpi(label: 'کۆی ستاف', value: '${_staff.length}', color: AdminReportPdfService.indigo),
+        AdminPdfKpi(label: 'چالاک', value: '$activeCnt', color: AdminReportPdfService.emerald),
+        AdminPdfKpi(label: 'ڕاگیراو', value: '$blockedCnt', color: AdminReportPdfService.red),
+      ],
+      sections: [
+        AdminPdfSection(
+          title: 'لیستی ستاف و دەسەڵاتەکان',
+          emptyMessage: 'هیچ ستافێک تۆمار نەکراوە',
+          columns: const [
+            AdminPdfColumn(header: 'ناو', flex: 1.8),
+            AdminPdfColumn(header: 'ئیمەیڵ', flex: 1.9),
+            AdminPdfColumn(header: 'مۆبایل', flex: 1.3),
+            AdminPdfColumn(header: 'ڕۆڵ', flex: 1.2),
+            AdminPdfColumn(header: 'دەسەڵات', flex: 0.9),
+            AdminPdfColumn(header: 'دۆخ', flex: 1.0),
+          ],
+          rows: _staff.map((s) {
+            final isBlocked = s['status'] == 'blocked';
+            final perms = (s['permissions'] as List?) ?? const [];
+            return [
+              AdminPdfCell(AdminReportPdfService.clean(s['name']), bold: true),
+              AdminPdfCell(AdminReportPdfService.clean(s['email'])),
+              AdminPdfCell(AdminReportPdfService.clean(s['phone'])),
+              AdminPdfCell(AdminReportPdfService.clean(s['role_label'] ?? s['role'])),
+              AdminPdfCell('${perms.length}'),
+              AdminPdfCell(
+                isBlocked ? 'ڕاگیراوە' : 'چالاک',
+                bold: true,
+                color: isBlocked ? AdminReportPdfService.red : AdminReportPdfService.emerald,
+              ),
+            ];
+          }).toList(),
+        ),
+      ],
     );
   }
 }
