@@ -74,7 +74,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   void _openScreen(Widget screen) {
-    final isEn = context.locale.languageCode.toLowerCase() == 'en';
+    final isEn = (Localizations.maybeLocaleOf(context)?.languageCode ?? ApiClient.activeLocale).toLowerCase() == 'en';
     Navigator.push(
       context,
       MaterialPageRoute(

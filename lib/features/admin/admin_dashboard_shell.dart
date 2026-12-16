@@ -61,7 +61,7 @@ class _AdminDashboardShellState extends State<AdminDashboardShell> {
     final navItems = _visibleNavItems;
     final safeIndex = _currentIndex >= navItems.length ? 0 : _currentIndex;
 
-    final isEn = context.locale.languageCode.toLowerCase() == 'en';
+    final isEn = (Localizations.maybeLocaleOf(context)?.languageCode ?? 'ckb').toLowerCase() == 'en';
     return Directionality(
       textDirection: isEn ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(

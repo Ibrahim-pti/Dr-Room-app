@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'api_client.dart';
 
 /// Shared formatter for field-team & courier profile attributes returned by the
 /// backend API (`applicant_role`, `service_scope`, `education_level`, `clinical_skills`).
@@ -60,13 +61,24 @@ class DriverProfileHelper {
     if (dynamicLabels.containsKey(key)) {
       return dynamicLabels[key];
     }
+    String resolveTr(String trKey, String ckb, String kmr, String ar, String en) {
+      final val = trKey.tr();
+      if (val != trKey) return val;
+      return switch (ApiClient.activeLocale) {
+        'kmr' => kmr,
+        'ar' => ar,
+        'en' => en,
+        _ => ckb,
+      };
+    }
+
     return switch (key) {
-      'diploma_lab' => 'edu_diploma_lab'.tr(),
-      'bsc_lab' => 'edu_bsc_lab'.tr(),
-      'diploma_nursing' => 'edu_diploma_nursing'.tr(),
-      'bsc_nursing' => 'edu_bsc_nursing'.tr(),
-      'high_school_course' => 'edu_high_school_course'.tr(),
-      'other' => 'edu_other'.tr(),
+      'diploma_lab' => resolveTr('edu_diploma_lab', 'دبلۆم شیکاری نەخۆشی', 'دبلۆما شیکاریا نەخۆشیان', 'دبلوم تحليلات مرضية', 'Diploma in Medical Analysis'),
+      'bsc_lab' => resolveTr('edu_bsc_lab', 'بەکالۆریۆس شیکاری', 'بەکالۆریۆسا شیکاریان', 'بكالوريوس تحليلات', 'B.Sc. in Medical Analysis'),
+      'diploma_nursing' => resolveTr('edu_diploma_nursing', 'دبلۆم پەرستاری', 'دبلۆما پەرستاریێ', 'دبلوم تمريض', 'Diploma in Nursing'),
+      'bsc_nursing' => resolveTr('edu_bsc_nursing', 'بەکالۆریۆس پەرستاری', 'بەکالۆریۆسا پەرستاریێ', 'بكالوريوس تمريض', 'B.Sc. in Nursing'),
+      'high_school_course' => resolveTr('edu_high_school_course', 'خولی پەرستاری', 'خولا پەرستاریێ', 'دورة تمريض', 'Nursing Training Course'),
+      'other' => resolveTr('edu_other', 'بڕوانامەی گشتی', 'باوەرناما گشتی', 'شهادة عامة', 'General Certificate'),
       _ => key,
     };
   }
@@ -79,16 +91,27 @@ class DriverProfileHelper {
     if (dynamicLabels.containsKey(key)) {
       return dynamicLabels[key]!;
     }
+    String resolveTr(String trKey, String ckb, String kmr, String ar, String en) {
+      final val = trKey.tr();
+      if (val != trKey) return val;
+      return switch (ApiClient.activeLocale) {
+        'kmr' => kmr,
+        'ar' => ar,
+        'en' => en,
+        _ => ckb,
+      };
+    }
+
     return switch (key) {
-      'venipuncture' => 'skill_venipuncture'.tr(),
-      'pediatric_draw' => 'skill_pediatric_draw'.tr(),
-      'deep_vein_draw' => 'skill_deep_vein_draw'.tr(),
-      'cannula_iv' => 'skill_cannula_iv'.tr(),
-      'injections' => 'skill_injections'.tr(),
-      'wound_care' => 'skill_wound_care'.tr(),
-      'vital_signs' => 'skill_vital_signs'.tr(),
-      'cold_chain' => 'skill_cold_chain'.tr(),
-      'pharma_handling' => 'skill_pharma_handling'.tr(),
+      'venipuncture' => resolveTr('skill_venipuncture', 'کێشانی خوێن', 'کێشانا خوینێ', 'سحب الدم', 'Blood Draw (Venipuncture)'),
+      'pediatric_draw' => resolveTr('skill_pediatric_draw', 'وەرگرتنی خوێن بۆ منداڵان', 'وەرگرتنا خوینێ بۆ زارۆکان', 'سحب الدم للأطفال', 'Pediatric Blood Draw'),
+      'deep_vein_draw' => resolveTr('skill_deep_vein_draw', 'دۆزینەوەی دەماری دیپ (سەخت)', 'دیتنا دەمارا کوویر (زەحمەت)', 'سحب من الأوردة العميقة', 'Deep Vein Access'),
+      'cannula_iv' => resolveTr('skill_cannula_iv', 'کانۆلا و سروم', 'کانیۆلا و سیرۆم', 'تركيب كانيولا وسيروم', 'IV & Cannula Insertion'),
+      'injections' => resolveTr('skill_injections', 'دەرزیدان', 'لێدانا دەرزیان', 'إعطاء الحقن', 'Injections'),
+      'wound_care' => resolveTr('skill_wound_care', 'پانسمان', 'پانسمان', 'تضميد الجروح', 'Wound Dressing'),
+      'vital_signs' => resolveTr('skill_vital_signs', 'نیشانە زیندووەکان', 'نیشانێن زیندی', 'العلامات الحيوية', 'Vital Signs Monitoring'),
+      'cold_chain' => resolveTr('skill_cold_chain', 'تیوب و ساردکەر (CBC/ESR)', 'تیوب و سارکەر (CBC/ESR)', 'الأنابيب والتبريد (CBC/ESR)', 'Cold-Chain Tubes (CBC/ESR)'),
+      'pharma_handling' => resolveTr('skill_pharma_handling', 'گەیاندنی دەرمانی هەستیار', 'گەهاندنا دەرمانێن هەستیار', 'توصيل الأدوية الحساسة', 'Sensitive Medication Delivery'),
       _ => key,
     };
   }
