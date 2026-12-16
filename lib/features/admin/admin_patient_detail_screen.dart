@@ -782,6 +782,17 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen> {
   }
 
   Widget _buildEmrTag(String title, String val, Color color) {
+    final isBloodCode = RegExp(r'^(A|B|AB|O)[+-]$').hasMatch(val.trim());
+    final valueText = Text(
+      val,
+      style: const TextStyle(
+        fontFamily: 'Rabar',
+        fontSize: 11.5,
+        fontWeight: FontWeight.w600,
+      ),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
@@ -794,7 +805,9 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen> {
         children: [
           Text(title, style: TextStyle(fontFamily: 'Rabar', fontSize: 10, color: color, fontWeight: FontWeight.bold)),
           const SizedBox(height: 2),
-          Text(val, style: const TextStyle(fontFamily: 'Rabar', fontSize: 11.5, fontWeight: FontWeight.w600), maxLines: 2, overflow: TextOverflow.ellipsis),
+          isBloodCode
+              ? Directionality(textDirection: TextDirection.ltr, child: valueText)
+              : valueText,
         ],
       ),
     );

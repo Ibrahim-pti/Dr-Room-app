@@ -1,8 +1,7 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/services/health_profile_service.dart';
 
 class HealthProfileScreen extends StatefulWidget {
@@ -587,15 +586,20 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
                       color: isSelected ? Colors.white : const Color(0xFFEF4444),
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      type,
-                      style: TextStyle(
-                        fontFamily: 'Rabar',
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: isSelected
-                            ? Colors.white
-                            : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        type,
+                        style: TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: isSelected
+                              ? Colors.white
+                              : (isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                        ),
                       ),
                     ),
                   ],

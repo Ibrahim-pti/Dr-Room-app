@@ -11,8 +11,14 @@ class PatientEmrScreen extends StatefulWidget {
   final int?
   patientId; // null for current patient, or specific ID for nurse/doctor viewing
   final bool isReadOnly;
+  final Map<String, dynamic>? initialEmr;
 
-  const PatientEmrScreen({super.key, this.patientId, this.isReadOnly = false});
+  const PatientEmrScreen({
+    super.key,
+    this.patientId,
+    this.isReadOnly = false,
+    this.initialEmr,
+  });
 
   @override
   State<PatientEmrScreen> createState() => _PatientEmrScreenState();
@@ -149,7 +155,25 @@ class _PatientEmrScreenState extends State<PatientEmrScreen> {
   @override
   void initState() {
     super.initState();
-    _loadEmr();
+    if (widget.initialEmr != null) {
+      _applyEmrData(widget.initialEmr!);
+      _isLoading = false;
+    } else {
+      _loadEmr();
+    }
+  }
+
+  void _applyEmrData(Map emr) {
+    final rawBlood = emr['blood_type']?.toString();
+    _bloodType = _validBloodTypes.contains(rawBlood) ? rawBlood : null;
+    _heightCtrl.text = emr['height_cm']?.toString() ?? '';
+    _weightCtrl.text = emr['weight_kg']?.toString() ?? '';
+    _emergencyNotesCtrl.text = emr['emergency_notes'] ?? '';
+
+    _chronicDiseases = List<String>.from(emr['chronic_diseases'] ?? []);
+    _allergies = List<String>.from(emr['allergies'] ?? []);
+    _currentMedications = List<String>.from(emr['current_medications'] ?? []);
+    _pastSurgeries = List<String>.from(emr['past_surgeries'] ?? []);
   }
 
   @override
@@ -179,22 +203,10 @@ class _PatientEmrScreenState extends State<PatientEmrScreen> {
       if (res.statusCode == 200) {
         final body = jsonDecode(res.body)['data'];
         final emr = (widget.patientId != null ? body['emr'] : body) ?? {};
-        final rawBlood = emr['blood_type']?.toString();
 
         if (!mounted) return;
         setState(() {
-          _bloodType = _validBloodTypes.contains(rawBlood) ? rawBlood : null;
-          _heightCtrl.text = emr['height_cm']?.toString() ?? '';
-          _weightCtrl.text = emr['weight_kg']?.toString() ?? '';
-          _emergencyNotesCtrl.text = emr['emergency_notes'] ?? '';
-
-          _chronicDiseases = List<String>.from(emr['chronic_diseases'] ?? []);
-          _allergies = List<String>.from(emr['allergies'] ?? []);
-          _currentMedications = List<String>.from(
-            emr['current_medications'] ?? [],
-          );
-          _pastSurgeries = List<String>.from(emr['past_surgeries'] ?? []);
-
+          if (emr is Map) _applyEmrData(emr);
           _isLoading = false;
         });
       } else if (mounted) {
@@ -330,7 +342,14 @@ class _PatientEmrScreenState extends State<PatientEmrScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                widget.isReadOnly
+                    ? AppInsets.scrollableBottomClearance(context, extra: 16)
+                    : 16,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -414,24 +433,33 @@ class _PatientEmrScreenState extends State<PatientEmrScreen> {
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                 ),
-                                items:
-                                    const [
-                                          'A+',
-                                          'A-',
-                                          'B+',
-                                          'B-',
-                                          'AB+',
-                                          'AB-',
-                                          'O+',
-                                          'O-',
-                                        ]
-                                        .map(
-                                          (b) => DropdownMenuItem(
-                                            value: b,
+                                selectedItemBuilder: (ctx) => _validBloodTypes
+                                    .map(
+                                      (b) => Align(
+                                        alignment:
+                                            AlignmentDirectional.centerStart,
+                                        child: Directionality(
+                                          textDirection: TextDirection.ltr,
+                                          child: Text(b),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                                items: _validBloodTypes
+                                    .map(
+                                      (b) => DropdownMenuItem<String>(
+                                        value: b,
+                                        child: Align(
+                                          alignment:
+                                              AlignmentDirectional.centerStart,
+                                          child: Directionality(
+                                            textDirection: TextDirection.ltr,
                                             child: Text(b),
                                           ),
-                                        )
-                                        .toList(),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
                                 onChanged: (v) =>
                                     setState(() => _bloodType = v),
                               ),
@@ -632,12 +660,14 @@ class _PatientEmrScreenState extends State<PatientEmrScreen> {
             children: [
               Icon(icon, color: AppColors.primary, size: 20),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontFamily: 'Rabar',
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontFamily: 'Rabar',
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
@@ -673,12 +703,14 @@ class _PatientEmrScreenState extends State<PatientEmrScreen> {
             children: [
               Icon(icon, color: AppColors.primary, size: 20),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontFamily: 'Rabar',
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontFamily: 'Rabar',
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
