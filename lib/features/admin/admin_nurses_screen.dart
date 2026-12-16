@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/date_format_utils.dart';
+import '../../core/utils/localization_extensions.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
+import '../nursing/nursing_service_types.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 
@@ -444,183 +447,361 @@ class _AdminNursesScreenState extends State<AdminNursesScreen>
   }
 
   void _showNurseDetails(dynamic user, bool isPending) {
-    final nurse = user['nurse'] ?? {};
-    final name = user['name'] ?? 'نەزانراو';
-    final nameEn = user['name_en'] ?? '';
-    final nameAr = user['name_ar'] ?? '';
-    final phone = user['phone'] ?? nurse['phone'] ?? '';
-    final specialty = nurse['specialty'] ?? 'پەرستاری گشتی';
-    final specialtyEn = nurse['specialty_en'] ?? '';
-    final bio = nurse['bio'] ?? '';
-    final address = nurse['address'] ?? '';
-    final city = nurse['city'] ?? '';
+    final nurse = user['nurse'] is Map ? user['nurse'] as Map : const {};
+    final name = (user['name'] ?? 'نەزانراو').toString().trim();
+    final nameKmr = (user['name_kmr'] ?? '').toString().trim();
+    final nameEn = (user['name_en'] ?? '').toString().trim();
+    final nameAr = (user['name_ar'] ?? '').toString().trim();
+    final altNames = [nameKmr, nameEn, nameAr]
+        .where((s) => s.isNotEmpty && s != name)
+        .toSet()
+        .join(' | ');
+    final phone = (user['phone'] ?? nurse['phone'] ?? '').toString().trim();
+    final email = (user['email'] ?? '').toString().trim();
+    final specialty =
+        (nurse['specialty'] ?? 'پەرستاری گشتی').toString().trim();
+    final specialtyEn = (nurse['specialty_en'] ?? '').toString().trim();
+    final bio = (nurse['bio'] ?? '').toString().trim();
+    final rawCity = (nurse['city'] ?? '').toString().trim();
+    final lang = Localizations.localeOf(context).languageCode;
+    final city = rawCity.isNotEmpty
+        ? NursingServiceTypes.cityDisplayName(rawCity, localeCode: lang)
+        : '';
+    final address = (nurse['address'] ?? '').toString().trim();
+    final cityAndAddress =
+        [city, address].where((s) => s.isNotEmpty).join(' • ');
+    final serviceTypeLabel = NursingServiceTypes.label(
+      nurse['service_type'],
+      localeCode: lang,
+    );
     final fee = nurse['fee']?.toString() ?? '';
     final experience = nurse['experience_years']?.toString() ?? '';
-    final imagePath = user['profile_image'] ?? nurse['image_path'];
+    final customServices = nurse['custom_services'] is List
+        ? nurse['custom_services'] as List
+        : const [];
+    final rawCreatedAt =
+        (user['created_at'] ?? nurse['created_at'] ?? '').toString().trim();
+    final createdAtDisplay = DateFormatUtils.formatIsoShortDate(
+      rawCreatedAt,
+      localeCode: lang,
+    );
+    final imagePath = nurse['image_path'] ?? user['profile_image'];
 
     showAppModalBottomSheet(
       context: context,
-      builder: (ctx) => Container(
-        height: AppInsets.sheetMaxHeight(ctx, ratio: 0.86),
-        decoration: BoxDecoration(
-          color: (Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: Column(
-          children: [
-            const SizedBox(height: 12),
-            Container(
-              width: 44,
-              height: 4,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'admin_health_center_profile_details'.tr(),
-                    style: TextStyle(
-                      fontFamily: 'Rabar',
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(ctx).brightness == Brightness.dark ? Colors.white : const Color(0xFF0F172A),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    icon: Icon(Icons.close, color: Color(0xFF64748B)),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1, color: Color(0xFFF1F5F9)),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  20,
-                  20,
-                  AppInsets.bottomBarClearance(ctx, extra: 20),
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        final sheetBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+        final borderCol =
+            isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+        final sectionCol =
+            isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+        final cardBg =
+            isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+        final primaryText = isDark ? Colors.white : const Color(0xFF0F172A);
+
+        return Container(
+          height: AppInsets.sheetMaxHeight(ctx, ratio: 0.86),
+          decoration: BoxDecoration(
+            color: sheetBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF475569)
+                      : const Color(0xFFE2E8F0),
+                  borderRadius: BorderRadius.circular(2),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFDF2F8),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFFCE7F3)),
+                    Expanded(
+                      child: Text(
+                        'admin_health_center_profile_details'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: primaryText,
+                        ),
                       ),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 32,
-                            backgroundColor: const Color(0xFFFCE7F3),
-                            backgroundImage: ApiClient.getImageProvider(imagePath),
-                            child: imagePath == null
-                                ? const Icon(Iconsax.user, color: Color(0xFFEC4899), size: 30)
-                                : null,
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.close, color: Color(0xFF64748B)),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: borderCol),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    20,
+                    20,
+                    AppInsets.bottomBarClearance(ctx, extra: 20),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF831843).withValues(alpha: 0.25)
+                              : const Color(0xFFFDF2F8),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFFEC4899).withValues(alpha: 0.4)
+                                : const Color(0xFFFCE7F3),
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  name,
-                                  style: TextStyle(
-                                    fontFamily: 'Rabar',
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF0F172A),
-                                  ),
-                                ),
-                                if (nameEn.isNotEmpty || nameAr.isNotEmpty) ...[
-                                  const SizedBox(height: 2),
+                        ),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 32,
+                              backgroundColor: isDark
+                                  ? const Color(0xFFEC4899).withValues(alpha: 0.2)
+                                  : const Color(0xFFFCE7F3),
+                              backgroundImage:
+                                  ApiClient.getImageProvider(imagePath),
+                              child: imagePath == null ||
+                                      imagePath.toString().isEmpty
+                                  ? const Icon(
+                                      Iconsax.user,
+                                      color: Color(0xFFEC4899),
+                                      size: 30,
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
                                   Text(
-                                    [nameEn, nameAr].where((s) => s.isNotEmpty).join(' | '),
-                                    style: const TextStyle(
+                                    name,
+                                    style: TextStyle(
                                       fontFamily: 'Rabar',
-                                      fontSize: 12,
-                                      color: Color(0xFF64748B),
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: primaryText,
                                     ),
+                                  ),
+                                  if (altNames.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      altNames,
+                                      style: const TextStyle(
+                                        fontFamily: 'Rabar',
+                                        fontSize: 12,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFCE7F3),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          specialty +
+                                              (specialtyEn.isNotEmpty
+                                                  ? ' ($specialtyEn)'
+                                                  : ''),
+                                          style: const TextStyle(
+                                            fontFamily: 'Rabar',
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFFDB2777),
+                                          ),
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF0D9488)
+                                              .withValues(alpha: 0.14),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          serviceTypeLabel,
+                                          style: const TextStyle(
+                                            fontFamily: 'Rabar',
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFF0D9488),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
-                                const SizedBox(height: 4),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFCE7F3),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    specialty + (specialtyEn.isNotEmpty ? ' ($specialtyEn)' : ''),
-                                    style: const TextStyle(
-                                      fontFamily: 'Rabar',
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFFDB2777),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    const Text('زانیارییەکانی پەیوەندی و ناونیشان', style: TextStyle(fontFamily: 'Rabar', fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
-                    const SizedBox(height: 8),
-                    _buildInfoTile(icon: Iconsax.call, title: 'ژمارەی مۆبایل', value: phone.isNotEmpty ? phone : 'تۆمار نەکراوە'),
-                    _buildInfoTile(icon: Iconsax.location, title: 'شار و ناونیشان', value: [city, address].where((s) => s.isNotEmpty).join(' - ').isNotEmpty ? [city, address].where((s) => s.isNotEmpty).join(' - ') : 'دیاری نەکراوە'),
-                    const SizedBox(height: 16),
-                    const Text('زانیاریی پیشەیی و خزمەتگوزاری', style: TextStyle(fontFamily: 'Rabar', fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
-                    const SizedBox(height: 8),
-                    if (experience.isNotEmpty)
-                      _buildInfoTile(icon: Iconsax.medal_star, title: 'ساڵانی ئەزموون', value: '$experience ساڵ'),
-                    if (fee.isNotEmpty)
-                      _buildInfoTile(icon: Iconsax.money, title: 'کرێی سەردانی ماڵەوە', value: '$fee دینار'),
-                    if (bio.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('دەربارە / بیۆگرافی:', style: TextStyle(fontFamily: 'Rabar', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
-                            const SizedBox(height: 4),
-                            Text(bio, style: const TextStyle(fontFamily: 'Rabar', fontSize: 12.5, color: Color(0xFF0F172A), height: 1.4)),
                           ],
                         ),
                       ),
+                      const SizedBox(height: 18),
+                      Text(
+                        'admin_lab_contact_section'.tr(),
+                        style: TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: sectionCol,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _buildInfoTile(
+                        icon: Iconsax.call,
+                        title: 'admin_lab_phone'.tr(),
+                        value: phone.isNotEmpty
+                            ? phone
+                            : 'admin_lab_not_registered'.tr(),
+                      ),
+                      _buildInfoTile(
+                        icon: Iconsax.sms,
+                        title: 'admin_lab_email'.tr(),
+                        value: email.isNotEmpty
+                            ? email
+                            : 'admin_lab_not_registered'.tr(),
+                      ),
+                      _buildInfoTile(
+                        icon: Iconsax.location,
+                        title: 'admin_lab_city_address'.tr(),
+                        value: cityAndAddress.isNotEmpty
+                            ? cityAndAddress
+                            : 'admin_lab_not_specified'.tr(),
+                      ),
+                      if (createdAtDisplay.isNotEmpty)
+                        _buildInfoTile(
+                          icon: Iconsax.calendar_1,
+                          title: 'admin_lab_registered_at'.tr(),
+                          value: createdAtDisplay,
+                        ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'زانیاریی پیشەیی و خزمەتگوزاری',
+                        style: TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: sectionCol,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _buildInfoTile(
+                        icon: Iconsax.hospital,
+                        title: 'nursing_type_service_label'.tr(),
+                        value: serviceTypeLabel,
+                      ),
+                      if (experience.isNotEmpty)
+                        _buildInfoTile(
+                          icon: Iconsax.medal_star,
+                          title: 'ساڵانی ئەزموون',
+                          value: '$experience ساڵ',
+                        ),
+                      if (fee.isNotEmpty)
+                        _buildInfoTile(
+                          icon: Iconsax.money,
+                          title: 'کرێی سەردانی ماڵەوە',
+                          value: '$fee دینار',
+                        ),
+                      if (bio.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: cardBg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: borderCol),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'دەربارە / بیۆگرافی:',
+                                style: TextStyle(
+                                  fontFamily: 'Rabar',
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: sectionCol,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                bio,
+                                style: TextStyle(
+                                  fontFamily: 'Rabar',
+                                  fontSize: 12.5,
+                                  color: primaryText,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (customServices.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        ...customServices.map((rawCs) {
+                          final cs = rawCs is Map ? rawCs : const {};
+                          final csName = ctx.localizedField(
+                            cs,
+                            'name',
+                            fallback: (cs['name'] ?? '').toString(),
+                          );
+                          return _buildInfoTile(
+                            icon: Iconsax.health,
+                            title: csName.isNotEmpty ? csName : 'خزمەتگوزاری',
+                            value: '${cs['price'] ?? 0} ${'currency_iqd'.tr()}',
+                          );
+                        }),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-            SafeArea(
-              top: false,
-              child: Container(
-                padding: const EdgeInsets.all(16),
+              Container(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  12,
+                  16,
+                  AppInsets.bottomBarClearance(ctx, extra: 14),
+                ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, -2)),
-                  ],
+                  color: sheetBg,
+                  border: Border(top: BorderSide(color: borderCol)),
                 ),
                 child: Row(
                   children: [
@@ -631,11 +812,24 @@ class _AdminNursesScreenState extends State<AdminNursesScreen>
                             Navigator.pop(ctx);
                             _approveNurse(user['id']);
                           },
-                          icon: const Icon(Iconsax.tick_circle, color: Colors.white, size: 18),
-                          label: const Text('پەسەندکردن', style: TextStyle(fontFamily: 'Rabar', color: Colors.white, fontWeight: FontWeight.bold)),
+                          icon: const Icon(
+                            Iconsax.tick_circle,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                          label: const Text(
+                            'پەسەندکردن',
+                            style: TextStyle(
+                              fontFamily: 'Rabar',
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF10B981),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             elevation: 0,
                           ),
@@ -648,11 +842,24 @@ class _AdminNursesScreenState extends State<AdminNursesScreen>
                             Navigator.pop(ctx);
                             _rejectNurse(user['id']);
                           },
-                          icon: const Icon(Iconsax.close_circle, color: Colors.white, size: 18),
-                          label: const Text('ڕەتکردنەوە', style: TextStyle(fontFamily: 'Rabar', color: Colors.white, fontWeight: FontWeight.bold)),
+                          icon: const Icon(
+                            Iconsax.close_circle,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                          label: const Text(
+                            'ڕەتکردنەوە',
+                            style: TextStyle(
+                              fontFamily: 'Rabar',
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFF59E0B),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             elevation: 0,
                           ),
@@ -664,43 +871,78 @@ class _AdminNursesScreenState extends State<AdminNursesScreen>
                         Navigator.pop(ctx);
                         _deleteNurse(user['id']);
                       },
-                      icon: const Icon(Iconsax.trash, color: Colors.white, size: 18),
-                      label: const Text('سڕینەوە', style: TextStyle(fontFamily: 'Rabar', color: Colors.white, fontWeight: FontWeight.bold)),
+                      icon: const Icon(
+                        Iconsax.trash,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                      label: const Text(
+                        'سڕینەوە',
+                        style: TextStyle(
+                          fontFamily: 'Rabar',
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFEF4444),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                          horizontal: 16,
+                        ),
                         elevation: 0,
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 
   Widget _buildInfoTile({required IconData icon, required String title, required String value}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
       ),
       child: Row(
         children: [
-          Icon(icon, color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)), size: 18),
+          Icon(
+            icon,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            size: 18,
+          ),
           const SizedBox(width: 10),
-          Text('$title: ', style: const TextStyle(fontFamily: 'Rabar', fontSize: 12, color: Color(0xFF64748B))),
+          Text(
+            '$title: ',
+            style: TextStyle(
+              fontFamily: 'Rabar',
+              fontSize: 12,
+              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            ),
+          ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(fontFamily: 'Rabar', fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+              style: TextStyle(
+                fontFamily: 'Rabar',
+                fontSize: 12.5,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
               overflow: TextOverflow.ellipsis,
             ),
           ),

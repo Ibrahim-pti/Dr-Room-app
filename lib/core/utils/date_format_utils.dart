@@ -293,6 +293,18 @@ class DateFormatUtils {
     return '$y/$m/$d • $time';
   }
 
+  /// Parses an ISO timestamp and returns a localized short date (`1 کانوونی یەکەم 2026`).
+  static String formatIsoShortDate(
+    dynamic raw, {
+    String localeCode = 'ckb',
+  }) {
+    final s = (raw ?? '').toString().trim();
+    if (s.isEmpty) return '';
+    final dt = DateTime.tryParse(s)?.toLocal();
+    if (dt == null) return s;
+    return formatShortDate(dt, localeCode: localeCode);
+  }
+
   /// Formats a `YYYY-MM-DD` date into a localized weekday + today/yesterday label.
   static String formatDayLabel(
     String ymd, {
