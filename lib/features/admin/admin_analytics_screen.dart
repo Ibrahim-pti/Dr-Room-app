@@ -1,17 +1,21 @@
 import 'dart:math' as math;
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:intl/intl.dart' as intl;
 
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 import 'services/analytics_pdf_service.dart';
 import 'services/analytics_report_service.dart';
 
 class AdminAnalyticsScreen extends StatefulWidget {
-  const AdminAnalyticsScreen({super.key});
+  final Map<String, dynamic>? initialReport;
+
+  const AdminAnalyticsScreen({super.key, this.initialReport});
 
   @override
   State<AdminAnalyticsScreen> createState() => _AdminAnalyticsScreenState();
@@ -29,7 +33,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
   String? _error;
 
   late String _selectedMonth;
-  String _serviceType = 'all'; // all, lab, nursing, pharmacy
+  String _serviceType = 'all'; // all, lab, nursing
   String _ledgerStatusFilter = 'all'; // all, completed, active, cancelled
   int? _selectedChartIndex;
   int _providerTab = 0; // 0 = labs, 1 = nurses
@@ -42,7 +46,16 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
     final nowBaghdad = DateTime.now().toUtc().add(const Duration(hours: 3));
     _selectedMonth =
         '${nowBaghdad.year.toString().padLeft(4, '0')}-${nowBaghdad.month.toString().padLeft(2, '0')}';
-    _load(forceRefresh: true);
+    final seeded = widget.initialReport;
+    if (seeded != null) {
+      _report = Map<String, dynamic>.from(seeded);
+      _selectedMonth = (seeded['selected_month'] ?? _selectedMonth).toString();
+      final chartSeries = (seeded['chart_series'] as List?) ?? [];
+      _selectedChartIndex = chartSeries.isNotEmpty ? chartSeries.length - 1 : null;
+      _isLoading = false;
+    } else {
+      _load(forceRefresh: true);
+    }
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
@@ -129,8 +142,8 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
     return Scaffold(
       backgroundColor: AppColors.getBackground(context),
       appBar: AdminAppBar(
-        title: 'ئامار و ڕاپۆرتەکان',
-        subtitle: 'ڕاپۆرتی مانگانە و شیکاری تەواوی سیستەم',
+        title: 'analytics_title'.tr(),
+        subtitle: 'analytics_subtitle'.tr(),
         icon: Iconsax.chart_2,
         iconColor: _violet,
         iconBackgroundColor: _violet.withValues(alpha: 0.12),
@@ -189,7 +202,12 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                   color: _violet,
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      12,
+                      16,
+                      AppInsets.scrollableBottomClearance(context, extra: 24),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -262,10 +280,10 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
     final periodLabel =
         _selectedMonth == 'all' ? 'هەموو مانگەکان' : _selectedMonth;
 
-    const serviceFilters = [
-      (key: 'all', label: 'هەمووی', icon: Iconsax.category),
-      (key: 'lab', label: 'تاقیگە', icon: Iconsax.microscope),
-      (key: 'nursing', label: 'پەرستاری', icon: Iconsax.profile_2user),
+    final serviceFilters = [
+      (key: 'all', label: 'analytics_filter_all'.tr(), icon: Iconsax.category),
+      (key: 'lab', label: 'analytics_filter_lab'.tr(), icon: Iconsax.microscope),
+      (key: 'nursing', label: 'analytics_filter_nursing'.tr(), icon: Iconsax.profile_2user),
     ];
 
     return Container(
@@ -274,13 +292,6 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
         color: AppColors.getSurface(context),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.getBorder(context)),
-        boxShadow: [
-          BoxShadow(
-            color: _violet.withValues(alpha: 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -502,7 +513,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
               const SizedBox(width: 5),
             ],
             Directionality(
-              textDirection: ltrText ? TextDirection.ltr : TextDirection.rtl,
+              textDirection: ltrText ? TextDirection.ltr : Directionality.of(context),
               child: Text(
                 label,
                 style: TextStyle(
@@ -598,13 +609,6 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
         color: AppColors.getSurface(context),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.getBorder(context)),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1030,6 +1034,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
     final sectors = ((_report['service_breakdown'] as List?) ?? [])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
+        .where((s) => (s['key'] ?? '').toString() != 'pharmacy')
         .toList();
     final statuses = ((_report['status_breakdown'] as List?) ?? [])
         .whereType<Map>()
@@ -1045,8 +1050,27 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
       return switch (key) {
         'lab' => _indigo,
         'nursing' => _emerald,
-        'pharmacy' => _amber,
         _ => _violet,
+      };
+    }
+
+    String sectorLabel(Map<String, dynamic> sector) {
+      final key = (sector['key'] ?? '').toString();
+      return switch (key) {
+        'lab' => 'analytics_sector_lab'.tr(),
+        'nursing' => 'analytics_sector_nursing'.tr(),
+        'other' => 'analytics_sector_other'.tr(),
+        _ => (sector['label'] ?? '').toString(),
+      };
+    }
+
+    String statusLabel(Map<String, dynamic> status) {
+      final key = (status['key'] ?? '').toString();
+      return switch (key) {
+        'completed' => 'analytics_status_completed'.tr(),
+        'active' => 'analytics_status_active'.tr(),
+        'cancelled' => 'analytics_status_cancelled'.tr(),
+        _ => (status['label'] ?? '').toString(),
       };
     }
 
@@ -1069,7 +1093,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'دابەشبوونی کەرتەکان و دۆخی داواکارییەکان',
+            'analytics_breakdown_title'.tr(),
             style: TextStyle(
               fontFamily: 'Rabar',
               fontSize: 14.5,
@@ -1125,7 +1149,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
               Expanded(
                 child: sectors.isEmpty
                     ? Text(
-                        'هیچ داواکارییەک لەم ماوەیەدا نییە',
+                        'analytics_no_orders_period'.tr(),
                         style: AdminUi.subtitle,
                       )
                     : Column(
@@ -1156,7 +1180,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
-                                          (s['label'] ?? '').toString(),
+                                          sectorLabel(s),
                                           style: TextStyle(
                                             fontFamily: 'Rabar',
                                             fontSize: 11.5,
@@ -1212,7 +1236,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
 
           // Status segmented bar
           Text(
-            'دۆخی داواکارییەکانی فلتەرکراو',
+            'analytics_filtered_status_title'.tr(),
             style: TextStyle(
               fontFamily: 'Rabar',
               fontSize: 12,
@@ -1264,7 +1288,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                         ),
                       ),
                       Text(
-                        (st['label'] ?? '').toString(),
+                        statusLabel(st),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1290,44 +1314,44 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
     final eco = (_report['ecosystem'] as Map?) ?? {};
     final items = [
       (
-        label: 'تاقیگەکان',
+        label: 'analytics_eco_labs'.tr(),
         val: '${eco['total_labs'] ?? 0}',
-        sub: 'چاوەڕوان: ${eco['pending_labs'] ?? 0}',
+        sub: 'analytics_eco_pending'.tr(args: ['${eco['pending_labs'] ?? 0}']),
         icon: Iconsax.microscope,
         color: _indigo,
       ),
       (
-        label: 'پەرستارەکان',
+        label: 'analytics_eco_nurses'.tr(),
         val: '${eco['total_nurses'] ?? 0}',
-        sub: 'چاوەڕوان: ${eco['pending_nurses'] ?? 0}',
+        sub: 'analytics_eco_pending'.tr(args: ['${eco['pending_nurses'] ?? 0}']),
         icon: Iconsax.profile_2user,
         color: _emerald,
       ),
       (
-        label: 'کارمەندانی گەیاندن',
+        label: 'analytics_eco_drivers'.tr(),
         val: '${eco['total_drivers'] ?? 0}',
-        sub: 'لە هێڵ: ${eco['online_drivers'] ?? 0}',
+        sub: 'analytics_eco_online'.tr(args: ['${eco['online_drivers'] ?? 0}']),
         icon: Iconsax.truck_fast,
         color: const Color(0xFF0D9488),
       ),
       (
-        label: 'ئەنجامی تاقیگە',
+        label: 'analytics_eco_lab_results'.tr(),
         val: '${eco['total_lab_results'] ?? 0}',
-        sub: 'پشکنینی تۆمارکراو',
+        sub: 'analytics_eco_recorded_tests'.tr(),
         icon: Iconsax.document_text,
         color: _violet,
       ),
       (
-        label: 'دەرمانخانەکان',
-        val: '${eco['total_pharmacies'] ?? 0}',
-        sub: 'چاوەڕوان: ${eco['pending_pharmacies'] ?? 0}',
-        icon: Iconsax.health,
+        label: 'analytics_eco_patients'.tr(),
+        val: '${eco['total_patients'] ?? 0}',
+        sub: 'analytics_eco_registered_patients'.tr(),
+        icon: Iconsax.user,
         color: _amber,
       ),
       (
-        label: 'تیکێتی پشتیوانی',
+        label: 'analytics_eco_tickets'.tr(),
         val: '${eco['open_tickets'] ?? 0}',
-        sub: 'کراوەی ئێستا',
+        sub: 'analytics_eco_open_tickets'.tr(),
         icon: Iconsax.message_question,
         color: _rose,
       ),
@@ -1344,7 +1368,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'پوختەی گشتی پێکهاتەکانی سیستەم',
+            'analytics_ecosystem_title'.tr(),
             style: TextStyle(
               fontFamily: 'Rabar',
               fontSize: 14.5,

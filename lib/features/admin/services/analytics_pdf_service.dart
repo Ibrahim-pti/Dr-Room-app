@@ -38,7 +38,6 @@ class AnalyticsPdfService {
     return switch (key) {
       'lab' => 'پشکنینی تاقیگە',
       'nursing' => 'پەرستاری ماڵەوە',
-      'pharmacy' => 'دەرمانخانە',
       _ => 'هەموو خزمەتگوزارییەکان',
     };
   }
@@ -98,7 +97,9 @@ class AnalyticsPdfService {
     final summary = (report['summary'] as Map?) ?? {};
     final overall = (report['overall'] as Map?) ?? {};
     final ecosystem = (report['ecosystem'] as Map?) ?? {};
-    final serviceBreakdown = (report['service_breakdown'] as List?) ?? [];
+    final serviceBreakdown = ((report['service_breakdown'] as List?) ?? [])
+        .where((s) => s is Map && (s['key'] ?? '').toString() != 'pharmacy')
+        .toList();
     final monthlyRows = (report['monthly_rows'] as List?) ?? [];
     final topItems = (report['top_items'] as List?) ?? [];
     final topLabs = (report['top_labs'] as List?) ?? [];

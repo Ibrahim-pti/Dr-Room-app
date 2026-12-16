@@ -284,7 +284,6 @@ class AnalyticsReportService {
     const serviceLabels = {
       'lab': 'پشکنینی تاقیگە',
       'nursing': 'پەرستاری ماڵەوە',
-      'pharmacy': 'دەرمانخانە',
       'other': 'خزمەتگوزاری تر',
     };
     final List<Map<String, dynamic>> serviceBreakdown = [];
@@ -398,8 +397,6 @@ class AnalyticsReportService {
       'pending_labs': _toInt(s.dashboard['pending_labs'], fallback: s.labs.where((l) => l['status'] == 'pending').length),
       'total_nurses': _toInt(s.dashboard['total_nurses'], fallback: s.nurses.where((n) => n['status'] == 'approved').length),
       'pending_nurses': _toInt(s.dashboard['pending_nurses'], fallback: s.nurses.where((n) => n['status'] == 'pending').length),
-      'total_pharmacies': _toInt(s.dashboard['total_pharmacies']),
-      'pending_pharmacies': _toInt(s.dashboard['pending_pharmacies']),
       'total_drivers': _toInt(s.dashboard['total_drivers']),
       'pending_drivers': _toInt(s.dashboard['pending_drivers']),
       'online_drivers': _toInt(s.dashboard['online_drivers']),

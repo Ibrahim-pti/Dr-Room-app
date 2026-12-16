@@ -24,7 +24,7 @@ class AdminAnalyticsController extends Controller
     {
         $selectedMonth = trim((string) $request->input('month', ''));
         $serviceFilter = trim((string) $request->input('service_type', 'all'));
-        if (!in_array($serviceFilter, ['all', 'lab', 'nursing', 'pharmacy'], true)) {
+        if (!in_array($serviceFilter, ['all', 'lab', 'nursing'], true)) {
             $serviceFilter = 'all';
         }
 
@@ -119,7 +119,6 @@ class AdminAnalyticsController extends Controller
         $serviceDefs = [
             'lab' => 'پشکنینی تاقیگە',
             'nursing' => 'پەرستاری ماڵەوە',
-            'pharmacy' => 'دەرمانخانە',
             'other' => 'خزمەتگوزاری تر',
         ];
         $serviceBreakdown = collect($serviceDefs)->map(function (string $label, string $key) use ($monthAllServiceOrders) {
