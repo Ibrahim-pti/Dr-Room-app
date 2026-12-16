@@ -293,16 +293,98 @@ class DateFormatUtils {
     return '$y/$m/$d • $time';
   }
 
-  /// Parses an ISO timestamp and returns a localized short date (`1 کانوونی یەکەم 2026`).
+  /// Parses `DateTime`, ISO strings, `YYYY-MM-DD [HH:mm]`, `YYYY/MM/DD [HH:mm]`,
+  /// or day-first `DD-MM-YYYY [HH:mm]` / `DD/MM/YYYY [HH:mm]`, normalizing digits.
+  static DateTime? parseFlexibleDate(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is DateTime) return raw.toLocal();
+
+    final s = normalizeDigits(raw.toString().trim());
+    if (s.isEmpty) return null;
+
+    // 1. Reversed day-first: DD-MM-YYYY or DD/MM/YYYY with optional time
+    final dmy = RegExp(
+      r'^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[\sT](\d{1,2}):(\d{2})(?::(\d{2}))?)?$',
+    ).firstMatch(s);
+    if (dmy != null) {
+      var day = int.tryParse(dmy.group(1)!) ?? 0;
+      var month = int.tryParse(dmy.group(2)!) ?? 0;
+      final year = int.tryParse(dmy.group(3)!) ?? 0;
+      if (month > 12 && day >= 1 && day <= 12) {
+        final tmp = day;
+        day = month;
+        month = tmp;
+      }
+      if (year > 0 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        final hour = int.tryParse(dmy.group(4) ?? '0') ?? 0;
+        final minute = int.tryParse(dmy.group(5) ?? '0') ?? 0;
+        final second = int.tryParse(dmy.group(6) ?? '0') ?? 0;
+        return DateTime(year, month, day, hour, minute, second);
+      }
+    }
+
+    // 2. Wall-clock YYYY-MM-DD or YYYY/MM/DD with optional H:mm[:ss]
+    final ymd = RegExp(
+      r'^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[\sT](\d{1,2}):(\d{2})(?::(\d{2}))?)?$',
+    ).firstMatch(s);
+    if (ymd != null) {
+      final year = int.tryParse(ymd.group(1)!) ?? 0;
+      final month = int.tryParse(ymd.group(2)!) ?? 0;
+      final day = int.tryParse(ymd.group(3)!) ?? 0;
+      if (year > 0 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        final hour = int.tryParse(ymd.group(4) ?? '0') ?? 0;
+        final minute = int.tryParse(ymd.group(5) ?? '0') ?? 0;
+        final second = int.tryParse(ymd.group(6) ?? '0') ?? 0;
+        return DateTime(year, month, day, hour, minute, second);
+      }
+    }
+
+    // 3. Full ISO-8601 (with timezone Z / +03:00 etc.)
+    return DateTime.tryParse(s)?.toLocal();
+  }
+
+  /// Parses any supported date string and returns a translated short date
+  /// (`2 کانوونی یەکەم 2026`), preventing RTL BiDi numeric flips.
   static String formatIsoShortDate(
     dynamic raw, {
     String localeCode = 'ckb',
   }) {
-    final s = (raw ?? '').toString().trim();
-    if (s.isEmpty) return '';
-    final dt = DateTime.tryParse(s)?.toLocal();
-    if (dt == null) return s;
+    final dt = parseFlexibleDate(raw);
+    if (dt == null) return (raw ?? '').toString().trim();
     return formatShortDate(dt, localeCode: localeCode);
+  }
+
+  /// Formats any date/datetime string or [DateTime] into a localized 12-hour
+  /// label with translated month names (e.g. `2 کانوونی یەکەم 2026 · 4:14 ئێوارە`).
+  ///
+  /// Because the month is localized text rather than hyphenated digits,
+  /// Unicode BiDi cannot flip day/year/time backwards next to Kurdish/Arabic text.
+  static String formatLocalizedDateTime12(
+    dynamic raw, {
+    String localeCode = 'ckb',
+    String separator = ' · ',
+    bool includeTimeIfPresent = true,
+    String fallback = '',
+  }) {
+    if (raw == null) return fallback;
+    final dt = parseFlexibleDate(raw);
+    final rawStr = normalizeDigits(raw.toString().trim());
+    if (dt == null) return rawStr.isEmpty ? fallback : rawStr;
+
+    final lang = _norm(localeCode);
+    final datePart = formatShortDate(dt, localeCode: lang);
+    final hasExplicitTime =
+        raw is DateTime || RegExp(r'\d{1,2}:\d{2}').hasMatch(rawStr);
+    if (!hasExplicitTime || !includeTimeIfPresent) {
+      return datePart;
+    }
+
+    final timePart = TimeFormatUtils.format12HourMinute(
+      dt.hour,
+      dt.minute,
+      localeCode: lang,
+    );
+    return '$datePart$separator$timePart';
   }
 
   /// Formats a `YYYY-MM-DD` date into a localized weekday + today/yesterday label.

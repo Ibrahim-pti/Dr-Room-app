@@ -76,17 +76,30 @@ class TimeFormatUtils {
     return '$start - $end';
   }
 
-  /// Format `"YYYY-MM-DD HH:mm"` (or ISO timestamp) into `"YYYY-MM-DD · h:mm period"`.
+  /// Format `"YYYY-MM-DD HH:mm"`, `"DD-MM-YYYY HH:mm"`, or ISO timestamps into
+  /// `"YYYY-MM-DD · h:mm period"`.
   static String format12DateTime(
     String? raw, {
     String localeCode = 'ckb',
   }) {
     final s = (raw ?? '').trim();
     if (s.isEmpty) return '';
-    final match = RegExp(r'^(\d{4}-\d{2}-\d{2})[\sT](\d{2}:\d{2})').firstMatch(s);
-    if (match != null) {
-      final datePart = match.group(1)!;
-      final timePart = format12TimeString(match.group(2), localeCode: localeCode);
+    final ymdMatch = RegExp(
+      r'^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[\sT](\d{1,2}:\d{2})',
+    ).firstMatch(s);
+    if (ymdMatch != null) {
+      final datePart =
+          '${ymdMatch.group(1)}-${ymdMatch.group(2)!.padLeft(2, '0')}-${ymdMatch.group(3)!.padLeft(2, '0')}';
+      final timePart = format12TimeString(ymdMatch.group(4), localeCode: localeCode);
+      return '$datePart · $timePart';
+    }
+    final dmyMatch = RegExp(
+      r'^(\d{1,2})[-/](\d{1,2})[-/](\d{4})[\sT](\d{1,2}:\d{2})',
+    ).firstMatch(s);
+    if (dmyMatch != null) {
+      final datePart =
+          '${dmyMatch.group(3)}-${dmyMatch.group(2)!.padLeft(2, '0')}-${dmyMatch.group(1)!.padLeft(2, '0')}';
+      final timePart = format12TimeString(dmyMatch.group(4), localeCode: localeCode);
       return '$datePart · $timePart';
     }
     final dt = DateTime.tryParse(s)?.toLocal();

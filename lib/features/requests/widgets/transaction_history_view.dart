@@ -426,7 +426,7 @@ class TransactionHistoryViewState extends State<TransactionHistoryView> {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          DateFormatUtils.formatDateTime12(
+                          DateFormatUtils.formatLocalizedDateTime12(
                             order.date,
                             localeCode: context.locale.languageCode,
                           ),

@@ -7,6 +7,7 @@ import 'package:easy_localization/easy_localization.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/date_format_utils.dart';
 
 class PatientLoyaltyScreen extends StatefulWidget {
   const PatientLoyaltyScreen({super.key});
@@ -651,13 +652,10 @@ class _PatientLoyaltyScreenState extends State<PatientLoyaltyScreen> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      h['created_at'] != null
-                                          ? DateFormat(
-                                              'yyyy-MM-dd HH:mm',
-                                            ).format(
-                                              DateTime.parse(h['created_at']),
-                                            )
-                                          : '',
+                                      DateFormatUtils.formatLocalizedDateTime12(
+                                        h['created_at'],
+                                        localeCode: Localizations.localeOf(context).languageCode,
+                                      ),
                                       style: const TextStyle(
                                         fontFamily: 'Rabar',
                                         fontSize: 11,

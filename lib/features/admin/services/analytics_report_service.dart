@@ -34,7 +34,10 @@ class AnalyticsReportService {
           final decoded = jsonDecode(res.body);
           if (decoded is Map && decoded['data'] is Map) {
             final data = Map<String, dynamic>.from(decoded['data'] as Map);
-            if (data['version'] == 2) {
+            final serverServiceType = (data['service_type'] ?? 'all').toString();
+            if (data['version'] == 2 &&
+                data['delivery_summary'] is Map &&
+                serverServiceType == serviceType) {
               return data;
             }
           }
@@ -55,6 +58,37 @@ class AnalyticsReportService {
     );
   }
 
+  static Map<String, dynamic> compileFromDataForTest({
+    required List<Map<String, dynamic>> orders,
+    List<Map<String, dynamic>> expenses = const [],
+    List<Map<String, dynamic>> patients = const [],
+    List<Map<String, dynamic>> nurses = const [],
+    List<Map<String, dynamic>> labs = const [],
+    List<Map<String, dynamic>> drivers = const [],
+    Map<String, dynamic> driversMeta = const {},
+    Map<String, dynamic> dashboard = const {},
+    required String selectedMonth,
+    required String serviceType,
+  }) {
+    return _compileFromSnapshot(
+      _RawSystemSnapshot(
+        orders: orders,
+        expenses: expenses,
+        patients: patients,
+        totalPatientsCount: patients.length,
+        nurses: nurses,
+        labs: labs,
+        drivers: drivers,
+        driversMeta: driversMeta,
+        dashboard: dashboard,
+        totalLabResults: 0,
+        branding: const {},
+      ),
+      selectedMonth: selectedMonth,
+      serviceType: serviceType,
+    );
+  }
+
   static Future<_RawSystemSnapshot> _fetchRawSnapshot() async {
     final results = await Future.wait([
       ApiClient.get('/admin/orders'),
@@ -64,6 +98,7 @@ class AnalyticsReportService {
       ApiClient.get('/admin/labs').catchError((_) => throw Exception()),
       ApiClient.get('/admin/lab-results').catchError((_) => throw Exception()),
       ApiClient.get('/admin/report-settings').catchError((_) => throw Exception()),
+      ApiClient.get('/admin/drivers').catchError((_) => throw Exception()),
     ].map((f) => f.then<dynamic>((r) => r).catchError((_) => null)));
 
     final ordersRes = results[0];
@@ -138,6 +173,21 @@ class AnalyticsReportService {
         ? Map<String, dynamic>.from((jsonDecode(brandingRes.body)['data'] as Map?) ?? {})
         : {};
 
+    final driversRes = results[7];
+    final List<Map<String, dynamic>> drivers = [];
+    Map<String, dynamic> driversMeta = {};
+    if (driversRes != null && driversRes.statusCode == 200) {
+      final dBody = jsonDecode(driversRes.body);
+      if (dBody is Map) {
+        drivers.addAll(_extractList(dBody['data']));
+        if (dBody['meta'] is Map) {
+          driversMeta = Map<String, dynamic>.from(dBody['meta'] as Map);
+        }
+      } else if (dBody is List) {
+        drivers.addAll(_extractList(dBody));
+      }
+    }
+
     // Fetch all paginated expenses safely (20 per page in controller)
     final List<Map<String, dynamic>> expenses = await _fetchAllExpenses();
 
@@ -148,6 +198,8 @@ class AnalyticsReportService {
       totalPatientsCount: totalPatientsFromMeta > patients.length ? totalPatientsFromMeta : patients.length,
       nurses: nurses,
       labs: labs,
+      drivers: drivers,
+      driversMeta: driversMeta,
       dashboard: dashboard,
       totalLabResults: totalLabResults,
       branding: branding,
@@ -215,9 +267,11 @@ class AnalyticsReportService {
     final List<String> months = monthSet.toList()..sort((a, b) => b.compareTo(a));
 
     // Filter orders by service_type
-    final filteredOrders = serviceType == 'all'
-        ? s.orders
-        : s.orders.where((o) => _classifyService(o) == serviceType).toList();
+    final filteredOrders = switch (serviceType) {
+      'all' => s.orders,
+      'delivery' => s.orders.where(_isDeliveryOrder).toList(),
+      _ => s.orders.where((o) => _classifyService(o) == serviceType).toList(),
+    };
 
     final periodOrders = effectiveMonth == 'all'
         ? filteredOrders
@@ -273,6 +327,9 @@ class AnalyticsReportService {
         'completed_orders': row?['completed_orders'] ?? 0,
         'items_performed': row?['items_performed'] ?? 0,
         'new_users': row?['new_users'] ?? 0,
+        'delivery_orders': row?['delivery_orders'] ?? 0,
+        'completed_deliveries': row?['completed_deliveries'] ?? 0,
+        'delivery_fees': row?['delivery_fees'] ?? 0.0,
       };
     }).toList();
 
@@ -390,17 +447,123 @@ class AnalyticsReportService {
     final topNurses = nurseAgg.values.toList()
       ..sort((a, b) => (b['orders_count'] as int).compareTo(a['orders_count'] as int));
 
+    // Top Drivers & Delivery Summary in period
+    final Map<dynamic, Map<String, dynamic>> driverProfiles = {};
+    for (final d in s.drivers) {
+      if (d['id'] != null) {
+        driverProfiles[d['id']] = d;
+      }
+    }
+    final periodDeliveryOrders = periodOrders.where(_isDeliveryOrder).toList();
+    final completedDeliveries = periodDeliveryOrders.where(_isCompletedDelivery).toList();
+    final cancelledDeliveries = periodDeliveryOrders
+        .where((o) => _isCancelled(o) || (o['delivery_status'] ?? '').toString().toLowerCase() == 'cancelled')
+        .toList();
+    final activeDeliveries = periodDeliveryOrders
+        .where((o) =>
+            !_isCompletedDelivery(o) &&
+            !_isCancelled(o) &&
+            (o['delivery_status'] ?? '').toString().toLowerCase() != 'cancelled')
+        .toList();
+
+    final cashCompletedDeliveries = completedDeliveries.where(_isCashOrder).toList();
+    final onlineCompletedDeliveries = completedDeliveries.where((o) => !_isCashOrder(o)).toList();
+    final labDeliveriesCount =
+        completedDeliveries.where((o) => _classifyService(o) == 'lab').length;
+    final otherDeliveriesCount = completedDeliveries.length - labDeliveriesCount;
+    final Set<dynamic> activeDriverIds = {};
+    final Map<dynamic, Map<String, dynamic>> driverAgg = {};
+
+    for (final o in completedDeliveries) {
+      final did = o['assigned_driver_id'];
+      if (did == null) continue;
+      activeDriverIds.add(did);
+      final drvUser = o['assigned_driver'] is Map ? (o['assigned_driver'] as Map) : const {};
+      final profile = driverProfiles[did] ?? const {};
+      final name = (drvUser['name'] ?? profile['name'] ?? 'کارمەندی گەیاندن #$did').toString();
+      final phone = (drvUser['phone'] ?? profile['phone'] ?? '').toString();
+      final isCash = _isCashOrder(o);
+      final orderTotal = _toDouble(o['total_price']);
+      final fee = _effectiveDeliveryFee(o);
+      final entry = driverAgg.putIfAbsent(
+        did,
+        () => {
+          'id': did,
+          'name': name,
+          'phone': phone,
+          'orders_count': 0,
+          'revenue': 0.0,
+          'delivery_fees': 0.0,
+          'cash_collected': 0.0,
+          'cash_count': 0,
+          'online_count': 0,
+          'rating': _toDouble(profile['rating'], fallback: 5.0),
+          'duty_status': (profile['duty_status'] ?? 'offline').toString(),
+          'vehicle_type': (profile['vehicle_type'] ?? 'motorcycle').toString(),
+        },
+      );
+      entry['orders_count'] = (entry['orders_count'] as int) + 1;
+      entry['revenue'] = (entry['revenue'] as double) + orderTotal;
+      entry['delivery_fees'] = (entry['delivery_fees'] as double) + fee;
+      if (isCash) {
+        entry['cash_collected'] = (entry['cash_collected'] as double) + orderTotal;
+        entry['cash_count'] = (entry['cash_count'] as int) + 1;
+      } else {
+        entry['online_count'] = (entry['online_count'] as int) + 1;
+      }
+    }
+    final topDrivers = driverAgg.values.toList()
+      ..sort((a, b) => (b['orders_count'] as int).compareTo(a['orders_count'] as int));
+
+    final deliverySummary = {
+      'total_deliveries': periodDeliveryOrders.length,
+      'completed_deliveries': completedDeliveries.length,
+      'active_deliveries': activeDeliveries.length,
+      'cancelled_deliveries': cancelledDeliveries.length,
+      'delivery_fees_total': completedDeliveries.fold<double>(0.0, (sum, o) => sum + _effectiveDeliveryFee(o)),
+      'orders_total_value': completedDeliveries.fold<double>(0.0, (sum, o) => sum + _toDouble(o['total_price'])),
+      'cash_deliveries_count': cashCompletedDeliveries.length,
+      'cash_collected_total': cashCompletedDeliveries.fold<double>(0.0, (sum, o) => sum + _toDouble(o['total_price'])),
+      'cash_delivery_fees': cashCompletedDeliveries.fold<double>(0.0, (sum, o) => sum + _effectiveDeliveryFee(o)),
+      'online_deliveries_count': onlineCompletedDeliveries.length,
+      'online_delivery_fees': onlineCompletedDeliveries.fold<double>(0.0, (sum, o) => sum + _effectiveDeliveryFee(o)),
+      'active_drivers_count': activeDriverIds.length,
+      'lab_deliveries_count': labDeliveriesCount,
+      'other_deliveries_count': otherDeliveriesCount,
+    };
+
     // Ecosystem metrics from dashboard & lists
+    final approvedDriversFallback = s.drivers.where((d) => d['status'] == 'approved').toList();
+    final onlineDriversFallback = approvedDriversFallback
+        .where((d) => d['duty_status'] == 'available' || d['duty_status'] == 'busy')
+        .length;
+    final busyDriversFallback =
+        approvedDriversFallback.where((d) => d['duty_status'] == 'busy').length;
     final ecosystem = {
       'total_patients': s.totalPatientsCount,
       'total_labs': _toInt(s.dashboard['total_labs'], fallback: s.labs.where((l) => l['status'] == 'approved').length),
       'pending_labs': _toInt(s.dashboard['pending_labs'], fallback: s.labs.where((l) => l['status'] == 'pending').length),
       'total_nurses': _toInt(s.dashboard['total_nurses'], fallback: s.nurses.where((n) => n['status'] == 'approved').length),
       'pending_nurses': _toInt(s.dashboard['pending_nurses'], fallback: s.nurses.where((n) => n['status'] == 'pending').length),
-      'total_drivers': _toInt(s.dashboard['total_drivers']),
-      'pending_drivers': _toInt(s.dashboard['pending_drivers']),
-      'online_drivers': _toInt(s.dashboard['online_drivers']),
-      'busy_drivers': _toInt(s.dashboard['busy_drivers']),
+      'total_drivers': _toInt(
+        s.dashboard['total_drivers'],
+        fallback: _toInt(s.driversMeta['approved_count'], fallback: approvedDriversFallback.length),
+      ),
+      'pending_drivers': _toInt(
+        s.dashboard['pending_drivers'],
+        fallback: _toInt(
+          s.driversMeta['pending_count'],
+          fallback: s.drivers.where((d) => d['status'] == 'pending').length,
+        ),
+      ),
+      'online_drivers': _toInt(
+        s.dashboard['online_drivers'],
+        fallback: _toInt(s.driversMeta['online_count'], fallback: onlineDriversFallback),
+      ),
+      'busy_drivers': _toInt(
+        s.dashboard['busy_drivers'],
+        fallback: _toInt(s.driversMeta['busy_count'], fallback: busyDriversFallback),
+      ),
       'open_tickets': _toInt(s.dashboard['open_tickets']),
       'total_lab_results': s.totalLabResults,
       'total_appointments': _toInt(s.dashboard['total_appointments']),
@@ -460,16 +623,19 @@ class AnalyticsReportService {
         'patient_name': (patient['name'] ?? 'نەخۆش').toString(),
         'patient_phone': (patient['phone'] ?? '').toString(),
         'provider_name': providerName,
+        'driver_name': (driver['name'] ?? '').toString(),
+        'delivery_status': (o['delivery_status'] ?? '').toString(),
         'service_type': svc,
         'items_summary': itemsSummary,
         'status': (o['status'] ?? 'pending').toString(),
         'payment_method': (o['payment_method'] ?? 'cash').toString().toLowerCase(),
         'total_price': _toDouble(o['total_price']),
         'commission_amount': _toDouble(o['commission_amount']),
-        'delivery_fee': _toDouble(o['delivery_fee']),
+        'delivery_fee': _effectiveDeliveryFee(o),
         'discount_amount': _toDouble(o['discount_amount']),
         'date': dt != null ? intl.DateFormat('yyyy-MM-dd').format(dt) : '',
         'time': dt != null ? intl.DateFormat('hh:mm a').format(dt) : '',
+        'created_at': dt != null ? intl.DateFormat('yyyy-MM-dd HH:mm').format(dt) : '',
       };
     }).toList();
 
@@ -489,6 +655,8 @@ class AnalyticsReportService {
       'top_items': topItems.take(10).toList(),
       'top_labs': topLabs.take(5).toList(),
       'top_nurses': topNurses.take(5).toList(),
+      'top_drivers': topDrivers.take(10).toList(),
+      'delivery_summary': deliverySummary,
       'ecosystem': ecosystem,
       'branding': branding,
       'ledger_orders': ledgerOrders,
@@ -525,12 +693,10 @@ class AnalyticsReportService {
       final pNet = o['provider_net_amount'] != null
           ? _toDouble(o['provider_net_amount'])
           : (total - comm).clamp(0.0, double.infinity);
-      final dFee = _toDouble(o['delivery_fee']);
 
       grossRevenue += total;
       commissionTotal += comm;
       providerNet += pNet;
-      deliveryFees += dFee;
 
       final method = (o['payment_method'] ?? 'cash').toString().toLowerCase();
       if (method == 'cash') {
@@ -581,6 +747,13 @@ class AnalyticsReportService {
         ? double.parse(((completedCount / totalOrders) * 100).toStringAsFixed(1))
         : 0.0;
 
+    final deliveryOrdersCount = orders.where(_isDeliveryOrder).length;
+    final completedDeliveriesList = orders.where(_isCompletedDelivery).toList();
+    final completedForFee = orders.where((o) =>
+        !_isCancelled(o) &&
+        (_isCompleted(o) || (_isDeliveryOrder(o) && _isCompletedDelivery(o))));
+    deliveryFees = completedForFee.fold<double>(0.0, (sum, o) => sum + _effectiveDeliveryFee(o));
+
     return {
       'month': month,
       'total_orders': totalOrders,
@@ -596,6 +769,8 @@ class AnalyticsReportService {
       'commission_total': commissionTotal,
       'provider_net': providerNet,
       'delivery_fees': deliveryFees,
+      'delivery_orders': deliveryOrdersCount,
+      'completed_deliveries': completedDeliveriesList.length,
       'discount_total': discountTotal,
       'discounted_orders': discountedOrders,
       'cash_revenue': cashRevenue,
@@ -625,6 +800,35 @@ class AnalyticsReportService {
       return 'nursing';
     }
     return 'other';
+  }
+
+  static bool _isDeliveryOrder(Map<String, dynamic> o) {
+    if (o['assigned_driver_id'] != null) return true;
+    final st = (o['service_type'] ?? '').toString().toLowerCase().trim();
+    return st.contains('driver') || st.contains('deliver') || st.contains('گەیاندن');
+  }
+
+  static bool _isCompletedDelivery(Map<String, dynamic> o) {
+    if (!_isDeliveryOrder(o)) return false;
+    final dSt = (o['delivery_status'] ?? '').toString().toLowerCase().trim();
+    if (_isCancelled(o) || dSt == 'cancelled') return false;
+    return _isCompleted(o) || dSt == 'delivered';
+  }
+
+  static bool _isCashOrder(Map<String, dynamic> o) {
+    final m = (o['payment_method'] ?? '').toString().toLowerCase().trim();
+    return m.isEmpty || m.contains('cash') || m.contains('کاش');
+  }
+
+  static double _effectiveDeliveryFee(Map<String, dynamic> o) {
+    final direct = _toDouble(o['delivery_fee']);
+    if (direct > 0) return direct;
+    if (o['assigned_driver_id'] != null) {
+      final extra = _toDouble(o['extra_fee']);
+      if (extra > 0) return extra;
+      return _classifyService(o) == 'pharmacy' ? 0.0 : 2500.0;
+    }
+    return 0.0;
   }
 
   static String? _orderMonth(Map<String, dynamic> o) => _dateMonth(o['created_at']);
@@ -691,6 +895,8 @@ class _RawSystemSnapshot {
   final int totalPatientsCount;
   final List<Map<String, dynamic>> nurses;
   final List<Map<String, dynamic>> labs;
+  final List<Map<String, dynamic>> drivers;
+  final Map<String, dynamic> driversMeta;
   final Map<String, dynamic> dashboard;
   final int totalLabResults;
   final Map<String, dynamic> branding;
@@ -702,6 +908,8 @@ class _RawSystemSnapshot {
     required this.totalPatientsCount,
     required this.nurses,
     required this.labs,
+    required this.drivers,
+    required this.driversMeta,
     required this.dashboard,
     required this.totalLabResults,
     required this.branding,

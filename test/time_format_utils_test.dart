@@ -20,6 +20,10 @@ void main() {
       '2026-11-30 · 2:30 د.ن',
     );
     expect(
+      TimeFormatUtils.format12DateTime('26-11-2026 01:31'),
+      '2026-11-26 · 1:31 شەو',
+    );
+    expect(
       TimeFormatUtils.extract12TimeFromDateTime('2026-11-30 16:45'),
       '4:45 ئێوارە',
     );

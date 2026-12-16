@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
-import 'package:intl/intl.dart' as intl;
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/date_format_utils.dart';
 import '../../core/utils/translation_helper.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
@@ -1139,14 +1139,14 @@ class _SurveyResponsesSheetState extends State<_SurveyResponsesSheet> {
                                 final satColor = _satisfactionColor(sat);
                                 final suggestion =
                                     (r['suggestion'] ?? '').toString().trim();
-                                final dt = DateTime.tryParse(
-                                  '${r['created_at'] ?? ''}',
+                                final dt = DateFormatUtils.parseFlexibleDate(
+                                  r['created_at'],
                                 );
                                 final dateStr = dt != null
-                                    ? intl.DateFormat('yyyy-MM-dd HH:mm')
-                                        .format(dt.toUtc().add(
-                                              const Duration(hours: 3),
-                                            ))
+                                    ? DateFormatUtils.formatLocalizedDateTime12(
+                                        dt,
+                                        localeCode: Localizations.localeOf(context).languageCode,
+                                      )
                                     : '';
 
                                 return Container(

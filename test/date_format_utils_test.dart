@@ -76,6 +76,41 @@ void main() {
       );
     });
 
+    test('parses reversed DD-MM-YYYY and standard dates into localized 12-hour strings', () {
+      expect(
+        DateFormatUtils.parseFlexibleDate('26-11-2026 01:31'),
+        DateTime(2026, 11, 26, 1, 31),
+      );
+      expect(
+        DateFormatUtils.parseFlexibleDate('٢٦/١١/٢٠٢٦ 16:05'),
+        DateTime(2026, 11, 26, 16, 5),
+      );
+      expect(
+        DateFormatUtils.formatLocalizedDateTime12('26-11-2026 01:31', localeCode: 'ckb'),
+        '26 تشرینی دووەم 2026 · 1:31 شەو',
+      );
+      expect(
+        DateFormatUtils.formatLocalizedDateTime12('2026-12-02 16:14', localeCode: 'ckb'),
+        '2 کانوونی یەکەم 2026 · 4:14 ئێوارە',
+      );
+      expect(
+        DateFormatUtils.formatLocalizedDateTime12('2026-12-02 16:14', localeCode: 'kmr'),
+        '2 کانوونا ئێکەم 2026 · 4:14 ئێڤاری',
+      );
+      expect(
+        DateFormatUtils.formatLocalizedDateTime12('2026-12-02 16:14', localeCode: 'ar'),
+        '2 كانون الأول 2026 · 4:14 م',
+      );
+      expect(
+        DateFormatUtils.formatLocalizedDateTime12('2026-12-02 16:14', localeCode: 'en'),
+        'Dec 02, 2026 · 4:14 PM',
+      );
+      expect(
+        DateFormatUtils.formatLocalizedDateTime12('26-11-2026', localeCode: 'ckb'),
+        '26 تشرینی دووەم 2026',
+      );
+    });
+
     test('normalizes Eastern Arabic and Persian digits', () {
       expect(DateFormatUtils.normalizeDigits('٢٠٢٦/١٢/٠١'), '2026/12/01');
       expect(DateFormatUtils.normalizeDigits('۲۰۲۶/۱۲/۰۱'), '2026/12/01');

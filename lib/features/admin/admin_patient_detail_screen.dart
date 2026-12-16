@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/date_format_utils.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 import 'services/admin_report_pdf_service.dart';
@@ -337,7 +338,10 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen> {
     final email = (_patient?['email'] ?? '').toString().trim();
     final isBlocked = _patient?['is_blocked'] == true;
     final loyalty = _patient?['loyalty_points'] ?? 0;
-    final createdAt = (_patient?['created_at'] ?? '').toString();
+    final createdAt = DateFormatUtils.formatIsoShortDate(
+      _patient?['created_at'],
+      localeCode: Localizations.localeOf(context).languageCode,
+    );
     final avatarProvider = ApiClient.getImageProvider(_patient?['avatar_url']?.toString());
 
     return Container(
@@ -927,7 +931,13 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 2),
-                          Text(ord['date'] ?? '', style: const TextStyle(fontFamily: 'Rabar', fontSize: 10, color: Color(0xFF94A3B8))),
+                          Text(
+                            DateFormatUtils.formatLocalizedDateTime12(
+                              ord['date'] ?? ord['created_at'],
+                              localeCode: Localizations.localeOf(context).languageCode,
+                            ),
+                            style: const TextStyle(fontFamily: 'Rabar', fontSize: 10, color: Color(0xFF94A3B8)),
+                          ),
                         ],
                       ),
                     ),

@@ -1419,7 +1419,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                       _buildDetailRow(
                         context,
                         'scheduled_visit_time'.tr(),
-                        DateFormatUtils.formatDateTime12(
+                        DateFormatUtils.formatLocalizedDateTime12(
                           _currentOrder.scheduledAt!,
                           localeCode: context.locale.languageCode,
                         ),

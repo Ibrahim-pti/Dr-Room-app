@@ -8,7 +8,6 @@ import 'package:printing/printing.dart';
 
 import '../../../core/services/medical_report_pdf_service.dart';
 import '../../../core/utils/date_format_utils.dart';
-import '../../../core/utils/time_format_utils.dart';
 
 /// Metric box rendered near the top of an admin PDF report.
 class AdminPdfKpi {
@@ -167,29 +166,18 @@ class AdminReportPdfService {
     return s.isEmpty ? fallback : s;
   }
 
-  /// Formats any date/datetime string or [DateTime] in strict 12-hour format.
+  /// Formats any date/datetime string or [DateTime] in localized 12-hour format.
   static String formatDateTime12(
     dynamic raw, {
     String localeCode = 'ckb',
     String fallback = '—',
   }) {
-    if (raw is DateTime) {
-      return DateFormatUtils.formatDateTime12(raw, localeCode: localeCode);
-    }
-    final s = DateFormatUtils.normalizeDigits((raw ?? '').toString().trim());
-    if (s.isEmpty) return fallback;
-    final normalized = s.replaceFirstMapped(
-      RegExp(r'^(\d{4}-\d{2}-\d{2})[\sT](\d):(\d{2})'),
-      (m) => '${m.group(1)} 0${m.group(2)}:${m.group(3)}',
-    );
-    if (RegExp(r'\d{2}:\d{2}').hasMatch(normalized)) {
-      return clean(
-        TimeFormatUtils.format12DateTime(normalized, localeCode: localeCode),
-        fallback: fallback,
-      );
-    }
     return clean(
-      DateFormatUtils.formatIsoShortDate(normalized, localeCode: localeCode),
+      DateFormatUtils.formatLocalizedDateTime12(
+        raw,
+        localeCode: localeCode,
+        fallback: fallback,
+      ),
       fallback: fallback,
     );
   }

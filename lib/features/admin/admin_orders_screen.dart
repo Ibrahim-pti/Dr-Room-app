@@ -10,6 +10,7 @@ import '../../core/utils/api_client.dart';
 import 'admin_app_bar.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/utils/currency.dart';
+import '../../core/utils/date_format_utils.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 import 'services/admin_report_pdf_service.dart';
@@ -210,18 +211,11 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
   }
 
   String _formatDate(String? rawDate) {
-    if (rawDate == null || rawDate.isEmpty) return '';
-    try {
-      final dt = DateTime.parse(rawDate).toLocal();
-      final y = dt.year;
-      final m = dt.month.toString().padLeft(2, '0');
-      final d = dt.day.toString().padLeft(2, '0');
-      final h = dt.hour.toString().padLeft(2, '0');
-      final min = dt.minute.toString().padLeft(2, '0');
-      return '$y/$m/$d • $h:$min';
-    } catch (_) {
-      return rawDate;
-    }
+    final lang = Localizations.maybeLocaleOf(context)?.languageCode ?? 'ckb';
+    return DateFormatUtils.formatLocalizedDateTime12(
+      rawDate,
+      localeCode: lang,
+    );
   }
 
   @override

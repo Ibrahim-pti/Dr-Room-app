@@ -7,6 +7,7 @@ import 'package:intl/intl.dart' as intl;
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/date_format_utils.dart';
 import 'admin_app_bar.dart';
 import 'admin_patient_detail_screen.dart';
 import 'admin_ui.dart';
@@ -264,7 +265,10 @@ class _AdminPatientsScreenState extends State<AdminPatientsScreen> {
                                 final isBlocked = p['is_blocked'] == true;
                                 final ordersCount = int.tryParse('${p['orders_count'] ?? 0}') ?? 0;
                                 final totalSpent = _formatIqd(p['total_spent']);
-                                final date = (p['created_at'] ?? '').toString();
+                                final date = DateFormatUtils.formatIsoShortDate(
+                                  p['created_at'],
+                                  localeCode: Localizations.localeOf(context).languageCode,
+                                );
                                 final avatarProvider = ApiClient.getImageProvider(p['avatar_url']?.toString());
 
                                 return Material(

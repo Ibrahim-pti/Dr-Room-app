@@ -12,7 +12,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/date_format_utils.dart';
 import '../../core/utils/localization_extensions.dart';
-import '../../core/utils/time_format_utils.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 import '../nursing/nursing_service_types.dart';
 import 'patient_emr_screen.dart';
@@ -154,10 +153,10 @@ class _MedicalRecordsScreenState extends State<MedicalRecordsScreen> {
       (m) => '${m.group(1)} 0${m.group(2)}:${m.group(3)}',
     );
 
-    if (RegExp(r'\d{2}:\d{2}').hasMatch(normalized)) {
-      return TimeFormatUtils.format12DateTime(normalized, localeCode: lang);
-    }
-    return DateFormatUtils.formatIsoShortDate(normalized, localeCode: lang);
+    return DateFormatUtils.formatLocalizedDateTime12(
+      normalized,
+      localeCode: lang,
+    );
   }
 
   String _localizedLabName(BuildContext context, Map<String, dynamic> item) {

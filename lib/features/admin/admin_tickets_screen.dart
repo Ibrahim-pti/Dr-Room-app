@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/date_format_utils.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
@@ -299,14 +299,12 @@ class _AdminTicketsScreenState extends State<AdminTicketsScreen> {
                                             const SizedBox(width: 8),
                                             const Icon(Iconsax.clock, size: 14, color: Color(0xFF94A3B8)),
                                             const SizedBox(width: 4),
-                                            Builder(
-                                              builder: (_) {
-                                                final dt = DateTime.tryParse('${t['created_at'] ?? ''}');
-                                                return Text(
-                                                  dt != null ? DateFormat('yyyy/MM/dd HH:mm').format(dt) : '',
-                                                  style: AdminUi.subtitle.copyWith(fontSize: 11),
-                                                );
-                                              },
+                                            Text(
+                                              DateFormatUtils.formatLocalizedDateTime12(
+                                                t['created_at'],
+                                                localeCode: Localizations.localeOf(context).languageCode,
+                                              ),
+                                              style: AdminUi.subtitle.copyWith(fontSize: 11),
                                             ),
                                           ],
                                         ),

@@ -9,6 +9,7 @@ import 'package:intl/intl.dart' as intl;
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/currency.dart';
+import '../../core/utils/date_format_utils.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
 import 'services/admin_report_pdf_service.dart';
@@ -434,7 +435,14 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen>
                 Expanded(
                   child: Text(
                     expiresAt != null
-                        ? 'coupon_expiry_date'.tr(args: [intl.DateFormat('yyyy/MM/dd').format(expiresAt!)])
+                        ? 'coupon_expiry_date'.tr(
+                            args: [
+                              DateFormatUtils.formatShortDate(
+                                expiresAt!,
+                                localeCode: Localizations.localeOf(context).languageCode,
+                              ),
+                            ],
+                          )
                         : 'coupon_expiry_date_optional'.tr(),
                     style: TextStyle(
                       fontFamily: 'Rabar',
@@ -493,11 +501,13 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen>
     if (raw == null) return '-';
     final s = raw.toString().trim();
     if (s.isEmpty) return '-';
-    final dt = DateTime.tryParse(s)?.toLocal();
-    if (dt == null) return s;
-    return includeTime
-        ? intl.DateFormat('yyyy/MM/dd • HH:mm').format(dt)
-        : intl.DateFormat('yyyy/MM/dd').format(dt);
+    final lang = Localizations.localeOf(context).languageCode;
+    return DateFormatUtils.formatLocalizedDateTime12(
+      s,
+      localeCode: lang,
+      includeTimeIfPresent: includeTime,
+      fallback: '-',
+    );
   }
 
   ({String label, Color color}) _statusInfo(dynamic raw) {

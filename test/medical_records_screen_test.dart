@@ -64,6 +64,17 @@ List<dynamic> _sampleNurseCares() => [
         'status': 'تەواوکراو',
         'created_at': '2026-12-02 16:14',
       },
+      {
+        'id': 'care_11',
+        'source': 'care',
+        'title': 'پاککردنەوەی برین',
+        'full_title': 'پاککردنەوەی برین',
+        'nurse_name': 'پەرستاری گەڕۆک',
+        'service_type': 'home_nursing',
+        'date': '26-11-2026 01:31',
+        'status': 'تەواوکراو',
+        'created_at': '26-11-2026 01:31',
+      },
     ];
 
 void _assertNoShadows(WidgetTester tester) {
@@ -143,13 +154,16 @@ void main() {
 
         await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
-        // Explicit Nurse & Lab provider text and 12-hour clock timestamps on cards
+        // Explicit Nurse & Lab provider text and translated 12-hour clock timestamps on cards
         expect(find.text('پەرستار: karwan muhamad'), findsOneWidget);
+        expect(find.text('پەرستار: پەرستاری گەڕۆک'), findsOneWidget);
         expect(find.text('تاقیگە: تاقیگەی ڕێبین'), findsOneWidget);
-        expect(find.text('2026-12-02 · 4:14 ئێوارە'), findsOneWidget);
-        expect(find.text('2026-11-30 · 9:05 بەیانی'), findsOneWidget);
-        // Never raw 24-hour string
+        expect(find.text('2 کانوونی یەکەم 2026 · 4:14 ئێوارە'), findsOneWidget);
+        expect(find.text('30 تشرینی دووەم 2026 · 9:05 بەیانی'), findsOneWidget);
+        expect(find.text('26 تشرینی دووەم 2026 · 1:31 شەو'), findsOneWidget);
+        // Never raw 24-hour or reversed numeric date strings
         expect(find.textContaining('16:14'), findsNothing);
+        expect(find.textContaining('26-11-2026'), findsNothing);
         _assertNoShadows(tester);
 
         // Open Nurse Care details modal
@@ -184,7 +198,7 @@ void main() {
         expect(
           find.descendant(
             of: sheet,
-            matching: find.text('2026-12-02 · 4:14 ئێوارە'),
+            matching: find.text('2 کانوونی یەکەم 2026 · 4:14 ئێوارە'),
           ),
           findsOneWidget,
         );
@@ -251,7 +265,7 @@ void main() {
         expect(
           find.descendant(
             of: sheet,
-            matching: find.text('2026-11-30 · 9:05 بەیانی'),
+            matching: find.text('30 تشرینی دووەم 2026 · 9:05 بەیانی'),
           ),
           findsOneWidget,
         );

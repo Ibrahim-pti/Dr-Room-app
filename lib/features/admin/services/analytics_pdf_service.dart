@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/services/medical_report_pdf_service.dart';
+import '../../../core/utils/date_format_utils.dart';
 
 /// Official Executive Monthly Analytics & Accounting PDF Generator for Dr. Room Admin.
 class AnalyticsPdfService {
@@ -15,6 +16,8 @@ class AnalyticsPdfService {
   static const PdfColor indigoLight = PdfColor.fromInt(0xFFEFF6FF);
   static const PdfColor successColor = PdfColor.fromInt(0xFF059669);
   static const PdfColor successLight = PdfColor.fromInt(0xFFECFDF5);
+  static const PdfColor tealColor = PdfColor.fromInt(0xFF0D9488);
+  static const PdfColor tealLight = PdfColor.fromInt(0xFFF0FDFA);
   static const PdfColor warningColor = PdfColor.fromInt(0xFFD97706);
   static const PdfColor warningLight = PdfColor.fromInt(0xFFFFFBEB);
   static const PdfColor dangerColor = PdfColor.fromInt(0xFFDC2626);
@@ -38,6 +41,7 @@ class AnalyticsPdfService {
     return switch (key) {
       'lab' => 'پشکنینی تاقیگە',
       'nursing' => 'پەرستاری ماڵەوە',
+      'delivery' => 'کارمەندی گەیاندن',
       _ => 'هەموو خزمەتگوزارییەکان',
     };
   }
@@ -96,6 +100,7 @@ class AnalyticsPdfService {
 
     final summary = (report['summary'] as Map?) ?? {};
     final overall = (report['overall'] as Map?) ?? {};
+    final deliverySummary = (report['delivery_summary'] as Map?) ?? {};
     final ecosystem = (report['ecosystem'] as Map?) ?? {};
     final serviceBreakdown = ((report['service_breakdown'] as List?) ?? [])
         .where((s) => s is Map && (s['key'] ?? '').toString() != 'pharmacy')
@@ -104,6 +109,7 @@ class AnalyticsPdfService {
     final topItems = (report['top_items'] as List?) ?? [];
     final topLabs = (report['top_labs'] as List?) ?? [];
     final topNurses = (report['top_nurses'] as List?) ?? [];
+    final topDrivers = (report['top_drivers'] as List?) ?? [];
     final ledgerOrders = (report['ledger_orders'] as List?) ?? [];
 
     final selectedMonth = (report['selected_month'] ?? 'all').toString();
@@ -172,7 +178,15 @@ class AnalyticsPdfService {
                   _buildFinancialStrip(summary, ttfBold),
                   pw.SizedBox(height: 14),
 
-                  // 4. System Ecosystem & Sector Breakdown
+                  // 4. Delivery Staff Summary
+                  if (deliverySummary.isNotEmpty || ((ecosystem['total_drivers'] ?? 0) as num) > 0) ...[
+                    _sectionHeading('داتای کارمەندانی گەیاندن (دلیڤەری)', ttfBold),
+                    pw.SizedBox(height: 6),
+                    _buildDeliverySummarySection(deliverySummary, ecosystem, ttfBold),
+                    pw.SizedBox(height: 14),
+                  ],
+
+                  // 5. System Ecosystem & Sector Breakdown
                   if (serviceBreakdown.isNotEmpty) ...[
                     _sectionHeading('دابەشبوونی کەرتەکان و دۆخی سیستەم', ttfBold),
                     pw.SizedBox(height: 6),
@@ -180,7 +194,7 @@ class AnalyticsPdfService {
                     pw.SizedBox(height: 14),
                   ],
 
-                  // 5. Monthly Breakdown Table
+                  // 6. Monthly Breakdown Table
                   if (monthlyRows.isNotEmpty) ...[
                     _sectionHeading('خشتەی ڕاپۆرتی مانگانە (بەراوردی مانگەکان)', ttfBold),
                     pw.SizedBox(height: 6),
@@ -188,7 +202,7 @@ class AnalyticsPdfService {
                     pw.SizedBox(height: 14),
                   ],
 
-                  // 6. Top Requested Services & Providers
+                  // 7. Top Requested Services & Providers
                   if (topItems.isNotEmpty) ...[
                     _sectionHeading('زۆرترین پشکنین و خزمەتگوزاری داواکراو', ttfBold),
                     pw.SizedBox(height: 6),
@@ -196,10 +210,10 @@ class AnalyticsPdfService {
                     pw.SizedBox(height: 14),
                   ],
 
-                  if (topLabs.isNotEmpty || topNurses.isNotEmpty) ...[
-                    _sectionHeading('باشترین تاقیگە و پەرستارەکانی ماوەکە', ttfBold),
+                  if (topLabs.isNotEmpty || topNurses.isNotEmpty || topDrivers.isNotEmpty) ...[
+                    _sectionHeading('باشترین تاقیگە، پەرستار و کارمەندانی گەیاندن', ttfBold),
                     pw.SizedBox(height: 6),
-                    _buildTopProvidersRow(topLabs, topNurses, ttfBold),
+                    _buildTopProvidersRow(topLabs, topNurses, topDrivers, ttfBold),
                     pw.SizedBox(height: 14),
                   ],
 
@@ -443,6 +457,7 @@ class AnalyticsPdfService {
         children: [
           _miniStat('داهاتی کاش', _formatIqd(summary['cash_revenue']), successColor, ttfBold),
           _miniStat('داهاتی ئۆنلاین', _formatIqd(summary['online_revenue']), indigoColor, ttfBold),
+          _miniStat('کرێی گەیاندن', _formatIqd(summary['delivery_fees']), tealColor, ttfBold),
           _miniStat('خەرجییەکان', _formatIqd(summary['expenses_total']), dangerColor, ttfBold),
           _miniStat('داشکاندنەکان', _formatIqd(summary['discount_total']), warningColor, ttfBold),
           _miniStat('قازانجی پوختی سەکۆ', _formatIqd(summary['net_profit']), primaryColor, ttfBold),
@@ -610,83 +625,179 @@ class AnalyticsPdfService {
     );
   }
 
+  static pw.Widget _buildDeliverySummarySection(
+    Map deliverySummary,
+    Map ecosystem,
+    pw.Font ttfBold,
+  ) {
+    final completed = _formatNum(deliverySummary['completed_deliveries'] ?? 0);
+    final total = _formatNum(deliverySummary['total_deliveries'] ?? 0);
+    final active = _formatNum(deliverySummary['active_deliveries'] ?? 0);
+    final totalFees = _formatIqd(deliverySummary['delivery_fees_total'] ?? 0);
+    final cashCollected = _formatIqd(deliverySummary['cash_collected_total'] ?? 0);
+    final cashCount = _formatNum(deliverySummary['cash_deliveries_count'] ?? 0);
+    final onlineCount = _formatNum(deliverySummary['online_deliveries_count'] ?? 0);
+    final onlineFees = _formatIqd(deliverySummary['online_delivery_fees'] ?? 0);
+    final totalDrivers = _formatNum(ecosystem['total_drivers'] ?? 0);
+    final onlineDrivers = _formatNum(ecosystem['online_drivers'] ?? 0);
+
+    return pw.Row(
+      children: [
+        _kpiCard(
+          'گەیاندنەکان',
+          '$completed / $total',
+          'چالاک: $active | کارمەندان: $onlineDrivers / $totalDrivers لە هێڵ',
+          tealColor,
+          tealLight,
+          ttfBold,
+        ),
+        pw.SizedBox(width: 8),
+        _kpiCard(
+          'کۆی کرێی گەیاندن',
+          totalFees,
+          'کارمەندانی چالاک: ${_formatNum(deliverySummary['active_drivers_count'] ?? 0)}',
+          indigoColor,
+          indigoLight,
+          ttfBold,
+        ),
+        pw.SizedBox(width: 8),
+        _kpiCard(
+          'کاشی وەرگیراو (دلیڤەری)',
+          cashCollected,
+          '$cashCount گەیاندنی کاش | کرێ: ${_formatIqd(deliverySummary['cash_delivery_fees'] ?? 0)}',
+          successColor,
+          successLight,
+          ttfBold,
+        ),
+        pw.SizedBox(width: 8),
+        _kpiCard(
+          'گەیاندنی ئۆنلاین',
+          onlineCount,
+          'کرێی گەیاندن: $onlineFees',
+          primaryColor,
+          primaryLight,
+          ttfBold,
+        ),
+      ],
+    );
+  }
+
   static pw.Widget _buildTopProvidersRow(
     List topLabs,
     List topNurses,
+    List topDrivers,
     pw.Font ttfBold,
   ) {
-    return pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
-        pw.Expanded(
-          child: pw.Container(
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              child: pw.Container(
+                padding: const pw.EdgeInsets.all(8),
+                decoration: pw.BoxDecoration(
+                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+                  border: pw.Border.all(color: borderColor, width: 0.6),
+                ),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('باشترین تاقیگەکان', style: pw.TextStyle(font: ttfBold, fontSize: 9, color: indigoColor)),
+                    pw.SizedBox(height: 4),
+                    if (topLabs.isEmpty)
+                      pw.Text('هیچ داتایەک نییە', style: const pw.TextStyle(fontSize: 8, color: textMuted))
+                    else
+                      ...topLabs.map((l) => pw.Padding(
+                            padding: const pw.EdgeInsets.symmetric(vertical: 2),
+                            child: pw.Row(
+                              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                              children: [
+                                pw.Expanded(
+                                  child: pw.Text(
+                                    '${l['name']} (${l['orders_count']} داواکاری)',
+                                    style: const pw.TextStyle(fontSize: 8, color: textColor),
+                                  ),
+                                ),
+                                pw.Text(_formatIqd(l['revenue']), style: pw.TextStyle(font: ttfBold, fontSize: 8, color: indigoColor)),
+                              ],
+                            ),
+                          )),
+                  ],
+                ),
+              ),
+            ),
+            pw.SizedBox(width: 10),
+            pw.Expanded(
+              child: pw.Container(
+                padding: const pw.EdgeInsets.all(8),
+                decoration: pw.BoxDecoration(
+                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+                  border: pw.Border.all(color: borderColor, width: 0.6),
+                ),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('باشترین پەرستارەکان', style: pw.TextStyle(font: ttfBold, fontSize: 9, color: successColor)),
+                    pw.SizedBox(height: 4),
+                    if (topNurses.isEmpty)
+                      pw.Text('هیچ داتایەک نییە', style: const pw.TextStyle(fontSize: 8, color: textMuted))
+                    else
+                      ...topNurses.map((n) => pw.Padding(
+                            padding: const pw.EdgeInsets.symmetric(vertical: 2),
+                            child: pw.Row(
+                              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                              children: [
+                                pw.Expanded(
+                                  child: pw.Text(
+                                    '${n['name']} (${n['orders_count']} داواکاری)',
+                                    style: const pw.TextStyle(fontSize: 8, color: textColor),
+                                  ),
+                                ),
+                                pw.Text(_formatIqd(n['revenue']), style: pw.TextStyle(font: ttfBold, fontSize: 8, color: successColor)),
+                              ],
+                            ),
+                          )),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (topDrivers.isNotEmpty) ...[
+          pw.SizedBox(height: 8),
+          pw.Container(
             padding: const pw.EdgeInsets.all(8),
             decoration: pw.BoxDecoration(
+              color: tealLight,
               borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
-              border: pw.Border.all(color: borderColor, width: 0.6),
+              border: pw.Border.all(color: tealColor, width: 0.6),
             ),
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text('باشترین تاقیگەکان', style: pw.TextStyle(font: ttfBold, fontSize: 9, color: indigoColor)),
+                pw.Text('باشترین کارمەندانی گەیاندن (دلیڤەری)', style: pw.TextStyle(font: ttfBold, fontSize: 9, color: tealColor)),
                 pw.SizedBox(height: 4),
-                if (topLabs.isEmpty)
-                  pw.Text('هیچ داتایەک نییە', style: const pw.TextStyle(fontSize: 8, color: textMuted))
-                else
-                  ...topLabs.map((l) => pw.Padding(
-                        padding: const pw.EdgeInsets.symmetric(vertical: 2),
-                        child: pw.Row(
-                          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                          children: [
-                            pw.Expanded(
-                              child: pw.Text(
-                                '${l['name']} (${l['orders_count']} داواکاری)',
-                                style: const pw.TextStyle(fontSize: 8, color: textColor),
-                              ),
+                ...topDrivers.map((d) => pw.Padding(
+                      padding: const pw.EdgeInsets.symmetric(vertical: 2),
+                      child: pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                        children: [
+                          pw.Expanded(
+                            child: pw.Text(
+                              '${d['name']} (${d['orders_count']} گەیاندن · کاش: ${_formatIqd(d['cash_collected'])})',
+                              style: const pw.TextStyle(fontSize: 8, color: textColor),
                             ),
-                            pw.Text(_formatIqd(l['revenue']), style: pw.TextStyle(font: ttfBold, fontSize: 8, color: indigoColor)),
-                          ],
-                        ),
-                      )),
+                          ),
+                          pw.Text('کرێ: ${_formatIqd(d['delivery_fees'])}', style: pw.TextStyle(font: ttfBold, fontSize: 8, color: tealColor)),
+                        ],
+                      ),
+                    )),
               ],
             ),
           ),
-        ),
-        pw.SizedBox(width: 10),
-        pw.Expanded(
-          child: pw.Container(
-            padding: const pw.EdgeInsets.all(8),
-            decoration: pw.BoxDecoration(
-              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
-              border: pw.Border.all(color: borderColor, width: 0.6),
-            ),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text('باشترین پەرستارەکان', style: pw.TextStyle(font: ttfBold, fontSize: 9, color: successColor)),
-                pw.SizedBox(height: 4),
-                if (topNurses.isEmpty)
-                  pw.Text('هیچ داتایەک نییە', style: const pw.TextStyle(fontSize: 8, color: textMuted))
-                else
-                  ...topNurses.map((n) => pw.Padding(
-                        padding: const pw.EdgeInsets.symmetric(vertical: 2),
-                        child: pw.Row(
-                          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                          children: [
-                            pw.Expanded(
-                              child: pw.Text(
-                                '${n['name']} (${n['orders_count']} داواکاری)',
-                                style: const pw.TextStyle(fontSize: 8, color: textColor),
-                              ),
-                            ),
-                            pw.Text(_formatIqd(n['revenue']), style: pw.TextStyle(font: ttfBold, fontSize: 8, color: successColor)),
-                          ],
-                        ),
-                      )),
-              ],
-            ),
-          ),
-        ),
+        ],
       ],
     );
   }
@@ -714,13 +825,27 @@ class AnalyticsPdfService {
               : (status == 'cancelled' || status == 'rejected'
                   ? dangerColor
                   : warningColor);
+          final provName = (o['provider_name'] ?? '-').toString();
+          final drvName = (o['driver_name'] ?? '').toString().trim();
+          final dFee = double.tryParse('${o['delivery_fee'] ?? 0}') ?? 0;
+          final providerDisplay = drvName.isNotEmpty
+              ? (drvName == provName
+                  ? '$drvName (دلیڤەری: ${_formatIqd(dFee)})'
+                  : '$provName / گەیاندن: $drvName (${_formatIqd(dFee)})')
+              : provName;
+          final dateDisplay = DateFormatUtils.formatLocalizedDateTime12(
+            o['created_at'] ?? o['date'],
+            localeCode: 'ckb',
+            includeTimeIfPresent: false,
+            fallback: (o['date'] ?? '').toString(),
+          );
           return pw.TableRow(
             children: [
               _cell((o['order_number'] ?? '#${o['id']}').toString(), ttfBold),
               _cell((o['patient_name'] ?? 'نەخۆش').toString(), ttfBold),
-              _cell((o['provider_name'] ?? '-').toString(), ttfBold),
+              _cell(providerDisplay, ttfBold),
               _cell((o['items_summary'] ?? '').toString(), ttfBold),
-              _cell((o['date'] ?? '').toString(), ttfBold),
+              _cell(dateDisplay, ttfBold),
               _cell(_statusLabel(status), ttfBold, color: sColor),
               _cell(_formatIqd(o['total_price']), ttfBold, bold: true),
             ],

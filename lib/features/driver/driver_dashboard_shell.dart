@@ -4798,7 +4798,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              'کات: ${TimeFormatUtils.format12DateTime(u['scheduled_at']?.toString())}',
+                              'کات: ${DateFormatUtils.formatLocalizedDateTime12(u['scheduled_at'], localeCode: _localeCode())}',
                               style: const TextStyle(
                                 fontFamily: 'Rabar',
                                 fontSize: 12,

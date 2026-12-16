@@ -24,7 +24,7 @@ class AdminAnalyticsController extends Controller
     {
         $selectedMonth = trim((string) $request->input('month', ''));
         $serviceFilter = trim((string) $request->input('service_type', 'all'));
-        if (!in_array($serviceFilter, ['all', 'lab', 'nursing'], true)) {
+        if (!in_array($serviceFilter, ['all', 'lab', 'nursing', 'delivery'], true)) {
             $serviceFilter = 'all';
         }
 
@@ -39,7 +39,7 @@ class AdminAnalyticsController extends Controller
             'assignedNurse:id,name',
             'assignedLab:id,name',
             'assignedPharmacy:id,name',
-            'assignedDriver:id,name',
+            'assignedDriver:id,name,phone',
         ])
             ->orderBy('created_at', 'desc')
             ->get();
@@ -64,9 +64,11 @@ class AdminAnalyticsController extends Controller
             ->values();
 
         // Apply service_type filter to orders for main report
-        $filteredOrders = $serviceFilter === 'all'
-            ? $orders
-            : $orders->filter(fn (Order $o) => $this->classifyOrderService($o) === $serviceFilter)->values();
+        $filteredOrders = match ($serviceFilter) {
+            'all' => $orders,
+            'delivery' => $orders->filter(fn (Order $o) => $this->isDeliveryOrder($o))->values(),
+            default => $orders->filter(fn (Order $o) => $this->classifyOrderService($o) === $serviceFilter)->values(),
+        };
 
         $periodOrders = $selectedMonth === 'all'
             ? $filteredOrders
@@ -108,6 +110,9 @@ class AdminAnalyticsController extends Controller
                 'completed_orders' => $row['completed_orders'] ?? 0,
                 'items_performed' => $row['items_performed'] ?? 0,
                 'new_users' => $row['new_users'] ?? 0,
+                'delivery_orders' => $row['delivery_orders'] ?? 0,
+                'completed_deliveries' => $row['completed_deliveries'] ?? 0,
+                'delivery_fees' => $row['delivery_fees'] ?? 0.0,
             ];
         })->values();
 
@@ -235,6 +240,71 @@ class AdminAnalyticsController extends Controller
             ->values()
             ->take(5);
 
+        // Top Drivers & Delivery Summary in period
+        $driverModels = Driver::all()->keyBy('user_id');
+        $periodDeliveryOrders = $periodOrders->filter(fn (Order $o) => $this->isDeliveryOrder($o))->values();
+        $completedDeliveriesSlice = $periodDeliveryOrders->filter(fn (Order $o) => $this->isCompletedDeliveryOrder($o))->values();
+        $cancelledDeliveriesSlice = $periodDeliveryOrders->filter(
+            fn (Order $o) => in_array($o->status, ['cancelled', 'rejected'], true)
+                || $o->delivery_status === 'cancelled'
+        )->values();
+        $activeDeliveriesSlice = $periodDeliveryOrders->reject(
+            fn (Order $o) => $this->isCompletedDeliveryOrder($o)
+                || in_array($o->status, ['cancelled', 'rejected'], true)
+                || $o->delivery_status === 'cancelled'
+        )->values();
+
+        $cashCompletedDeliveries = $completedDeliveriesSlice->filter(fn (Order $o) => Driver::isCashOrder($o));
+        $onlineCompletedDeliveries = $completedDeliveriesSlice->reject(fn (Order $o) => Driver::isCashOrder($o));
+        $labDeliveriesCount = $completedDeliveriesSlice->filter(fn (Order $o) => $this->classifyOrderService($o) === 'lab')->count();
+        $otherDeliveriesCount = $completedDeliveriesSlice->count() - $labDeliveriesCount;
+
+        $deliverySummary = [
+            'total_deliveries' => $periodDeliveryOrders->count(),
+            'completed_deliveries' => $completedDeliveriesSlice->count(),
+            'active_deliveries' => $activeDeliveriesSlice->count(),
+            'cancelled_deliveries' => $cancelledDeliveriesSlice->count(),
+            'delivery_fees_total' => (float) $completedDeliveriesSlice->sum(fn (Order $o) => $this->effectiveDeliveryFee($o)),
+            'orders_total_value' => (float) $completedDeliveriesSlice->sum('total_price'),
+            'cash_deliveries_count' => $cashCompletedDeliveries->count(),
+            'cash_collected_total' => (float) $cashCompletedDeliveries->sum('total_price'),
+            'cash_delivery_fees' => (float) $cashCompletedDeliveries->sum(fn (Order $o) => $this->effectiveDeliveryFee($o)),
+            'online_deliveries_count' => $onlineCompletedDeliveries->count(),
+            'online_delivery_fees' => (float) $onlineCompletedDeliveries->sum(fn (Order $o) => $this->effectiveDeliveryFee($o)),
+            'active_drivers_count' => $completedDeliveriesSlice->pluck('assigned_driver_id')->filter()->unique()->count(),
+            'lab_deliveries_count' => $labDeliveriesCount,
+            'other_deliveries_count' => $otherDeliveriesCount,
+        ];
+
+        $topDrivers = $completedDeliveriesSlice
+            ->filter(fn (Order $o) => !empty($o->assigned_driver_id))
+            ->groupBy('assigned_driver_id')
+            ->map(function (Collection $group) use ($driverModels) {
+                /** @var Order $first */
+                $first = $group->first();
+                $uid = $first->assigned_driver_id;
+                $drv = $driverModels->get($uid);
+                $cashSlice = $group->filter(fn (Order $o) => Driver::isCashOrder($o));
+                $onlineSlice = $group->reject(fn (Order $o) => Driver::isCashOrder($o));
+                return [
+                    'id' => $uid,
+                    'name' => $first->assignedDriver->name ?? ('کارمەندی گەیاندن #' . $uid),
+                    'phone' => $first->assignedDriver->phone ?? '',
+                    'orders_count' => $group->count(),
+                    'revenue' => (float) $group->sum('total_price'),
+                    'delivery_fees' => (float) $group->sum(fn (Order $o) => $this->effectiveDeliveryFee($o)),
+                    'cash_collected' => (float) $cashSlice->sum('total_price'),
+                    'cash_count' => $cashSlice->count(),
+                    'online_count' => $onlineSlice->count(),
+                    'rating' => (float) ($drv?->rating ?? 5.0),
+                    'duty_status' => (string) ($drv?->duty_status ?? 'offline'),
+                    'vehicle_type' => (string) ($drv?->vehicle_type ?? 'motorcycle'),
+                ];
+            })
+            ->sortByDesc('orders_count')
+            ->values()
+            ->take(10);
+
         // System-wide ecosystem counts
         $ecosystem = [
             'total_patients' => $patients->count(),
@@ -283,16 +353,19 @@ class AdminAnalyticsController extends Controller
                 'patient_name' => $order->patient->name ?? 'نەخۆش',
                 'patient_phone' => $order->patient->phone ?? '',
                 'provider_name' => $providerName,
+                'driver_name' => $order->assignedDriver->name ?? '',
+                'delivery_status' => (string) ($order->delivery_status ?? ''),
                 'service_type' => $svc,
                 'items_summary' => $itemsSummary,
                 'status' => (string) ($order->status ?? 'pending'),
                 'payment_method' => strtolower((string) ($order->payment_method ?? 'cash')),
                 'total_price' => (float) ($order->total_price ?? 0),
                 'commission_amount' => (float) ($order->commission_amount ?? 0),
-                'delivery_fee' => (float) ($order->delivery_fee ?? 0),
+                'delivery_fee' => $this->effectiveDeliveryFee($order),
                 'discount_amount' => (float) ($order->discount_amount ?? 0),
                 'date' => $localTime?->format('Y-m-d') ?? '',
                 'time' => $localTime?->format('h:i A') ?? '',
+                'created_at' => $localTime?->format('Y-m-d H:i') ?? '',
             ];
         })->values();
 
@@ -314,6 +387,8 @@ class AdminAnalyticsController extends Controller
                 'top_items' => $topItems,
                 'top_labs' => $topLabs,
                 'top_nurses' => $topNurses,
+                'top_drivers' => $topDrivers,
+                'delivery_summary' => $deliverySummary,
                 'ecosystem' => $ecosystem,
                 'branding' => $branding,
                 'ledger_orders' => $ledgerOrders,
@@ -335,7 +410,12 @@ class AdminAnalyticsController extends Controller
             }
             return max(0.0, (float) ($o->total_price ?? 0) - (float) ($o->commission_amount ?? 0));
         });
-        $deliveryFees = (float) $completed->sum(fn (Order $o) => (float) ($o->delivery_fee ?? 0));
+        $deliverySlice = $orders->filter(fn (Order $o) => $this->isDeliveryOrder($o));
+        $completedDeliveries = $deliverySlice->filter(fn (Order $o) => $this->isCompletedDeliveryOrder($o));
+        $completedForDeliveryFee = $orders
+            ->reject(fn (Order $o) => in_array($o->status, ['cancelled', 'rejected'], true))
+            ->filter(fn (Order $o) => $o->status === 'completed' || ($this->isDeliveryOrder($o) && $o->delivery_status === 'delivered'));
+        $deliveryFees = (float) $completedForDeliveryFee->sum(fn (Order $o) => $this->effectiveDeliveryFee($o));
 
         $nonCancelled = $orders->reject(fn (Order $o) => in_array($o->status, ['cancelled', 'rejected'], true));
         $discountTotal = (float) $nonCancelled->sum(fn (Order $o) => (float) ($o->discount_amount ?? 0));
@@ -378,6 +458,8 @@ class AdminAnalyticsController extends Controller
             'commission_total' => $commissionTotal,
             'provider_net' => $providerNet,
             'delivery_fees' => $deliveryFees,
+            'delivery_orders' => $deliverySlice->count(),
+            'completed_deliveries' => $completedDeliveries->count(),
             'discount_total' => $discountTotal,
             'discounted_orders' => $discountedOrders,
             'cash_revenue' => $cashRevenue,
@@ -400,6 +482,37 @@ class AdminAnalyticsController extends Controller
             return 'nursing';
         }
         return 'other';
+    }
+
+    private function isDeliveryOrder(Order $order): bool
+    {
+        if (!empty($order->assigned_driver_id)) {
+            return true;
+        }
+        $st = strtolower(trim((string) ($order->service_type ?? '')));
+        return str_contains($st, 'driver') || str_contains($st, 'deliver') || str_contains($st, 'گەیاندن');
+    }
+
+    private function isCompletedDeliveryOrder(Order $order): bool
+    {
+        if (!$this->isDeliveryOrder($order)) {
+            return false;
+        }
+        if (in_array($order->status, ['cancelled', 'rejected'], true) || $order->delivery_status === 'cancelled') {
+            return false;
+        }
+        return $order->status === 'completed' || $order->delivery_status === 'delivered';
+    }
+
+    private function effectiveDeliveryFee(Order $order): float
+    {
+        if ((float) ($order->delivery_fee ?? 0) > 0) {
+            return (float) $order->delivery_fee;
+        }
+        if (!empty($order->assigned_driver_id)) {
+            return $order->resolveDeliveryFee();
+        }
+        return 0.0;
     }
 
     private function localMonth($dt): ?string

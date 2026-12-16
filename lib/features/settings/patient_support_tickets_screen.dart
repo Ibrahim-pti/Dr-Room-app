@@ -6,6 +6,7 @@ import 'package:easy_localization/easy_localization.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/date_format_utils.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 
 class PatientSupportTicketsScreen extends StatefulWidget {
@@ -574,24 +575,16 @@ class _PatientSupportTicketsScreenState
                                 color: Colors.grey,
                               ),
                               const SizedBox(width: 4),
-                              Builder(
-                                builder: (_) {
-                                  final dt = DateTime.tryParse(
-                                    '${t['created_at'] ?? ''}',
-                                  );
-                                  return Text(
-                                    dt != null
-                                        ? DateFormat(
-                                            'yyyy/MM/dd HH:mm',
-                                          ).format(dt)
-                                        : '',
-                                    style: const TextStyle(
-                                      fontFamily: 'Rabar',
-                                      fontSize: 11,
-                                      color: Colors.grey,
-                                    ),
-                                  );
-                                },
+                              Text(
+                                DateFormatUtils.formatLocalizedDateTime12(
+                                  t['created_at'],
+                                  localeCode: Localizations.localeOf(context).languageCode,
+                                ),
+                                style: const TextStyle(
+                                  fontFamily: 'Rabar',
+                                  fontSize: 11,
+                                  color: Colors.grey,
+                                ),
                               ),
                               const Spacer(),
                               const Text(

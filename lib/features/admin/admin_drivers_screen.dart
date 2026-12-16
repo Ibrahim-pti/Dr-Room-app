@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/driver_earnings_pdf_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
+import '../../core/utils/date_format_utils.dart';
 import '../../core/utils/driver_profile_helper.dart';
 import '../../core/utils/erbil_map_service.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
@@ -2859,7 +2860,13 @@ class _AdminDriversScreenState extends State<AdminDriversScreen>
             _profileRow('هەڵسەنگاندن', '${rating.toStringAsFixed(1)} ★'),
             if ((driver['created_at'] ?? '').toString().isNotEmpty) ...[
               const SizedBox(height: 7),
-              _profileRow('بەرواری تۆمارکردن', '${driver['created_at']}'),
+              _profileRow(
+                'بەرواری تۆمارکردن',
+                DateFormatUtils.formatLocalizedDateTime12(
+                  driver['created_at'],
+                  localeCode: Localizations.localeOf(context).languageCode,
+                ),
+              ),
             ],
           ],
         ),

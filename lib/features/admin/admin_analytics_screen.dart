@@ -6,6 +6,7 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:intl/intl.dart' as intl;
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/date_format_utils.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 import 'admin_app_bar.dart';
 import 'admin_ui.dart';
@@ -25,6 +26,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
   static const _violet = Color(0xFF7C3AED);
   static const _indigo = Color(0xFF2563EB);
   static const _emerald = Color(0xFF059669);
+  static const _teal = Color(0xFF0D9488);
   static const _amber = Color(0xFFD97706);
   static const _rose = Color(0xFFE11D48);
 
@@ -33,10 +35,10 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
   String? _error;
 
   late String _selectedMonth;
-  String _serviceType = 'all'; // all, lab, nursing
+  String _serviceType = 'all'; // all, lab, nursing, delivery
   String _ledgerStatusFilter = 'all'; // all, completed, active, cancelled
   int? _selectedChartIndex;
-  int _providerTab = 0; // 0 = labs, 1 = nurses
+  int _providerTab = 0; // 0 = labs, 1 = nurses, 2 = drivers
 
   Map<String, dynamic> _report = {};
 
@@ -216,6 +218,8 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                         _buildPrimaryKpisGrid(isDark),
                         const SizedBox(height: 12),
                         _buildFinancialStrip(isDark),
+                        const SizedBox(height: 16),
+                        _buildDeliveryAnalyticsCard(isDark),
                         const SizedBox(height: 18),
                         _buildSixMonthChartCard(isDark),
                         const SizedBox(height: 18),
@@ -284,6 +288,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
       (key: 'all', label: 'analytics_filter_all'.tr(), icon: Iconsax.category),
       (key: 'lab', label: 'analytics_filter_lab'.tr(), icon: Iconsax.microscope),
       (key: 'nursing', label: 'analytics_filter_nursing'.tr(), icon: Iconsax.profile_2user),
+      (key: 'delivery', label: 'analytics_filter_delivery'.tr(), icon: Iconsax.truck_fast),
     ];
 
     return Container(
@@ -547,7 +552,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                 icon: Iconsax.wallet_3,
                 color: _violet,
                 footerLeft: 'کۆمیشن: ${_formatIqd(summary['commission_total'])}',
-                footerRight: 'پوختی دابینکار: ${_formatCompact(summary['provider_net'])}',
+                footerRight: 'پوختەی دابینکەر: ${_formatCompact(summary['provider_net'])}',
               ),
             ),
             const SizedBox(width: 10),
@@ -656,27 +661,24 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
           const SizedBox(height: 8),
           Container(height: 1, color: AppColors.getBorder(context).withValues(alpha: 0.6)),
           const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              runSpacing: 2,
+              children: [
+                Text(
                   footerLeft,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'Rabar',
                     fontSize: 10,
                     color: AppColors.getTextSubtitle(context),
                   ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
+                Text(
                   footerRight,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'Rabar',
                     fontSize: 10,
@@ -684,8 +686,8 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                     color: AppColors.getTextTitle(context),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -696,7 +698,10 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
   Widget _buildFinancialStrip(bool isDark) {
     final summary = (_report['summary'] as Map?) ?? {};
     final overall = (_report['overall'] as Map?) ?? {};
+    final delivery = (_report['delivery_summary'] as Map?) ?? {};
     final netProfit = double.tryParse('${summary['net_profit'] ?? 0}') ?? 0.0;
+    final deliveryCount =
+        delivery['completed_deliveries'] ?? summary['completed_deliveries'] ?? 0;
 
     final cards = [
       (
@@ -710,6 +715,12 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
         value: _formatIqd(summary['online_revenue']),
         tag: 'ئۆنلاین',
         color: _indigo,
+      ),
+      (
+        label: 'analytics_delivery_fees_label'.tr(),
+        value: _formatIqd(delivery['delivery_fees_total'] ?? summary['delivery_fees']),
+        tag: 'analytics_delivery_tag'.tr(args: ['$deliveryCount']),
+        color: _teal,
       ),
       (
         label: 'خەرجییەکانی ماوەکە',
@@ -733,7 +744,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
         label: 'کۆی داهات (هەموو کات)',
         value: _formatIqd(overall['gross_revenue']),
         tag: 'گشتی',
-        color: const Color(0xFF0D9488),
+        color: _teal,
       ),
     ];
 
@@ -798,6 +809,233 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
             ),
           );
         }).toList(),
+      ),
+    );
+  }
+
+  // ── 3.5 Delivery Staff Analytics Card ──
+  Widget _buildDeliveryAnalyticsCard(bool isDark) {
+    final delivery = (_report['delivery_summary'] as Map?) ?? {};
+    final summary = (_report['summary'] as Map?) ?? {};
+    final eco = (_report['ecosystem'] as Map?) ?? {};
+
+    final totalDeliveries =
+        (delivery['total_deliveries'] ?? summary['delivery_orders'] ?? 0) as num;
+    final completedDeliveries =
+        (delivery['completed_deliveries'] ?? summary['completed_deliveries'] ?? 0) as num;
+    final activeDeliveries = (delivery['active_deliveries'] ?? 0) as num;
+    final cancelledDeliveries = (delivery['cancelled_deliveries'] ?? 0) as num;
+    final totalFees = delivery['delivery_fees_total'] ?? summary['delivery_fees'] ?? 0;
+    final cashCollected = delivery['cash_collected_total'] ?? 0;
+    final cashCount = delivery['cash_deliveries_count'] ?? 0;
+    final cashFees = delivery['cash_delivery_fees'] ?? 0;
+    final onlineCount = delivery['online_deliveries_count'] ?? 0;
+    final onlineFees = delivery['online_delivery_fees'] ?? 0;
+    final activeDrivers = delivery['active_drivers_count'] ?? 0;
+    final labDelivCount = delivery['lab_deliveries_count'] ?? 0;
+    final otherDelivCount = delivery['other_deliveries_count'] ?? 0;
+    final totalDrivers = eco['total_drivers'] ?? 0;
+    final onlineDrivers = eco['online_drivers'] ?? 0;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.getSurface(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.getBorder(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: _teal.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Iconsax.truck_fast, color: _teal, size: 19),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'analytics_delivery_title'.tr(),
+                      style: TextStyle(
+                        fontFamily: 'Rabar',
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.getTextTitle(context),
+                      ),
+                    ),
+                    Text(
+                      'analytics_delivery_subtitle'.tr(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Rabar',
+                        fontSize: 10.5,
+                        color: AppColors.getTextSubtitle(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: _teal.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _teal.withValues(alpha: 0.25)),
+                ),
+                child: Text(
+                  '$onlineDrivers / $totalDrivers',
+                  style: const TextStyle(
+                    fontFamily: 'Rabar',
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: _teal,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _buildDeliveryMetricTile(
+                  label: 'analytics_delivery_completed'.tr(),
+                  value: '${_formatNum(completedDeliveries)} / ${_formatNum(totalDeliveries)}',
+                  sub: 'analytics_delivery_active_cancelled'.tr(
+                    args: ['$activeDeliveries', '$cancelledDeliveries'],
+                  ),
+                  color: _teal,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildDeliveryMetricTile(
+                  label: 'analytics_delivery_total_fees'.tr(),
+                  value: _formatIqd(totalFees),
+                  sub: 'analytics_delivery_active_drivers'.tr(
+                    args: ['$activeDrivers'],
+                  ),
+                  color: _indigo,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _buildDeliveryMetricTile(
+                  label: 'analytics_delivery_cash_collected'.tr(),
+                  value: _formatIqd(cashCollected),
+                  sub: 'analytics_delivery_cash_meta'.tr(
+                    args: ['$cashCount', _formatCompact(cashFees)],
+                  ),
+                  color: _emerald,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildDeliveryMetricTile(
+                  label: 'analytics_delivery_online_label'.tr(),
+                  value: 'analytics_delivery_tag'.tr(args: ['$onlineCount']),
+                  sub: 'analytics_delivery_fee_meta'.tr(
+                    args: [_formatIqd(onlineFees)],
+                  ),
+                  color: _violet,
+                ),
+              ),
+            ],
+          ),
+          if (completedDeliveries > 0) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: AppColors.getBackground(context),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.getBorder(context)),
+              ),
+              child: Text(
+                'analytics_delivery_split_meta'.tr(
+                  args: ['$labDelivCount', '$otherDelivCount'],
+                ),
+                style: TextStyle(
+                  fontFamily: 'Rabar',
+                  fontSize: 10.5,
+                  color: AppColors.getTextSubtitle(context),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ).animate().fadeIn(delay: 80.ms).slideY(begin: 0.03, end: 0);
+  }
+
+  Widget _buildDeliveryMetricTile({
+    required String label,
+    required String value,
+    required String sub,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.getBackground(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.getBorder(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: 'Rabar',
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: AppColors.getTextSubtitle(context),
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontFamily: 'Rabar',
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                color: color,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            sub,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: 'Rabar',
+              fontSize: 9.5,
+              color: AppColors.getTextSubtitle(context),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1607,7 +1845,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
     );
   }
 
-  // ── 8. Top Performing Labs & Nurses ──
+  // ── 8. Top Performing Labs, Nurses & Drivers ──
   Widget _buildTopProvidersCard(bool isDark) {
     final topLabs = ((_report['top_labs'] as List?) ?? [])
         .whereType<Map>()
@@ -1617,9 +1855,26 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
+    final topDrivers = ((_report['top_drivers'] as List?) ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
 
-    final list = _providerTab == 0 ? topLabs : topNurses;
-    final accent = _providerTab == 0 ? _indigo : _emerald;
+    final list = switch (_providerTab) {
+      0 => topLabs,
+      1 => topNurses,
+      _ => topDrivers,
+    };
+    final accent = switch (_providerTab) {
+      0 => _indigo,
+      1 => _emerald,
+      _ => _teal,
+    };
+    final tabIcon = switch (_providerTab) {
+      0 => Iconsax.microscope,
+      1 => Iconsax.profile_2user,
+      _ => Iconsax.truck_fast,
+    };
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1631,35 +1886,34 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'باشترین دابینکارەکانی ماوەکە',
-                  style: TextStyle(
-                    fontFamily: 'Rabar',
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.getTextTitle(context),
-                  ),
-                ),
+          Text(
+            'باشترین دابینکارەکانی ماوەکە',
+            style: TextStyle(
+              fontFamily: 'Rabar',
+              fontSize: 14.5,
+              fontWeight: FontWeight.bold,
+              color: AppColors.getTextTitle(context),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: AppColors.getBackground(context),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.getBorder(context)),
               ),
-              Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: AppColors.getBackground(context),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.getBorder(context)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _tabChip('تاقیگەکان', 0, _indigo),
-                    _tabChip('پەرستارەکان', 1, _emerald),
-                  ],
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _tabChip('analytics_tab_labs'.tr(), 0, _indigo),
+                  _tabChip('analytics_tab_nurses'.tr(), 1, _emerald),
+                  _tabChip('analytics_tab_drivers'.tr(), 2, _teal),
+                ],
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 12),
           if (list.isEmpty)
@@ -1667,9 +1921,11 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
               padding: const EdgeInsets.symmetric(vertical: 18),
               child: Center(
                 child: Text(
-                  _providerTab == 0
-                      ? 'هیچ داواکارییەکی تەواوکراوی تاقیگە نییە'
-                      : 'هیچ داواکارییەکی تەواوکراوی پەرستار نییە',
+                  switch (_providerTab) {
+                    0 => 'هیچ داواکارییەکی تەواوکراوی تاقیگە نییە',
+                    1 => 'هیچ داواکارییەکی تەواوکراوی پەرستار نییە',
+                    _ => 'analytics_empty_drivers'.tr(),
+                  },
                   style: AdminUi.subtitle,
                 ),
               ),
@@ -1678,6 +1934,18 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
             ...list.asMap().entries.map((entry) {
               final i = entry.key;
               final p = entry.value;
+              final isDriverTab = _providerTab == 2;
+              final subText = isDriverTab
+                  ? 'analytics_driver_summary_line'.tr(
+                      args: [
+                        '${p['orders_count'] ?? 0}',
+                        _formatIqd(p['cash_collected'] ?? 0),
+                      ],
+                    )
+                  : '${p['orders_count'] ?? 0} داواکاری تەواوکراو';
+              final trailingAmount = isDriverTab
+                  ? _formatIqd(p['delivery_fees'] ?? 0)
+                  : _formatIqd(p['revenue']);
               return Container(
                 margin: EdgeInsets.only(bottom: i == list.length - 1 ? 0 : 8),
                 padding: const EdgeInsets.all(11),
@@ -1692,9 +1960,7 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                       radius: 17,
                       backgroundColor: accent.withValues(alpha: 0.12),
                       child: Icon(
-                        _providerTab == 0
-                            ? Iconsax.microscope
-                            : Iconsax.profile_2user,
+                        tabIcon,
                         size: 16,
                         color: accent,
                       ),
@@ -1717,15 +1983,19 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                           ),
                           Row(
                             children: [
-                              Text(
-                                '${p['orders_count'] ?? 0} داواکاری تەواوکراو',
-                                style: TextStyle(
-                                  fontFamily: 'Rabar',
-                                  fontSize: 10.5,
-                                  color: AppColors.getTextSubtitle(context),
+                              Flexible(
+                                child: Text(
+                                  subText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'Rabar',
+                                    fontSize: 10.5,
+                                    color: AppColors.getTextSubtitle(context),
+                                  ),
                                 ),
                               ),
-                              if (_providerTab == 1 && p['rating'] != null) ...[
+                              if (_providerTab >= 1 && p['rating'] != null) ...[
                                 const SizedBox(width: 8),
                                 const Icon(Icons.star, size: 12, color: Colors.amber),
                                 const SizedBox(width: 2),
@@ -1742,14 +2012,29 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                         ],
                       ),
                     ),
-                    Text(
-                      _formatIqd(p['revenue']),
-                      style: TextStyle(
-                        fontFamily: 'Rabar',
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: accent,
-                      ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          trailingAmount,
+                          style: TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: accent,
+                          ),
+                        ),
+                        if (isDriverTab)
+                          Text(
+                            'analytics_delivery_total_fees'.tr(),
+                            style: TextStyle(
+                              fontFamily: 'Rabar',
+                              fontSize: 9,
+                              color: AppColors.getTextSubtitle(context),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
@@ -1940,6 +2225,10 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                           _miniCell(
                             'خەرجی',
                             _formatCompact(row['expenses_total']),
+                          ),
+                          _miniCell(
+                            'analytics_delivery_completed'.tr(),
+                            '${row['completed_deliveries'] ?? 0} (${_formatCompact(row['delivery_fees'] ?? 0)})',
                           ),
                         ],
                       ),
@@ -2162,15 +2451,40 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Expanded(
-                          child: Text(
-                            '${o['provider_name']} • ${o['date']} • $payLabel',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: 'Rabar',
-                              fontSize: 10,
-                              color: AppColors.getTextSubtitle(context),
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${o['provider_name']} • ${DateFormatUtils.formatLocalizedDateTime12(o['created_at'] ?? o['date'], localeCode: Localizations.localeOf(context).languageCode)} • $payLabel',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Rabar',
+                                  fontSize: 10,
+                                  color: AppColors.getTextSubtitle(context),
+                                ),
+                              ),
+                              if ((o['driver_name'] ?? '').toString().trim().isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    'analytics_ledger_driver_fee'.tr(
+                                      args: [
+                                        '${o['driver_name']}',
+                                        _formatIqd(o['delivery_fee'] ?? 0),
+                                      ],
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontFamily: 'Rabar',
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: _teal,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                         Text(

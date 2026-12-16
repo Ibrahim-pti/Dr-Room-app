@@ -700,7 +700,7 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
     final providerName = _providerName(order);
     final dt = _recordDate(tx);
     final dateStr = dt != null
-        ? DateFormatUtils.formatDateTime12(
+        ? DateFormatUtils.formatLocalizedDateTime12(
             dt,
             localeCode: Localizations.localeOf(context).languageCode,
           )
@@ -2104,7 +2104,7 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
 
     final dt = _recordDate(tx);
     final dateStr = dt != null
-        ? DateFormatUtils.formatDateTime12(
+        ? DateFormatUtils.formatLocalizedDateTime12(
             dt,
             localeCode: Localizations.localeOf(context).languageCode,
           )

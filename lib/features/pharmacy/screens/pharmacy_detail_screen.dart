@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/pharmacy_model.dart';
 import '../models/medication_model.dart';
+import '../../../core/utils/date_format_utils.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../data/pharmacy_repository.dart';
 import '../providers/cart_provider.dart';
@@ -1388,9 +1389,12 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
               final String name = review['user_name'] ?? review['user']?['name'] ?? 'بەکارھێنەر';
               final double rating = double.tryParse('${review['rating'] ?? 5.0}') ?? 5.0;
               final String comment = review['comment'] ?? '';
-              final String date = review['created_at'] != null 
-                  ? review['created_at'].toString().split('T').first 
-                  : (review['date'] ?? 'پێش چەند ڕۆژێک');
+              final String date = review['created_at'] != null
+                  ? DateFormatUtils.formatIsoShortDate(
+                      review['created_at'],
+                      localeCode: context.locale.languageCode,
+                    )
+                  : (review['date'] ?? 'پێش چەند ڕۆژێک').toString();
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 12),
