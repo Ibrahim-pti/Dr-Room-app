@@ -849,13 +849,6 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
               color: cardBg,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: borderColor),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
             ),
             child: IconButton(
               icon: Icon(
@@ -894,13 +887,6 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                   color: cardBg,
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: borderColor),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
                 ),
                 child: Row(
                   children: [
@@ -912,15 +898,6 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                           colors: [Color(0xFF3B82F6), Color(0xFF2563EB)],
                         ),
                         borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(
-                              0xFF3B82F6,
-                            ).withValues(alpha: 0.3),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
                       ),
                       child: Icon(
                         _currentOrder.icon,
@@ -1298,13 +1275,6 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                     color: cardBg,
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(color: borderColor),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.02),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1449,13 +1419,6 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                   color: cardBg,
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: borderColor),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.02),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

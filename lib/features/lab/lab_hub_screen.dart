@@ -1210,15 +1210,6 @@ class _LabHubScreenState extends State<LabHubScreen> {
                                             : const Color(0xFFE2E8F0)),
                                     width: isSelected ? 1.8 : 1,
                                   ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: isSelected
-                                          ? const Color(0xFF10B981).withValues(alpha: 0.12)
-                                          : Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1691,13 +1682,6 @@ class _LabHubScreenState extends State<LabHubScreen> {
                                               : const Color(0xFFE2E8F0)),
                                       width: isTestInCart ? 1.5 : 1,
                                     ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.03),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ],
                                   ),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -2148,15 +2132,6 @@ class _LabHubScreenState extends State<LabHubScreen> {
                                           ),
                                     width: isPkgInCart ? 2 : 1.5,
                                   ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: isDark ? 0.2 : 0.04,
-                                      ),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
