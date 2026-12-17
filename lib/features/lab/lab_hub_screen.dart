@@ -8,6 +8,7 @@ import '../../core/utils/api_client.dart';
 import '../../core/providers/cart_provider.dart';
 import '../../core/utils/currency.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
+import '../../core/widgets/section_hub_components.dart';
 import '../requests/my_requests_screen.dart';
 import '../ai_assistant/ai_symptom_checker_screen.dart';
 import 'upload_prescription_screen.dart';
@@ -167,13 +168,6 @@ class _LabHubScreenState extends State<LabHubScreen> {
               color: const Color(0xFF2563EB).withValues(alpha: 0.2),
               width: 1.5,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(14.5),
@@ -2380,118 +2374,75 @@ class _LabHubScreenState extends State<LabHubScreen> {
 
     return Scaffold(
       backgroundColor: bg,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // ── Top Header ──
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isDark
-                              ? const Color(0xFF334155)
-                              : const Color(0xFFE2E8F0),
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        size: 18,
+      body: Column(
+        children: [
+          // ── Top Blue Header ──
+          SectionHubHeader(
+            title: 'lab_hub_title'.tr(),
+            subtitle: 'lab_hub_subtitle'.tr(),
+            onBack: () => Navigator.pop(context),
+            trailing: GestureDetector(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const AllLabsScreen(),
+                  ),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Iconsax.buildings,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _labsList.isNotEmpty
+                          ? '${'lab_hub_labs'.tr()} (${_labsList.length})'
+                          : 'lab_hub_labs'.tr(),
+                      style: const TextStyle(
+                        fontFamily: 'Rabar',
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'lab_hub_title'.tr(),
-                          style: TextStyle(
-                            fontFamily: 'Rabar',
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A),
-                          ),
-                        ),
-                        Text(
-                          'lab_hub_subtitle'.tr(),
-                          style: const TextStyle(
-                            fontFamily: 'Rabar',
-                            fontSize: 12,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const AllLabsScreen(),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Iconsax.buildings,
-                            color: Color(0xFF2563EB),
-                            size: 16,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            _labsList.isNotEmpty
-                                ? '${'lab_hub_labs'.tr()} (${_labsList.length})'
-                                : 'lab_hub_labs'.tr(),
-                            style: const TextStyle(
-                              fontFamily: 'Rabar',
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF2563EB),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          if (_isLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20),
+              child: LinearProgressIndicator(
+                minHeight: 2.5,
+                backgroundColor: Colors.transparent,
+                color: Color(0xFF2563EB),
               ),
             ),
 
-            if (_isLoading)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20),
-                child: LinearProgressIndicator(
-                  minHeight: 2.5,
-                  backgroundColor: Colors.transparent,
-                  color: Color(0xFF2563EB),
-                ),
-              ),
-
-            // ── Main Feature Cards List ──
-            Expanded(
+          // ── Main Feature Cards List ──
+          Expanded(
+            child: SafeArea(
+              top: false,
+              bottom: cart.items.isEmpty,
               child: RefreshIndicator(
                 onRefresh: _fetchDynamicData,
                 color: const Color(0xFF2563EB),
@@ -2596,8 +2547,8 @@ class _LabHubScreenState extends State<LabHubScreen> {
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
 
       // ── Talabat-style Floating Cart Bar ──
@@ -2623,13 +2574,6 @@ class _LabHubScreenState extends State<LabHubScreen> {
                         end: Alignment.centerLeft,
                       ),
                       borderRadius: BorderRadius.circular(18),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.38),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
                     ),
                     child: Row(
                       children: [
@@ -2701,188 +2645,14 @@ class _LabHubScreenState extends State<LabHubScreen> {
     String? badgeText,
     required VoidCallback onTap,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(22),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: isDark
-                    ? const Color(0xFF334155)
-                    : const Color(0xFFE2E8F0),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: color.withValues(alpha: isDark ? 0.12 : 0.05),
-                  blurRadius: 16,
-                  offset: const Offset(0, 5),
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.02),
-                  blurRadius: 4,
-                  offset: const Offset(0, 1),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                // Number & Icon Badge
-                Stack(
-                  clipBehavior: Clip.none,
-                  alignment: AlignmentDirectional.topStart,
-                  children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            color.withValues(alpha: isDark ? 0.22 : 0.14),
-                            color.withValues(alpha: isDark ? 0.10 : 0.05),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: color.withValues(alpha: isDark ? 0.35 : 0.2),
-                          width: 1.2,
-                        ),
-                      ),
-                      child: Icon(icon, color: color, size: 26),
-                    ),
-                    PositionedDirectional(
-                      top: -4,
-                      start: -4,
-                      child: Container(
-                        width: 22,
-                        height: 22,
-                        decoration: BoxDecoration(
-                          color: color,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isDark
-                                ? const Color(0xFF1E293B)
-                                : Colors.white,
-                            width: 2.2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: color.withValues(alpha: 0.45),
-                              blurRadius: 5,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          number,
-                          style: const TextStyle(
-                            fontFamily: 'Rabar',
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                            height: 1,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              title,
-                              style: TextStyle(
-                                fontFamily: 'Rabar',
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.bold,
-                                color: isDark
-                                    ? Colors.white
-                                    : const Color(0xFF0F172A),
-                              ),
-                            ),
-                          ),
-                          if (badgeText != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 3.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: color.withValues(
-                                  alpha: isDark ? 0.2 : 0.1,
-                                ),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: color.withValues(alpha: 0.25),
-                                  width: 0.8,
-                                ),
-                              ),
-                              child: Text(
-                                badgeText,
-                                style: TextStyle(
-                                  fontFamily: 'Rabar',
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: color,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontFamily: 'Rabar',
-                          fontSize: 12,
-                          color: isDark
-                              ? const Color(0xFF94A3B8)
-                              : const Color(0xFF64748B),
-                          height: 1.38,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF334155).withValues(alpha: 0.5)
-                        : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 13,
-                    color: isDark
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF64748B),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return SectionHubFeatureCard(
+      number: number,
+      title: title,
+      subtitle: subtitle,
+      icon: icon,
+      color: color,
+      badgeText: badgeText,
+      onTap: onTap,
     );
   }
 }

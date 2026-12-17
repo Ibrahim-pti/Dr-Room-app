@@ -667,4 +667,53 @@ class OrderNotificationService
             }
         }
     }
+
+    /**
+     * Notify the patient when Dr. Room staff / nurse sends a direct reply to their order or prescription.
+     */
+    public static function notifyStaffReply(Order $order, string $reply, ?User $replier = null): void
+    {
+        if (!$order->patient_id) {
+            return;
+        }
+
+        $trimmed = trim($reply);
+        if ($trimmed === '') {
+            return;
+        }
+
+        $orderNumber = '#' . $order->id;
+        $order->loadMissing('assignedNurse', 'staffReplyAuthor');
+        $author = $replier ?? $order->staffReplyAuthor ?? $order->assignedNurse;
+
+        $authorCkb = trim((string) ($author?->name ?: ($author?->name_en ?: 'ستافی دکتۆر ڕووم')));
+        $authorKmr = trim((string) ($author?->name_kmr ?: ($author?->name ?: 'ستافێ دکتۆر رووم')));
+        $authorAr = trim((string) ($author?->name_ar ?: ($author?->name ?: 'طاقم دكتور روم')));
+        $authorEn = trim((string) ($author?->name_en ?: ($author?->name ?: 'Dr. Room Staff')));
+
+        $preview = mb_strlen($trimmed) > 140 ? mb_substr($trimmed, 0, 140) . '…' : $trimmed;
+
+        self::sendBatch([$order->patient_id], [
+            'title'       => "وەڵامی ستافی دکتۆر ڕووم ({$orderNumber}) 💬",
+            'title_kmr'   => "بەرسڤا ستافێ دکتۆر رووم ({$orderNumber}) 💬",
+            'title_ar'    => "رد طاقم دكتور روم ({$orderNumber}) 💬",
+            'title_en'    => "Dr. Room Staff Reply ({$orderNumber}) 💬",
+            'message'     => "{$authorCkb}: {$preview}",
+            'message_kmr' => "{$authorKmr}: {$preview}",
+            'message_ar'  => "{$authorAr}: {$preview}",
+            'message_en'  => "{$authorEn}: {$preview}",
+            'type'        => 'staff_reply',
+            'data'        => [
+                'target'       => 'order_details',
+                'order_id'     => $order->id,
+                'service_type' => (string) ($order->service_type ?? 'nursing'),
+                'staff_reply'  => $trimmed,
+            ],
+        ], [
+            'target'       => 'order_details',
+            'order_id'     => (string) $order->id,
+            'service_type' => (string) ($order->service_type ?? 'nursing'),
+            'type'         => 'staff_reply',
+        ]);
+    }
 }

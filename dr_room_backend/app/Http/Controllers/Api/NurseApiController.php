@@ -763,6 +763,121 @@ class NurseApiController extends Controller
         ]);
     }
 
+    /**
+     * List the authenticated patient's recent nursing orders/prescriptions and staff replies.
+     */
+    public function prescriptionReplies(Request $request)
+    {
+        $lang = ApiLocale::current($request);
+        $userId = Auth::id();
+
+        $orders = \App\Models\Order::where('patient_id', $userId)
+            ->forNursing()
+            ->with(['assignedNurse:id,name,name_en,name_ar,name_kmr,profile_image', 'staffReplyAuthor:id,name,name_en,name_ar,name_kmr,profile_image', 'items'])
+            ->orderByRaw('CASE WHEN staff_reply IS NOT NULL AND staff_reply != "" THEN 0 ELSE 1 END')
+            ->orderByDesc('staff_reply_at')
+            ->orderByDesc('created_at')
+            ->limit(25)
+            ->get();
+
+        $statusLabelsMap = static fn (string $st): array => match (strtolower(trim($st))) {
+            'pending' => [
+                'ckb' => 'چاوەڕوانی وەڵامی ستافە',
+                'kmr' => 'چاڤەڕێی بەرسڤا ستافییە',
+                'ar'  => 'بانتظار رد الطاقم',
+                'en'  => 'Awaiting Staff Reply',
+            ],
+            'processing', 'in_progress', 'accepted', 'approved', 'confirmed' => [
+                'ckb' => 'لە قۆناغی جێبەجێکردندایە',
+                'kmr' => 'د بجهئینانێ دایە',
+                'ar'  => 'قيد التنفيذ',
+                'en'  => 'In Progress',
+            ],
+            'on_the_way' => [
+                'ckb' => 'پەرستار لە ڕێگادایە',
+                'kmr' => 'پەرستار د ڕێکێ دایە',
+                'ar'  => 'الممرض في الطريق',
+                'en'  => 'Nurse On The Way',
+            ],
+            'completed', 'delivered', 'done' => [
+                'ckb' => 'تەواوکراوە',
+                'kmr' => 'تمامکری',
+                'ar'  => 'مكتمل',
+                'en'  => 'Completed',
+            ],
+            'cancelled', 'rejected' => [
+                'ckb' => 'هەڵوەشێنراوەتەوە',
+                'kmr' => 'هاتیە هەلوەشاندن',
+                'ar'  => 'ملغي',
+                'en'  => 'Cancelled',
+            ],
+            default => [
+                'ckb' => 'چاوەڕوانی',
+                'kmr' => 'چاڤەڕێ',
+                'ar'  => 'قيد الانتظار',
+                'en'  => 'Pending',
+            ],
+        };
+
+        $replies = $orders->map(function (\App\Models\Order $order) use ($lang, $statusLabelsMap) {
+            $author = $order->staffReplyAuthor ?? $order->assignedNurse;
+            $fallbackNurse = ApiLocale::pick([
+                'ckb' => 'ستافی دکتۆر ڕووم',
+                'kmr' => 'ستافێ دکتۆر رووم',
+                'ar'  => 'طاقم دكتور روم',
+                'en'  => 'Dr. Room Staff',
+            ], $lang);
+
+            $nameCkb = $author?->name ?: ($author?->name_en ?: 'ستافی دکتۆر ڕووم');
+            $nameKmr = $author?->name_kmr ?: ($author?->name ?: 'ستافێ دکتۆر رووم');
+            $nameAr = $author?->name_ar ?: ($author?->name_en ?: 'طاقم دكتور روم');
+            $nameEn = $author?->name_en ?: ($author?->name ?: 'Dr. Room Staff');
+            $chosenNurse = match ($lang) {
+                'en' => $nameEn,
+                'ar' => $nameAr,
+                'kmr' => $nameKmr,
+                default => $nameCkb,
+            } ?: $fallbackNurse;
+
+            $statusMap = $statusLabelsMap((string) ($order->status ?? 'pending'));
+            $createdLocal = $order->created_at?->timezone('Asia/Baghdad');
+            $replyLocal = $order->staff_reply_at?->timezone('Asia/Baghdad');
+            $patientDetails = is_array($order->patient_details)
+                ? $order->patient_details
+                : (json_decode((string) $order->patient_details, true) ?: []);
+
+            return [
+                'order_id' => $order->id,
+                'order_number' => '#' . $order->id,
+                'status' => $order->status,
+                'status_label' => $statusMap[$lang] ?? $statusMap['ckb'],
+                'status_labels' => $statusMap,
+                'staff_reply' => filled($order->staff_reply) ? (string) $order->staff_reply : null,
+                'has_reply' => filled($order->staff_reply),
+                'staff_reply_at' => $order->staff_reply_at?->toIso8601String(),
+                'staff_reply_at_display' => $replyLocal?->format('Y-m-d h:i A'),
+                'created_at' => $order->created_at?->toIso8601String(),
+                'created_at_display' => $createdLocal?->format('Y-m-d h:i A'),
+                'nurse_name' => $chosenNurse,
+                'nurse_name_ckb' => $nameCkb,
+                'nurse_name_kmr' => $nameKmr,
+                'nurse_name_ar' => $nameAr,
+                'nurse_name_en' => $nameEn,
+                'nurse_avatar' => \App\Models\Order::resolveStorageUrl($author?->profile_image),
+                'prescription_url' => $order->extractPrescriptionUrl(),
+                'patient_notes' => filled($patientDetails['notes'] ?? null) ? (string) $patientDetails['notes'] : null,
+                'items_summary' => collect($order->items ?? [])->pluck('item_name')->filter()->implode(' • '),
+            ];
+        })->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => $replies,
+            'replies' => $replies,
+            'total_replied' => $replies->where('has_reply', true)->count(),
+        ]);
+    }
+
     private function calculateTotalFee(array $serviceIds)
     {
         $prices = [

@@ -388,6 +388,36 @@ class DateFormatUtils {
     return '$datePart$separator$timePart';
   }
 
+  /// Formats any date/datetime into localized weekday + date + 12-hour time
+  /// (e.g. `چوارشەممە، 2 کانوونی یەکەم 2026 · 4:13 د.ن`).
+  static String formatLocalizedDateTimeWithWeekday12(
+    dynamic raw, {
+    String localeCode = 'ckb',
+    String separator = ' · ',
+    bool includeTimeIfPresent = true,
+    String fallback = '',
+  }) {
+    if (raw == null) return fallback;
+    final dt = parseFlexibleDate(raw);
+    final rawStr = normalizeDigits(raw.toString().trim());
+    if (dt == null) return rawStr.isEmpty ? fallback : rawStr;
+
+    final lang = _norm(localeCode);
+    final base = formatFullDate(dt, localeCode: lang);
+    final hasExplicitTime =
+        raw is DateTime || RegExp(r'\d{1,2}:\d{2}').hasMatch(rawStr);
+    if (!hasExplicitTime || !includeTimeIfPresent) {
+      return base;
+    }
+
+    final timePart = TimeFormatUtils.format12HourMinute(
+      dt.hour,
+      dt.minute,
+      localeCode: lang,
+    );
+    return '$base$separator$timePart';
+  }
+
   /// Formats a `YYYY-MM-DD` date into a localized weekday + today/yesterday label.
   static String formatDayLabel(
     String ymd, {

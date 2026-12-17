@@ -247,4 +247,123 @@ class NursingTeamPrescriptionFlowTest extends TestCase
         $dash->assertOk();
         $this->assertNull(collect($dash->json('data.available_orders'))->firstWhere('id', $order->id));
     }
+
+    public function test_web_nurse_reply_stores_staff_reply_notifies_patient_and_returns_in_prescription_replies(): void
+    {
+        $patient = $this->createPatient();
+        $webNurse = $this->createWebNurse('Sarwar Nurse');
+        $webNurse->update([
+            'name_en' => 'Nurse Sarwar',
+            'name_ar' => 'الممرض سرور',
+            'name_kmr' => 'پەرستار سەروەر',
+        ]);
+
+        $createRes = $this->actingAs($patient, 'sanctum')->postJson('/api/orders', [
+            'service_type' => 'nursing',
+            'subtotal' => 15000,
+            'extra_fee' => 0,
+            'total_price' => 15000,
+            'payment_method' => 'cash',
+            'location_details' => 'گەڕەکی بەختیاری، هەولێر',
+            'items' => [
+                [
+                    'name' => 'داواکاری خزمەتگوزاری پەرستاری بە وێنەی ڕەچەتە',
+                    'price' => 15000,
+                    'quantity' => 1,
+                    'extra_data' => [
+                        'prescription_path' => 'prescriptions/rx-reply.jpg',
+                        'is_prescription' => true,
+                        'type' => 'nursing_prescription',
+                    ],
+                ],
+            ],
+        ]);
+        $createRes->assertStatus(201);
+        $order = Order::findOrFail((int) $createRes->json('order.id'));
+
+        $this->actingAs($webNurse, 'web')
+            ->post(route('nurse.appointments.reply', $order), [
+                'staff_reply' => 'پەرستار ئامادەیە بۆ سەردان، تکایە لە ماڵەوە بمێنەرەوە.',
+            ])
+            ->assertRedirect();
+
+        $order->refresh();
+        $this->assertSame($webNurse->id, $order->assigned_nurse_id);
+        $this->assertSame('processing', $order->status);
+        $this->assertSame('پەرستار ئامادەیە بۆ سەردان، تکایە لە ماڵەوە بمێنەرەوە.', $order->staff_reply);
+        $this->assertSame($webNurse->id, $order->staff_reply_by);
+        $this->assertNotNull($order->staff_reply_at);
+
+        // Localized AppNotification created for patient
+        $notif = \App\Models\AppNotification::where('user_id', $patient->id)
+            ->where('type', 'staff_reply')
+            ->latest('id')
+            ->first();
+        $this->assertNotNull($notif);
+        $this->assertNotEmpty($notif->title_kmr);
+        $this->assertNotEmpty($notif->title_ar);
+        $this->assertNotEmpty($notif->title_en);
+        $this->assertStringContainsString('پەرستار ئامادەیە بۆ سەردان', (string) $notif->message);
+
+        // Verify /api/nursing/prescription-replies across locales
+        $enReplies = $this->actingAs($patient, 'sanctum')->getJson('/api/nursing/prescription-replies?lang=en');
+        $enReplies->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('total_replied', 1)
+            ->assertJsonPath('data.0.order_id', $order->id)
+            ->assertJsonPath('data.0.has_reply', true)
+            ->assertJsonPath('data.0.staff_reply', 'پەرستار ئامادەیە بۆ سەردان، تکایە لە ماڵەوە بمێنەرەوە.')
+            ->assertJsonPath('data.0.nurse_name', 'Nurse Sarwar');
+
+        $arReplies = $this->actingAs($patient, 'sanctum')->getJson('/api/nursing/prescription-replies?lang=ar');
+        $arReplies->assertOk()
+            ->assertJsonPath('data.0.nurse_name', 'الممرض سرور');
+
+        $kmrReplies = $this->actingAs($patient, 'sanctum')->getJson('/api/nursing/prescription-replies?lang=kmr');
+        $kmrReplies->assertOk()
+            ->assertJsonPath('data.0.nurse_name', 'پەرستار سەروەر');
+
+        // Verify /api/orders/{id} exposes staff_reply & staff_reply_by_name
+        $showRes = $this->actingAs($patient, 'sanctum')->getJson("/api/orders/{$order->id}?lang=en");
+        $showRes->assertOk()
+            ->assertJsonPath('data.staff_reply', 'پەرستار ئامادەیە بۆ سەردان، تکایە لە ماڵەوە بمێنەرەوە.')
+            ->assertJsonPath('data.staff_reply_by_name', 'Nurse Sarwar');
+    }
+
+    public function test_mobile_nurse_can_reply_via_driver_api_and_claims_unassigned_nursing_order(): void
+    {
+        $patient = $this->createPatient();
+        $mobileNurse = $this->createDriverUser('mobile_nurse', null, 'available', 'Mobile Nurse Alan');
+
+        $createRes = $this->actingAs($patient, 'sanctum')->postJson('/api/orders', [
+            'service_type' => 'nursing',
+            'subtotal' => 20000,
+            'extra_fee' => 0,
+            'total_price' => 20000,
+            'payment_method' => 'cash',
+            'location_details' => 'شەقامی ١٠٠ مەتری، هەولێر',
+            'items' => [
+                [
+                    'name' => 'داواکاری پەرستاری',
+                    'price' => 20000,
+                    'quantity' => 1,
+                ],
+            ],
+        ]);
+        $createRes->assertStatus(201);
+        $order = Order::findOrFail((int) $createRes->json('order.id'));
+
+        $replyRes = $this->actingAs($mobileNurse, 'sanctum')->postJson("/api/driver/orders/{$order->id}/reply?lang=en", [
+            'staff_reply' => 'I have reviewed your prescription and will arrive in 20 minutes.',
+        ]);
+        $replyRes->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('order.staff_reply', 'I have reviewed your prescription and will arrive in 20 minutes.');
+
+        $order->refresh();
+        $this->assertSame($mobileNurse->id, $order->assigned_nurse_id);
+        $this->assertSame($mobileNurse->id, $order->assigned_driver_id);
+        $this->assertSame('processing', $order->status);
+        $this->assertSame($mobileNurse->id, $order->staff_reply_by);
+    }
 }

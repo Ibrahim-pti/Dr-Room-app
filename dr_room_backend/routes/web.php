@@ -100,6 +100,7 @@ Route::prefix('nurse')->middleware(['auth', IsNurse::class])->group(function () 
     Route::get('/appointments', [NurseAppointmentController::class, 'index'])->name('nurse.appointments.index');
     Route::patch('/appointments/{appointment}/status', [NurseAppointmentController::class, 'updateStatus'])->name('nurse.appointments.update_status');
     Route::post('/appointments/{appointment}/accept', [NurseAppointmentController::class, 'acceptRequest'])->name('nurse.appointments.accept');
+    Route::post('/appointments/{appointment}/reply', [NurseAppointmentController::class, 'reply'])->name('nurse.appointments.reply');
     
     // New Feature Placeholders (Nurse)
     $nursePlaceholder = function ($title) {

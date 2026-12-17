@@ -79,6 +79,15 @@ class OrderModel {
   final String? estimatedDurationLabelAr;
   final String? estimatedDurationLabelEn;
 
+  final String? staffReply;
+  final DateTime? staffReplyAt;
+  final String? staffReplyAtDisplay;
+  final String? staffReplyByName;
+  final String? staffReplyByNameCkb;
+  final String? staffReplyByNameKmr;
+  final String? staffReplyByNameAr;
+  final String? staffReplyByNameEn;
+
   final double price;
   final DateTime date;
   final String? assignedNurseId;
@@ -144,6 +153,14 @@ class OrderModel {
     this.estimatedDurationLabelKmr,
     this.estimatedDurationLabelAr,
     this.estimatedDurationLabelEn,
+    this.staffReply,
+    this.staffReplyAt,
+    this.staffReplyAtDisplay,
+    this.staffReplyByName,
+    this.staffReplyByNameCkb,
+    this.staffReplyByNameKmr,
+    this.staffReplyByNameAr,
+    this.staffReplyByNameEn,
     required this.price,
     required this.date,
     this.assignedNurseId,
@@ -272,6 +289,16 @@ class OrderModel {
       estimatedDurationLabelKmr: estLabels?['kmr']?.toString(),
       estimatedDurationLabelAr: estLabels?['ar']?.toString(),
       estimatedDurationLabelEn: estLabels?['en']?.toString(),
+      staffReply: json['staff_reply']?.toString().trim().isNotEmpty == true
+          ? json['staff_reply']?.toString().trim()
+          : null,
+      staffReplyAt: DateTime.tryParse(json['staff_reply_at']?.toString() ?? '')?.toLocal(),
+      staffReplyAtDisplay: json['staff_reply_at_display']?.toString(),
+      staffReplyByName: json['staff_reply_by_name']?.toString(),
+      staffReplyByNameCkb: json['staff_reply_by_name_ckb']?.toString(),
+      staffReplyByNameKmr: json['staff_reply_by_name_kmr']?.toString(),
+      staffReplyByNameAr: json['staff_reply_by_name_ar']?.toString(),
+      staffReplyByNameEn: json['staff_reply_by_name_en']?.toString(),
       price: double.tryParse(json['total_price']?.toString() ?? '') ?? 0.0,
       date: DateTime.tryParse(json['created_at']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
       assignedNurseId: nurse?['id']?.toString(),
@@ -326,6 +353,7 @@ class OrderModel {
     List<dynamic>? items,
     String? prescriptionImage,
     double? serviceFee,
+    String? staffReply,
   }) {
     return OrderModel(
       id: id,
@@ -345,6 +373,14 @@ class OrderModel {
       estimatedDurationLabelKmr: estimatedDurationLabelKmr,
       estimatedDurationLabelAr: estimatedDurationLabelAr,
       estimatedDurationLabelEn: estimatedDurationLabelEn,
+      staffReply: staffReply ?? this.staffReply,
+      staffReplyAt: staffReplyAt,
+      staffReplyAtDisplay: staffReplyAtDisplay,
+      staffReplyByName: staffReplyByName,
+      staffReplyByNameCkb: staffReplyByNameCkb,
+      staffReplyByNameKmr: staffReplyByNameKmr,
+      staffReplyByNameAr: staffReplyByNameAr,
+      staffReplyByNameEn: staffReplyByNameEn,
       price: price,
       date: date,
       assignedNurseId: assignedNurseId ?? this.assignedNurseId,
@@ -571,6 +607,21 @@ class OrderModel {
       return statusLabelCkb!.trim();
     }
     return status.label;
+  }
+
+  /// Context-aware localized staff reply author name.
+  String localizedStaffReplyAuthor(BuildContext context) {
+    final lang = context.locale.languageCode.toLowerCase();
+    final picked = switch (lang) {
+      'kmr' => staffReplyByNameKmr ?? staffReplyByName ?? staffReplyByNameCkb,
+      'ar' => staffReplyByNameAr ?? staffReplyByName ?? staffReplyByNameEn,
+      'en' => staffReplyByNameEn ?? staffReplyByName,
+      _ => staffReplyByNameCkb ?? staffReplyByName,
+    };
+    if (picked != null && picked.trim().isNotEmpty) {
+      return picked.trim();
+    }
+    return localizedNurseName(context) ?? 'nursing_team_reply_note_title'.tr();
   }
 
   /// Context-aware localized estimated processing duration from the lab/provider.

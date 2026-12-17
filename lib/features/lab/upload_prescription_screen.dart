@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -24,6 +24,7 @@ class UploadPrescriptionScreen extends StatefulWidget {
   aiAnalyzeOverride;
   final Future<({String url, String path})?> Function(File image)?
   uploadPrescriptionOverride;
+  final Future<List<Map<String, dynamic>>> Function()? staffRepliesOverride;
   final WidgetBuilder? cartScreenBuilder;
 
   const UploadPrescriptionScreen({
@@ -33,6 +34,7 @@ class UploadPrescriptionScreen extends StatefulWidget {
     this.initialImageOverride,
     this.aiAnalyzeOverride,
     this.uploadPrescriptionOverride,
+    this.staffRepliesOverride,
     this.cartScreenBuilder,
   });
 
@@ -60,6 +62,10 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
   final Set<String> _selectedTestIds = {};
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
+
+  // Nursing Staff Replies State
+  bool _isLoadingReplies = false;
+  List<Map<String, dynamic>> _staffReplies = [];
 
   static final List<Map<String, dynamic>> _defaultLabTests = [
     {
@@ -206,6 +212,9 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
     } else {
       _fetchProviders();
     }
+    if (widget.isNursing) {
+      _fetchStaffReplies();
+    }
   }
 
   @override
@@ -330,6 +339,404 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  Future<void> _fetchStaffReplies() async {
+    if (!widget.isNursing) return;
+    if (widget.staffRepliesOverride == null &&
+        widget.availableProvidersOverride != null) {
+      return;
+    }
+
+    if (mounted) {
+      setState(() => _isLoadingReplies = true);
+    }
+
+    try {
+      List<Map<String, dynamic>> parsed = [];
+      if (widget.staffRepliesOverride != null) {
+        parsed = await widget.staffRepliesOverride!();
+      } else {
+        if (await ApiClient.hasAuthToken()) {
+          final res = await ApiClient.get('/nursing/prescription-replies');
+          if (res.statusCode == 200) {
+            final decoded = jsonDecode(res.body);
+            final rawList = decoded is Map
+                ? (decoded['data'] ?? decoded['replies'] ?? [])
+                : (decoded is List ? decoded : []);
+            if (rawList is List) {
+              parsed = rawList
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList();
+            }
+          }
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _staffReplies = parsed;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading nursing staff replies: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingReplies = false);
+      }
+    }
+  }
+
+  String _localizedReplyAuthor(Map<String, dynamic> item) {
+    final lang = context.locale.languageCode.toLowerCase();
+    final candidate = switch (lang) {
+      'kmr' => item['nurse_name_kmr'] ?? item['nurse_name'] ?? item['nurse_name_ckb'],
+      'ar' => item['nurse_name_ar'] ?? item['nurse_name'] ?? item['nurse_name_en'],
+      'en' => item['nurse_name_en'] ?? item['nurse_name'],
+      _ => item['nurse_name_ckb'] ?? item['nurse_name'],
+    };
+    final text = candidate?.toString().trim() ?? '';
+    return text.isNotEmpty ? text : 'nursing_team_reply_note_title'.tr();
+  }
+
+  Widget _buildNursingStaffReplySection(
+    bool isDark,
+    Color cardBg,
+    Color borderColor,
+  ) {
+    final repliesWithText = _staffReplies
+        .where((r) => (r['staff_reply']?.toString().trim() ?? '').isNotEmpty)
+        .toList();
+    final awaitingReplies = _staffReplies
+        .where((r) => (r['staff_reply']?.toString().trim() ?? '').isEmpty)
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // ── 1. Info Card: "پاشان وەڵام ئەدرێتەوە لەلایەن ستافی دکتۆر رووم" ──
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF0F9FF),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: const Color(0xFF0284C7).withValues(alpha: 0.28),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0284C7).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Iconsax.messages_2,
+                  color: Color(0xFF0284C7),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'nursing_team_reply_note_title'.tr(),
+                      style: TextStyle(
+                        fontFamily: 'Rabar',
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'nursing_team_reply_note_desc'.tr(),
+                      style: TextStyle(
+                        fontFamily: 'Rabar',
+                        fontSize: 12.5,
+                        height: 1.45,
+                        color: isDark
+                            ? const Color(0xFF93C5FD)
+                            : const Color(0xFF0369A1),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // ── 2. Staff Reply Box: "وەڵامی ستافی دکتۆر رووم" ──
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0D9488).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Iconsax.health,
+                      color: Color(0xFF0D9488),
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'nursing_staff_reply_section_title'.tr(),
+                      style: TextStyle(
+                        fontFamily: 'Rabar',
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                    ),
+                  ),
+                  if (_isLoadingReplies)
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Color(0xFF0D9488),
+                      ),
+                    )
+                  else
+                    InkWell(
+                      onTap: _fetchStaffReplies,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Iconsax.refresh,
+                              size: 14,
+                              color: Color(0xFF0D9488),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'nursing_staff_reply_refresh'.tr(),
+                              style: const TextStyle(
+                                fontFamily: 'Rabar',
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0D9488),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (repliesWithText.isEmpty && awaitingReplies.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? const Color(0xFF1E293B).withValues(alpha: 0.6)
+                        : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Text(
+                    'nursing_staff_reply_empty'.tr(),
+                    style: const TextStyle(
+                      fontFamily: 'Rabar',
+                      fontSize: 12.5,
+                      color: Color(0xFF64748B),
+                      height: 1.5,
+                    ),
+                  ),
+                )
+              else ...[
+                if (repliesWithText.isEmpty && awaitingReplies.isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7).withValues(
+                        alpha: isDark ? 0.14 : 0.6,
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Iconsax.clock,
+                          size: 18,
+                          color: Color(0xFFD97706),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'nursing_staff_reply_awaiting'.tr(),
+                            style: TextStyle(
+                              fontFamily: 'Rabar',
+                              fontSize: 12.5,
+                              height: 1.45,
+                              color: isDark
+                                  ? const Color(0xFFFCD34D)
+                                  : const Color(0xFF92400E),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ...repliesWithText.take(5).map((item) {
+                  final author = _localizedReplyAuthor(item);
+                  final replyBody = (item['staff_reply'] ?? '').toString().trim();
+                  final replyTime = (item['staff_reply_at_display'] ??
+                          item['created_at_display'] ??
+                          '')
+                      .toString()
+                      .trim();
+                  final orderNum = (item['order_id'] ?? '').toString();
+                  final statusLabel = (item['status_label'] ?? '').toString();
+
+                  return Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF0FDFA),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: const Color(0xFF0D9488).withValues(alpha: 0.28),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                author,
+                                style: TextStyle(
+                                  fontFamily: 'Rabar',
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
+                                ),
+                              ),
+                            ),
+                            if (orderNum.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0D9488)
+                                      .withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  'nursing_staff_reply_order_ref'.tr(
+                                    args: [orderNum],
+                                  ),
+                                  style: const TextStyle(
+                                    fontFamily: 'Rabar',
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF0F766E),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          replyBody,
+                          style: TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 13,
+                            height: 1.55,
+                            color: isDark
+                                ? const Color(0xFFE2E8F0)
+                                : const Color(0xFF1E293B),
+                          ),
+                        ),
+                        if (replyTime.isNotEmpty || statusLabel.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              if (statusLabel.isNotEmpty)
+                                Expanded(
+                                  child: Text(
+                                    statusLabel,
+                                    style: const TextStyle(
+                                      fontFamily: 'Rabar',
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF0D9488),
+                                    ),
+                                  ),
+                                ),
+                              if (replyTime.isNotEmpty)
+                                Directionality(
+                                  textDirection: TextDirection.ltr,
+                                  child: Text(
+                                    replyTime,
+                                    style: const TextStyle(
+                                      fontFamily: 'Rabar',
+                                      fontSize: 10.5,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   String _formatCity(dynamic cityRaw) {
@@ -1872,6 +2279,11 @@ class _UploadPrescriptionScreenState extends State<UploadPrescriptionScreen> {
                       const SizedBox(height: 28),
                       _buildLabTestsSection(isDark, cardBg, borderColor),
                     ],
+                  ],
+
+                  if (widget.isNursing) ...[
+                    const SizedBox(height: 20),
+                    _buildNursingStaffReplySection(isDark, cardBg, borderColor),
                   ],
                 ],
               ),

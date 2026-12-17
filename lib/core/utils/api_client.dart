@@ -74,6 +74,12 @@ class ApiClient {
     return _prefs ??= await SharedPreferences.getInstance();
   }
 
+  static Future<bool> hasAuthToken() async {
+    final prefs = await _getPrefs();
+    final token = prefs.getString('auth_token');
+    return token != null && token.trim().isNotEmpty;
+  }
+
   static String? _activeLocale;
 
   static String get activeLocale => normalizeLocale(_activeLocale ?? 'ckb');

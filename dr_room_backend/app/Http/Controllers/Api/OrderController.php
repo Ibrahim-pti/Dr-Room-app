@@ -15,7 +15,7 @@ class OrderController extends Controller
     {
         $lang = \App\Support\ApiLocale::current($request);
         $orders = Order::where('patient_id', Auth::id())
-            ->with(['items', 'assignedNurse.nurse', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedDriver.driver'])
+            ->with(['items', 'assignedNurse.nurse', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedDriver.driver', 'staffReplyAuthor'])
             ->orderBy('created_at', 'desc')
             ->get();
             
@@ -28,7 +28,7 @@ class OrderController extends Controller
     {
         $lang = \App\Support\ApiLocale::current($request);
         $order = Order::where('patient_id', Auth::id())
-            ->with(['items', 'assignedNurse.nurse', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedDriver.driver'])
+            ->with(['items', 'assignedNurse.nurse', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedDriver.driver', 'staffReplyAuthor'])
             ->findOrFail($id);
 
         return response()->json([
@@ -587,6 +587,19 @@ class OrderController extends Controller
             ? max(0, (int) round(now()->diffInSeconds($order->estimated_ready_at, false)))
             : null;
 
+        $staffAuthor = $order->staffReplyAuthor ?? $order->assignedNurse;
+        $replyAuthorNameCkb = $staffAuthor?->name ?: ($staffAuthor?->name_en ?: null);
+        $replyAuthorNameKmr = $staffAuthor?->name_kmr ?: $replyAuthorNameCkb;
+        $replyAuthorNameAr = $staffAuthor?->name_ar ?: ($staffAuthor?->name_en ?: $replyAuthorNameCkb);
+        $replyAuthorNameEn = $staffAuthor?->name_en ?: $replyAuthorNameCkb;
+        $replyAuthorName = match ($langCode) {
+            'en' => $replyAuthorNameEn,
+            'ar' => $replyAuthorNameAr,
+            'kmr' => $replyAuthorNameKmr,
+            default => $replyAuthorNameCkb,
+        };
+        $replyLocalAt = $order->staff_reply_at?->timezone('Asia/Baghdad');
+
         return [
             'id' => $order->id,
             'patient_id' => $order->patient_id,
@@ -617,6 +630,15 @@ class OrderController extends Controller
             'estimated_remaining_seconds' => $estimatedRemainingSeconds,
             'estimated_duration_label' => $estimatedLabels[$langCode] ?? $estimatedLabels['ckb'],
             'estimated_duration_labels' => $estimatedLabels,
+            'staff_reply' => filled($order->staff_reply) ? (string) $order->staff_reply : null,
+            'staff_reply_at' => $order->staff_reply_at?->toIso8601String(),
+            'staff_reply_at_display' => $replyLocalAt?->format('Y-m-d h:i A'),
+            'staff_reply_by_id' => $order->staff_reply_by,
+            'staff_reply_by_name' => $replyAuthorName,
+            'staff_reply_by_name_ckb' => $replyAuthorNameCkb,
+            'staff_reply_by_name_kmr' => $replyAuthorNameKmr,
+            'staff_reply_by_name_ar' => $replyAuthorNameAr,
+            'staff_reply_by_name_en' => $replyAuthorNameEn,
             'payment_method' => $order->payment_method,
             'assigned_nurse_id' => $order->assigned_nurse_id,
             'assigned_pharmacy_id' => $order->assigned_pharmacy_id,

@@ -24,7 +24,7 @@ class DriverController extends Controller
         $user = $request->user() ?: Auth::user();
         $driver = Driver::firstOrCreate(['user_id' => $user->id]);
 
-        $withRelations = ['items', 'patient', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedNurse.nurse'];
+        $withRelations = ['items', 'patient', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedNurse.nurse', 'staffReplyAuthor'];
 
         $activeOrders = Order::where('assigned_driver_id', $user->id)
             ->whereNotIn('status', ['completed', 'cancelled'])
@@ -356,6 +356,10 @@ class DriverController extends Controller
 
     public function claimOrder(Request $request, $id)
     {
+        $request->validate([
+            'staff_reply' => 'nullable|string|max:1500',
+        ]);
+
         $user = $request->user();
         $driver = Driver::firstOrCreate(['user_id' => $user->id]);
 
@@ -366,8 +370,9 @@ class DriverController extends Controller
         }
 
         $isMobileNurse = in_array($driver->resolvedFieldProfile()['applicant_role'] ?? '', ['mobile_nurse', 'both'], true);
+        $replyText = trim((string) $request->input('staff_reply', ''));
 
-        $claimed = DB::transaction(function () use ($id, $user, $driver, $isMobileNurse) {
+        $claimed = DB::transaction(function () use ($id, $user, $driver, $isMobileNurse, $replyText) {
             $order = Order::where('id', $id)->lockForUpdate()->firstOrFail();
 
             if ($order->assigned_driver_id !== null && (int) $order->assigned_driver_id !== (int) $user->id) {
@@ -395,6 +400,11 @@ class DriverController extends Controller
             if ($order->status === 'pending') {
                 $order->status = 'processing';
             }
+            if ($isNursingPool && $replyText !== '') {
+                $order->staff_reply = $replyText;
+                $order->staff_reply_at = now();
+                $order->staff_reply_by = $user->id;
+            }
             $order->save();
             if ($newlyAssignedNurse) {
                 \App\Services\CommissionService::applyRateToOrder($order);
@@ -414,13 +424,123 @@ class DriverController extends Controller
 
         if ($claimed->isNursingService()) {
             OrderNotificationService::notifyStatusChanged($claimed->fresh(['assignedNurse', 'assignedDriver']), 'processing');
+            if ($isMobileNurse && $replyText !== '') {
+                OrderNotificationService::notifyStaffReply($claimed->fresh(['assignedNurse', 'staffReplyAuthor']), $replyText, $user);
+            }
         } else {
             OrderNotificationService::notifyDeliveryStage($claimed, 'accepted');
         }
 
         return response()->json([
             'message' => 'داواکارییەکە بە سەرکەوتوویی وەرگیرا',
-            'order' => $this->formatDriverOrder($claimed->fresh(['items', 'patient', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedNurse.nurse']), $driver),
+            'order' => $this->formatDriverOrder($claimed->fresh(['items', 'patient', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedNurse.nurse', 'staffReplyAuthor']), $driver),
+        ]);
+    }
+
+    /**
+     * Allow a mobile nurse / assigned field staff to send a visible reply to the patient's order or prescription.
+     */
+    public function replyOrder(Request $request, $id)
+    {
+        $request->validate([
+            'staff_reply' => 'required|string|max:1500',
+        ]);
+
+        $user = $request->user();
+        $lang = \App\Support\ApiLocale::current($request);
+        $driver = Driver::firstOrCreate(['user_id' => $user->id]);
+        $isMobileNurse = in_array($driver->resolvedFieldProfile()['applicant_role'] ?? '', ['mobile_nurse', 'both'], true);
+        $replyText = trim((string) $request->input('staff_reply'));
+
+        if ($replyText === '') {
+            return response()->json([
+                'message' => \App\Support\ApiLocale::pick([
+                    'ckb' => 'تکایە وەڵامەکەت بنووسە.',
+                    'kmr' => 'هیڤیە بەرسڤا خۆ بنڤیسە.',
+                    'ar'  => 'يرجى كتابة الرد أولاً.',
+                    'en'  => 'Please enter a reply.',
+                ], $lang),
+            ], 422);
+        }
+
+        $outcome = DB::transaction(function () use ($id, $user, $driver, $isMobileNurse, $replyText) {
+            $order = Order::where('id', $id)->lockForUpdate()->firstOrFail();
+
+            $isAssignedToMe = (int) $order->assigned_driver_id === (int) $user->id
+                || (int) $order->assigned_nurse_id === (int) $user->id;
+            $isOpenNursingPool = $isMobileNurse
+                && $order->isNursingService()
+                && $order->assigned_nurse_id === null
+                && ($order->assigned_driver_id === null || (int) $order->assigned_driver_id === (int) $user->id);
+
+            if (!$isAssignedToMe && !$isOpenNursingPool) {
+                return null;
+            }
+
+            if (in_array($order->status, ['cancelled', 'rejected'], true)) {
+                return false;
+            }
+
+            $newlyAssignedNurse = false;
+            if ($isOpenNursingPool) {
+                $order->assigned_driver_id = $user->id;
+                $order->assigned_nurse_id = $user->id;
+                $newlyAssignedNurse = true;
+                if ($order->delivery_status === null || $order->delivery_status === 'unassigned') {
+                    $order->delivery_status = 'accepted';
+                    $order->driver_assigned_at = $order->driver_assigned_at ?? now();
+                }
+                if ($order->status === 'pending') {
+                    $order->status = 'processing';
+                }
+            }
+
+            $order->staff_reply = $replyText;
+            $order->staff_reply_at = now();
+            $order->staff_reply_by = $user->id;
+            $order->save();
+
+            if ($newlyAssignedNurse) {
+                \App\Services\CommissionService::applyRateToOrder($order);
+            }
+
+            return $order;
+        });
+
+        if ($outcome === null) {
+            return response()->json([
+                'message' => \App\Support\ApiLocale::pick([
+                    'ckb' => 'دەسەڵاتی وەڵامدانەوەی ئەم داواکارییەت نییە.',
+                    'kmr' => 'دەستهەلاتا بەرسڤدانا ڤێ داخازێ ل دەڤ تە نینە.',
+                    'ar'  => 'ليس لديك صلاحية للرد على هذا الطلب.',
+                    'en'  => 'You are not authorized to reply to this order.',
+                ], $lang),
+            ], 403);
+        }
+
+        if ($outcome === false) {
+            return response()->json([
+                'message' => \App\Support\ApiLocale::pick([
+                    'ckb' => 'ناتوانرێت وەڵام بۆ داواکاری هەڵوەشاوە بنێردرێت.',
+                    'kmr' => 'نەشێت بەرسڤ بۆ داخازەکا هەلوەشاندی بهێتە فرێکرن.',
+                    'ar'  => 'لا يمكن الرد على طلب ملغي.',
+                    'en'  => 'Cannot reply to a cancelled order.',
+                ], $lang),
+            ], 422);
+        }
+
+        $freshOrder = $outcome->fresh(['items', 'patient', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedNurse.nurse', 'staffReplyAuthor']);
+        OrderNotificationService::notifyStaffReply($freshOrder, $replyText, $user);
+
+        return response()->json([
+            'success' => true,
+            'message' => \App\Support\ApiLocale::pick([
+                'ckb' => 'وەڵامەکەت بە سەرکەوتوویی بۆ نەخۆش نێردرا',
+                'kmr' => 'بەرسڤا تە ب سەرکەفتی بۆ نەخۆشی هاتە فرێکرن',
+                'ar'  => 'تم إرسال ردك إلى المريض بنجاح',
+                'en'  => 'Your reply has been sent to the patient',
+            ], $lang),
+            'order' => $this->formatDriverOrder($freshOrder, $driver, $lang),
         ]);
     }
 
@@ -582,6 +702,11 @@ class DriverController extends Controller
 
         $loc = $order->resolvePatientLocation();
         $effectiveDt = Driver::orderEffectiveDate($order);
+        $replyAuthor = $order->staffReplyAuthor ?? $order->assignedNurse;
+        $replyAuthorName = $replyAuthor
+            ? \App\Support\ApiLocale::pickField($replyAuthor, 'name', $lang)
+            : null;
+        $replyLocalAt = $order->staff_reply_at?->timezone('Asia/Baghdad');
 
         return [
             'id' => $order->id,
@@ -634,6 +759,10 @@ class DriverController extends Controller
                 'notes' => $loc['notes'],
             ],
             'prescription_url' => $order->extractPrescriptionUrl(),
+            'staff_reply' => filled($order->staff_reply) ? (string) $order->staff_reply : null,
+            'staff_reply_at' => $order->staff_reply_at?->toIso8601String(),
+            'staff_reply_at_display' => $replyLocalAt?->format('Y-m-d h:i A'),
+            'staff_reply_by_name' => $replyAuthorName,
             'items' => collect($order->items ?? [])->map(fn ($it) => [
                 'name' => $it->item_name ?? $it->name ?? \App\Support\ApiLocale::pick(['ckb' => 'خزمەتگوزاری', 'kmr' => 'خزمەتگوزاری', 'ar' => 'خدمة', 'en' => 'Service'], $lang),
                 'quantity' => (int) ($it->quantity ?? 1),

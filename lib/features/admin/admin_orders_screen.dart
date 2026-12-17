@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'dart:convert';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
@@ -18,7 +19,13 @@ import 'widgets/admin_pdf_actions.dart';
 
 class AdminOrdersScreen extends StatefulWidget {
   final bool isRoot;
-  const AdminOrdersScreen({super.key, this.isRoot = false});
+  final List<dynamic>? initialOrdersOverride;
+
+  const AdminOrdersScreen({
+    super.key,
+    this.isRoot = false,
+    this.initialOrdersOverride,
+  });
 
   @override
   State<AdminOrdersScreen> createState() => _AdminOrdersScreenState();
@@ -27,6 +34,20 @@ class AdminOrdersScreen extends StatefulWidget {
 class _AdminOrdersScreenState extends State<AdminOrdersScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  DateTime? _selectedDate;
+  DateTimeRange? _selectedDateRange;
+  int? _selectedWeekday; // null = all, 1..7 = DateTime.weekday
+  bool _isPrintingPdf = false;
+
+  static const List<int> _kurdishWeekOrder = [
+    DateTime.saturday,
+    DateTime.sunday,
+    DateTime.monday,
+    DateTime.tuesday,
+    DateTime.wednesday,
+    DateTime.thursday,
+    DateTime.friday,
+  ];
 
   bool _hasOrderDiscount(dynamic order) {
     final discountAmt = num.tryParse('${order['discount_amount'] ?? 0}') ?? 0;
@@ -38,9 +59,11 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AdminOrderProvider>().fetchOrders();
-    });
+    if (widget.initialOrdersOverride == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        context.read<AdminOrderProvider>().fetchOrders();
+      });
+    }
   }
 
   @override
@@ -212,9 +235,395 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
 
   String _formatDate(String? rawDate) {
     final lang = Localizations.maybeLocaleOf(context)?.languageCode ?? 'ckb';
-    return DateFormatUtils.formatLocalizedDateTime12(
+    return DateFormatUtils.formatLocalizedDateTimeWithWeekday12(
       rawDate,
       localeCode: lang,
+    );
+  }
+
+  static DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  bool get _hasActiveDateDayFilter =>
+      _selectedDate != null ||
+      _selectedDateRange != null ||
+      _selectedWeekday != null;
+
+  List<dynamic> _applyDateAndDayFilter(List<dynamic> source) {
+    if (!_hasActiveDateDayFilter) return source;
+    return source.where((order) {
+      final dt = DateFormatUtils.parseFlexibleDate(order['created_at']);
+      if (dt == null) return false;
+      final orderDay = _dayOnly(dt);
+      if (_selectedDate != null) {
+        if (orderDay != _dayOnly(_selectedDate!)) return false;
+      }
+      if (_selectedDateRange != null) {
+        final start = _dayOnly(_selectedDateRange!.start);
+        final end = _dayOnly(_selectedDateRange!.end);
+        if (orderDay.isBefore(start) || orderDay.isAfter(end)) return false;
+      }
+      if (_selectedWeekday != null && dt.weekday != _selectedWeekday) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  Future<void> _pickSingleDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate ?? now,
+      firstDate: DateTime(2024),
+      lastDate: DateTime(now.year + 2, 12, 31),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _selectedDate = picked;
+      _selectedDateRange = null;
+    });
+  }
+
+  Future<void> _pickDateRange() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2024),
+      lastDate: DateTime(now.year + 2, 12, 31),
+      initialDateRange: _selectedDateRange ??
+          DateTimeRange(
+            start: now.subtract(const Duration(days: 7)),
+            end: now,
+          ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _selectedDateRange = picked;
+      _selectedDate = null;
+    });
+  }
+
+  void _toggleToday() {
+    final today = _dayOnly(DateTime.now());
+    setState(() {
+      if (_selectedDate != null && _dayOnly(_selectedDate!) == today) {
+        _selectedDate = null;
+      } else {
+        _selectedDate = today;
+        _selectedDateRange = null;
+      }
+    });
+  }
+
+  void _clearDateDayFilters() {
+    setState(() {
+      _selectedDate = null;
+      _selectedDateRange = null;
+      _selectedWeekday = null;
+    });
+  }
+
+  Future<void> _printFilteredPdf(List<dynamic> filteredOrders) async {
+    if (_isPrintingPdf) return;
+    setState(() => _isPrintingPdf = true);
+    try {
+      final payload = _buildOrdersPdfPayload(filteredOrders);
+      await AdminReportPdfService.preview(payload);
+    } finally {
+      if (mounted) setState(() => _isPrintingPdf = false);
+    }
+  }
+
+  Widget _buildDateDayFilterAndPdfBar(List<dynamic> filteredOrders) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final lang = Localizations.maybeLocaleOf(context)?.languageCode ?? 'ckb';
+    final surface = AppColors.getSurface(context);
+    final border = AppColors.getBorder(context);
+    final today = _dayOnly(DateTime.now());
+    final isTodaySelected =
+        _selectedDate != null && _dayOnly(_selectedDate!) == today;
+
+    final String datePillLabel;
+    if (_selectedDate != null) {
+      datePillLabel = DateFormatUtils.formatShortDate(
+        _selectedDate!,
+        localeCode: lang,
+      );
+    } else if (_selectedDateRange != null) {
+      final s = DateFormatUtils.formatShortMonthDay(
+        _selectedDateRange!.start,
+        localeCode: lang,
+      );
+      final e = DateFormatUtils.formatShortMonthDay(
+        _selectedDateRange!.end,
+        localeCode: lang,
+      );
+      datePillLabel = '$s - $e';
+    } else {
+      datePillLabel = 'admin_orders_all_dates'.tr();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      _filterPill(
+                        label: 'admin_orders_today'.tr(),
+                        icon: Iconsax.calendar_tick,
+                        selected: isTodaySelected,
+                        onTap: _toggleToday,
+                        isDark: isDark,
+                      ),
+                      _filterPill(
+                        label: _selectedDate != null
+                            ? datePillLabel
+                            : 'admin_orders_pick_date'.tr(),
+                        icon: Iconsax.calendar_1,
+                        selected: _selectedDate != null && !isTodaySelected,
+                        onTap: _pickSingleDate,
+                        isDark: isDark,
+                      ),
+                      _filterPill(
+                        label: _selectedDateRange != null
+                            ? datePillLabel
+                            : 'admin_orders_pick_range'.tr(),
+                        icon: Iconsax.calendar_search,
+                        selected: _selectedDateRange != null,
+                        onTap: _pickDateRange,
+                        isDark: isDark,
+                      ),
+                      if (_hasActiveDateDayFilter)
+                        InkWell(
+                          onTap: _clearDateDayFilters,
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEF4444)
+                                  .withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(0xFFEF4444)
+                                    .withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.close_rounded,
+                                  size: 13,
+                                  color: Color(0xFFEF4444),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'admin_orders_clear_filter'.tr(),
+                                  style: const TextStyle(
+                                    fontFamily: 'Rabar',
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFFEF4444),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: _isPrintingPdf
+                      ? null
+                      : () => _printFilteredPdf(filteredOrders),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2563EB),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_isPrintingPdf)
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        else
+                          const Icon(
+                            Iconsax.printer,
+                            size: 15,
+                            color: Colors.white,
+                          ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'admin_orders_print_pdf'.tr(),
+                          style: const TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 32,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _dayChip(
+                      label: 'admin_orders_all_days'.tr(),
+                      selected: _selectedWeekday == null,
+                      onTap: () => setState(() => _selectedWeekday = null),
+                      isDark: isDark,
+                    ),
+                    ..._kurdishWeekOrder.map((wd) {
+                      final name = DateFormatUtils.weekdayName(
+                        wd,
+                        localeCode: lang,
+                        shortEnglish: true,
+                      );
+                      return Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 6),
+                        child: _dayChip(
+                          label: name,
+                          selected: _selectedWeekday == wd,
+                          onTap: () => setState(() {
+                            _selectedWeekday =
+                                _selectedWeekday == wd ? null : wd;
+                          }),
+                          isDark: isDark,
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _filterPill({
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+    required bool isDark,
+  }) {
+    final bg = selected
+        ? const Color(0xFF2563EB).withValues(alpha: isDark ? 0.25 : 0.12)
+        : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC));
+    final border = selected
+        ? const Color(0xFF2563EB).withValues(alpha: 0.45)
+        : AppColors.getBorder(context);
+    final fg = selected
+        ? const Color(0xFF2563EB)
+        : AppColors.getTextSubtitle(context);
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13.5, color: fg),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Rabar',
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.bold : FontWeight.w600,
+                color: fg,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _dayChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+    required bool isDark,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected
+              ? const Color(0xFF2563EB)
+              : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9)),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected
+                ? const Color(0xFF2563EB)
+                : AppColors.getBorder(context),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Rabar',
+            fontSize: 11.5,
+            fontWeight: selected ? FontWeight.bold : FontWeight.w600,
+            color: selected
+                ? Colors.white
+                : AppColors.getTextSubtitle(context),
+          ),
+        ),
+      ),
     );
   }
 
@@ -231,23 +640,33 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
         showBackButton: !widget.isRoot,
         actions: [
           AdminPdfActions(
-            enabled: !context.watch<AdminOrderProvider>().isLoading,
+            enabled: widget.initialOrdersOverride != null ||
+                !context.watch<AdminOrderProvider>().isLoading,
             accentColor: const Color(0xFF3B82F6),
-            buildPayload: () => _buildOrdersPdfPayload(
-              context.read<AdminOrderProvider>().orders,
-            ),
+            buildPayload: () {
+              final raw = widget.initialOrdersOverride ??
+                  context.read<AdminOrderProvider>().orders;
+              return _buildOrdersPdfPayload(_applyDateAndDayFilter(raw));
+            },
           ),
         ],
       ),
-      body: Consumer<AdminOrderProvider>(
-        builder: (context, provider, child) {
-          if (provider.isLoading && provider.orders.isEmpty) {
+      body: Builder(
+        builder: (context) {
+          final provider = context.watch<AdminOrderProvider>();
+          final allOrders = widget.initialOrdersOverride ?? provider.orders;
+
+          if (widget.initialOrdersOverride == null &&
+              provider.isLoading &&
+              allOrders.isEmpty) {
             return const Center(
               child: CircularProgressIndicator(color: Color(0xFF3B82F6)),
             );
           }
 
-          if (provider.error != null && provider.orders.isEmpty) {
+          if (widget.initialOrdersOverride == null &&
+              provider.error != null &&
+              allOrders.isEmpty) {
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -269,27 +688,30 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
             );
           }
 
-          final pendingOrders = provider.orders.where((o) {
+          final filteredOrders = _applyDateAndDayFilter(allOrders);
+
+          final pendingOrders = filteredOrders.where((o) {
             final st = (o['status'] ?? '').toString().toLowerCase();
             return st == 'pending' || st == 'new' || st.isEmpty;
           }).toList();
 
-          final processingOrders = provider.orders.where((o) {
+          final processingOrders = filteredOrders.where((o) {
             final st = (o['status'] ?? '').toString().toLowerCase();
             return st == 'processing' || st == 'accepted' || st == 'in_progress' || st == 'approved';
           }).toList();
 
-          final completedOrders = provider.orders.where((o) {
+          final completedOrders = filteredOrders.where((o) {
             final st = (o['status'] ?? '').toString().toLowerCase();
             return st == 'completed' || st == 'delivered' || st == 'cancelled' || st == 'done';
           }).toList();
 
           return Column(
             children: [
+              _buildDateDayFilterAndPdfBar(filteredOrders),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                 child: Container(
-                  height: 52,
+                  height: 50,
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
                     color: AppColors.getSurface(context),
@@ -301,13 +723,6 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
                     indicator: BoxDecoration(
                       color: const Color(0xFF3B82F6),
                       borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF3B82F6).withValues(alpha: 0.25),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
                     ),
                     indicatorSize: TabBarIndicatorSize.tab,
                     labelColor: Colors.white,
@@ -444,13 +859,6 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
         color: AppColors.getSurface(context),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.getBorder(context)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -467,36 +875,43 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF3B82F6).withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '#${order['id']}',
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF3B82F6),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF3B82F6).withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '#${order['id']}',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF3B82F6),
+                              ),
                             ),
                           ),
-                        ),
-                        if (dateStr.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          Text(
-                            dateStr,
-                            style: TextStyle(
-                              fontFamily: 'Rabar',
-                              fontSize: 11,
-                              color: AppColors.getTextSubtitle(context),
+                          if (dateStr.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                dateStr,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Rabar',
+                                  fontSize: 11,
+                                  color: AppColors.getTextSubtitle(context),
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
@@ -1762,6 +2177,31 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
       (sum, o) => sum + (double.tryParse('${o['total_price'] ?? 0}') ?? 0),
     );
     final lang = Localizations.localeOf(context).languageCode;
+    final filterNotes = <String>[];
+    if (_selectedDate != null) {
+      filterNotes.add(
+        'admin_orders_filter_date_note'.tr(
+          args: [DateFormatUtils.formatShortDate(_selectedDate!, localeCode: lang)],
+        ),
+      );
+    } else if (_selectedDateRange != null) {
+      final s = DateFormatUtils.formatShortDate(
+        _selectedDateRange!.start,
+        localeCode: lang,
+      );
+      final e = DateFormatUtils.formatShortDate(
+        _selectedDateRange!.end,
+        localeCode: lang,
+      );
+      filterNotes.add('admin_orders_filter_date_note'.tr(args: ['$s - $e']));
+    }
+    if (_selectedWeekday != null) {
+      filterNotes.add(
+        'admin_orders_filter_day_note'.tr(
+          args: [DateFormatUtils.weekdayName(_selectedWeekday!, localeCode: lang)],
+        ),
+      );
+    }
 
     return AdminReportPayload(
       reportTitle: 'ڕاپۆرتی گشتی داواکارییەکان',
@@ -1769,6 +2209,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
       fileNamePrefix: 'Orders',
       accentColor: AdminReportPdfService.blue,
       badgeLabel: 'داواکارییەکان',
+      filterNotes: filterNotes,
       localeCode: lang,
       kpis: [
         AdminPdfKpi(
@@ -1798,12 +2239,12 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
           title: 'تۆماری وردی داواکارییەکان',
           emptyMessage: 'هیچ داواکارییەک نەدۆزرایەوە',
           columns: const [
-            AdminPdfColumn(header: 'ژمارە', flex: 0.8),
-            AdminPdfColumn(header: 'نەخۆش', flex: 1.6),
-            AdminPdfColumn(header: 'بەش / دابینکەر', flex: 1.8),
-            AdminPdfColumn(header: 'کات (١٢ سەعاتی)', flex: 1.5),
-            AdminPdfColumn(header: 'کۆی نرخ', flex: 1.2),
-            AdminPdfColumn(header: 'دۆخ', flex: 1.1),
+            AdminPdfColumn(header: 'ژمارە', flex: 0.7),
+            AdminPdfColumn(header: 'نەخۆش', flex: 1.5),
+            AdminPdfColumn(header: 'بەش / دابینکەر', flex: 1.7),
+            AdminPdfColumn(header: 'ڕۆژ و بەروار و کات', flex: 1.7),
+            AdminPdfColumn(header: 'کۆی نرخ', flex: 1.1),
+            AdminPdfColumn(header: 'دۆخ', flex: 1.0),
           ],
           rows: orders.map((o) {
             final sender = _getSenderInfo(o);
@@ -1821,7 +2262,13 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen>
               AdminPdfCell(AdminReportPdfService.clean('${sender['name']} (${sender['phone']})')),
               AdminPdfCell(AdminReportPdfService.clean('${receiver['type']} - ${receiver['name']}')),
               AdminPdfCell(
-                AdminReportPdfService.formatDateTime12(o['created_at'], localeCode: lang),
+                AdminReportPdfService.clean(
+                  DateFormatUtils.formatLocalizedDateTimeWithWeekday12(
+                    o['created_at'],
+                    localeCode: lang,
+                    fallback: '—',
+                  ),
+                ),
               ),
               AdminPdfCell(AdminReportPdfService.formatIqd(o['total_price'])),
               AdminPdfCell(

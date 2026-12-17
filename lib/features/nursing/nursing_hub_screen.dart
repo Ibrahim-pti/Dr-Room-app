@@ -8,6 +8,7 @@ import '../../core/providers/cart_provider.dart';
 import '../../core/utils/currency.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
+import '../../core/widgets/section_hub_components.dart';
 import '../lab/upload_prescription_screen.dart';
 import '../requests/my_requests_screen.dart';
 import '../pharmacy/screens/cart_screen.dart';
@@ -1676,74 +1677,33 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
 
     return Scaffold(
       backgroundColor: bg,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // ── Top Header ──
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                        ),
-                      ),
-                      child: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'nursing_hub_title'.tr(),
-                          style: TextStyle(
-                            fontFamily: 'Rabar',
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
-                          ),
-                        ),
-                        Text(
-                          'nursing_hub_subtitle'.tr(),
-                          style: const TextStyle(
-                            fontFamily: 'Rabar',
-                            fontSize: 11.5,
-                            color: Color(0xFF64748B),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+      body: Column(
+        children: [
+          // ── Top Blue Header ──
+          SectionHubHeader(
+            title: 'nursing_hub_title'.tr(),
+            subtitle: 'nursing_hub_subtitle'.tr(),
+            onBack: () => Navigator.pop(context),
+          ),
+
+          if (_isLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20),
+              child: LinearProgressIndicator(
+                minHeight: 2.5,
+                backgroundColor: Colors.transparent,
+                color: Color(0xFF2563EB),
               ),
             ),
 
-            if (_isLoading)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20),
-                child: LinearProgressIndicator(
-                  minHeight: 2.5,
-                  backgroundColor: Colors.transparent,
-                  color: Color(0xFF0D9488),
-                ),
-              ),
-
-            // ── Main 5 Feature Cards List ──
-            Expanded(
+          // ── Main 5 Feature Cards List ──
+          Expanded(
+            child: SafeArea(
+              top: false,
+              bottom: cart.items.isEmpty,
               child: RefreshIndicator(
                 onRefresh: _fetchDynamicData,
-                color: const Color(0xFF0D9488),
+                color: const Color(0xFF2563EB),
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                   padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
@@ -1845,8 +1805,8 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
 
       // ── Talabat-style Floating Cart Bar ──
@@ -1943,169 +1903,14 @@ class _NursingHubScreenState extends State<NursingHubScreen> {
     String? badgeText,
     required VoidCallback onTap,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(22),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: isDark
-                    ? const Color(0xFF334155)
-                    : const Color(0xFFE2E8F0),
-                width: 1.2,
-              ),
-            ),
-            child: Row(
-              children: [
-                // Number & Icon Badge
-                Stack(
-                  clipBehavior: Clip.none,
-                  alignment: AlignmentDirectional.topStart,
-                  children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            color.withValues(alpha: isDark ? 0.22 : 0.14),
-                            color.withValues(alpha: isDark ? 0.10 : 0.05),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: color.withValues(alpha: isDark ? 0.35 : 0.2),
-                          width: 1.2,
-                        ),
-                      ),
-                      child: Icon(icon, color: color, size: 26),
-                    ),
-                    PositionedDirectional(
-                      top: -4,
-                      start: -4,
-                      child: Container(
-                        width: 22,
-                        height: 22,
-                        decoration: BoxDecoration(
-                          color: color,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isDark
-                                ? const Color(0xFF1E293B)
-                                : Colors.white,
-                            width: 2.2,
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          number,
-                          style: const TextStyle(
-                            fontFamily: 'Rabar',
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                            height: 1,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              title,
-                              style: TextStyle(
-                                fontFamily: 'Rabar',
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.bold,
-                                color: isDark
-                                    ? Colors.white
-                                    : const Color(0xFF0F172A),
-                              ),
-                            ),
-                          ),
-                          if (badgeText != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 3.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: color.withValues(
-                                  alpha: isDark ? 0.2 : 0.1,
-                                ),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: color.withValues(alpha: 0.25),
-                                  width: 0.8,
-                                ),
-                              ),
-                              child: Text(
-                                badgeText,
-                                style: TextStyle(
-                                  fontFamily: 'Rabar',
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: color,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontFamily: 'Rabar',
-                          fontSize: 12,
-                          color: isDark
-                              ? const Color(0xFF94A3B8)
-                              : const Color(0xFF64748B),
-                          height: 1.38,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF334155).withValues(alpha: 0.5)
-                        : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 13,
-                    color: isDark
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF64748B),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return SectionHubFeatureCard(
+      number: number,
+      title: title,
+      subtitle: subtitle,
+      icon: icon,
+      color: color,
+      badgeText: badgeText,
+      onTap: onTap,
     );
   }
 }

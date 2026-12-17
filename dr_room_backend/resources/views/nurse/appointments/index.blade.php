@@ -100,6 +100,7 @@
 
         $estLabels = $order->estimatedDurationLabels();
         $localCreatedAt = $order->created_at?->timezone('Asia/Baghdad');
+        $localReplyAt = $order->staff_reply_at?->timezone('Asia/Baghdad');
 
         return [
             'id' => $order->id,
@@ -110,6 +111,10 @@
             'gender' => $patientGender,
             'address' => $address,
             'notes' => $notes,
+            'staff_reply' => filled($order->staff_reply) ? (string) $order->staff_reply : null,
+            'staff_reply_at' => $localReplyAt?->format('Y-m-d h:i A'),
+            'staff_reply_by_name' => $order->staffReplyAuthor?->name ?? ($order->assignedNurse?->name ?? 'ستافی دکتۆر ڕووم'),
+            'reply_url' => route('nurse.appointments.reply', $order->id),
             'payment_method' => $paymentMethodKurdish,
             'total_price' => number_format((float) $order->total_price, 0),
             'status' => $statusLabelsMap[$order->status] ?? $order->status,
@@ -302,6 +307,25 @@
                             </div>
                         </form>
 
+                        @if(filled($app->staff_reply))
+                            <div class="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
+                                <div class="font-extrabold text-sky-800 mb-0.5">💬 وەڵامی نێردراو:</div>
+                                <div class="leading-relaxed">{{ $app->staff_reply }}</div>
+                            </div>
+                        @endif
+
+                        <form action="{{ route('nurse.appointments.reply', $app->id) }}" method="POST" class="flex items-center gap-1.5 pt-1">
+                            @csrf
+                            <input type="text"
+                                   name="staff_reply"
+                                   value="{{ $app->staff_reply }}"
+                                   placeholder="وەڵامی پەرستار بۆ نەخۆش بنووسە..."
+                                   class="flex-1 min-w-0 text-xs px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 text-slate-800 outline-none" />
+                            <button type="submit" class="bg-teal-600 hover:bg-teal-700 text-white px-3 py-2 rounded-lg text-xs font-extrabold whitespace-nowrap shrink-0">
+                                ناردن
+                            </button>
+                        </form>
+
                         <button type="button" onclick='openNurseOrderModal(@json($orderPayload))' class="btn-view-details w-full">
                             <svg style="width: 15px; height: 15px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                             بینینی زانیاری تەواو
@@ -425,6 +449,17 @@
                                         </button>
                                     </div>
                                 </form>
+                                <form action="{{ route('nurse.appointments.reply', $app->id) }}" method="POST" class="mt-2 flex items-center gap-1.5 max-w-[190px]">
+                                    @csrf
+                                    <input type="text"
+                                           name="staff_reply"
+                                           value="{{ $app->staff_reply }}"
+                                           placeholder="وەڵام بۆ نەخۆش..."
+                                           class="w-full min-w-0 text-[11px] px-2 py-1 rounded-lg border border-slate-300 bg-slate-50 text-slate-800 outline-none" />
+                                    <button type="submit" class="bg-teal-600 hover:bg-teal-700 text-white px-2 py-1 rounded-lg text-[11px] font-extrabold whitespace-nowrap shrink-0">
+                                        ناردن
+                                    </button>
+                                </form>
                             </td>
                             <td class="px-3 lg:px-4 py-3.5 text-center">
                                 <button type="button" onclick='openNurseOrderModal(@json($orderPayload))' class="btn-view-details">
@@ -503,6 +538,8 @@
                             <option value="90">⏱ ١ کاتژمێر و ٣٠ خولەک</option>
                             <option value="120">⏱ ٢ کاتژمێر</option>
                         </select>
+                        <input type="text" name="staff_reply" placeholder="وەڵامی پەرستار بۆ نەخۆش (ئارەزوومەندانە)..."
+                               class="w-full text-xs px-3 py-2 rounded-lg border border-amber-200 bg-white text-slate-800 outline-none" />
                         <button type="submit" class="w-full justify-center bg-amber-500 hover:bg-amber-600 text-white py-2 px-4 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                             وەرگرتنی سەردان
@@ -582,6 +619,8 @@
                                         <option value="90">⏱ ١ کاتژمێر و ٣٠ خولەک</option>
                                         <option value="120">⏱ ٢ کاتژمێر</option>
                                     </select>
+                                    <input type="text" name="staff_reply" placeholder="وەڵام بۆ نەخۆش (ئارەزوومەندانە)..."
+                                           class="w-full text-[11px] px-2 py-1.5 rounded-lg border border-amber-200 bg-white text-slate-800 outline-none" />
                                     <button type="submit" class="w-full justify-center bg-amber-500 hover:bg-amber-600 text-white py-1.5 px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors">
                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                         وەرگرتنی سەردان
@@ -758,6 +797,27 @@ function openNurseOrderModal(data) {
         </div>
 
         ${prescHtml}
+
+        <div style="background: #f0f9ff; padding: 16px; border-radius: 16px; border: 1.5px solid #bae6fd;">
+            <div style="font-size: 0.78rem; font-weight: 800; color: #0369a1; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <span>💬 وەڵامی ستافی دکتۆر ڕووم</span>
+                ${data.staff_reply_at ? `<span style="font-size: 0.7rem; color: #0284c7;" dir="ltr">${escapeHtml(data.staff_reply_at)}</span>` : ''}
+            </div>
+            ${data.staff_reply ? `
+                <div style="background: #ffffff; border: 1px solid #e0f2fe; border-radius: 10px; padding: 10px 12px; color: #0f172a; font-size: 0.84rem; line-height: 1.65; margin-bottom: 10px;">
+                    ${escapeHtml(data.staff_reply)}
+                </div>
+            ` : `<div style="font-size: 0.78rem; color: #64748b; margin-bottom: 10px;">هێشتا وەڵام بۆ ئەم داواکارییە نەنێردراوە.</div>`}
+            <form action="${escapeHtml(data.reply_url)}" method="POST" style="display: flex; flex-direction: column; gap: 8px;">
+                <input type="hidden" name="_token" value="{{ csrf_token() }}" />
+                <textarea name="staff_reply" rows="2" required placeholder="وەڵامی پەرستار / ستافی دکتۆر ڕووم بۆ نەخۆش بنووسە..." style="width: 100%; border-radius: 10px; border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 0.82rem; background: #ffffff; color: #0f172a; outline: none;">${escapeHtml(data.staff_reply || '')}</textarea>
+                <div style="display: flex; justify-content: flex-end;">
+                    <button type="submit" style="background: #0d9488; color: #ffffff; border: none; border-radius: 10px; padding: 8px 16px; font-size: 0.78rem; font-weight: 800; cursor: pointer;">
+                        ناردنی وەڵام بۆ نەخۆش
+                    </button>
+                </div>
+            </form>
+        </div>
 
         <div style="background: #f8fafc; padding: 16px; border-radius: 16px; border: 1px solid #e2e8f0;">
             <div style="font-size: 0.78rem; font-weight: 800; color: #334155; margin-bottom: 10px;">🩺 خزمەتگوزارییە داواکراوەکان</div>

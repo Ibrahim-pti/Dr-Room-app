@@ -1128,6 +1128,98 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                 status: _currentOrder.status,
               ).animate(delay: 150.ms).fadeIn().slideY(begin: 0.05, end: 0),
 
+              if (_currentOrder.staffReply != null &&
+                  _currentOrder.staffReply!.trim().isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF0FDFA),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: const Color(0xFF0D9488).withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0D9488)
+                                  .withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Iconsax.messages_2,
+                              color: Color(0xFF0D9488),
+                              size: 18,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'nursing_staff_reply_section_title'.tr(),
+                                  style: _kStyle(
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  _currentOrder.localizedStaffReplyAuthor(
+                                    context,
+                                  ),
+                                  style: _kStyle(
+                                    color: const Color(0xFF0D9488),
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_currentOrder.staffReplyAtDisplay != null &&
+                              _currentOrder.staffReplyAtDisplay!
+                                  .trim()
+                                  .isNotEmpty)
+                            Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: Text(
+                                _currentOrder.staffReplyAtDisplay!,
+                                style: _kStyle(
+                                  color: const Color(0xFF64748B),
+                                  fontSize: 10.5,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        _currentOrder.staffReply!,
+                        style: _kStyle(
+                          color: isDark
+                              ? const Color(0xFFE2E8F0)
+                              : const Color(0xFF1E293B),
+                          fontSize: 13.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ).animate(delay: 175.ms).fadeIn().slideY(begin: 0.04, end: 0),
+              ],
+
               // ── Assigned Pharmacy Card (if Pharmacy) ──
               if (_currentOrder.assignedPharmacyName != null) ...[
                 const SizedBox(height: 20),

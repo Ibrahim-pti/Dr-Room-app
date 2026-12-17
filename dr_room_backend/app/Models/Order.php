@@ -35,7 +35,13 @@ class Order extends Model
         'delivery_fee' => 'float',
         'estimated_duration_minutes' => 'integer',
         'estimated_ready_at' => 'datetime',
+        'staff_reply_at' => 'datetime',
     ];
+
+    public function staffReplyAuthor()
+    {
+        return $this->belongsTo(User::class, 'staff_reply_by');
+    }
 
     /**
      * Format an estimated duration (in minutes) into localized strings.

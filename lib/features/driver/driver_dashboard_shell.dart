@@ -746,6 +746,94 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     }
   }
 
+  Future<void> _replyToOrder(dynamic order) async {
+    final id = order['id'].toString();
+    final ctrl = TextEditingController(
+      text: (order['staff_reply'] ?? '').toString(),
+    );
+    final submitted = await showDialog<String>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'nursing_staff_reply_section_title'.tr(),
+          style: const TextStyle(
+            fontFamily: 'Rabar',
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+          ),
+        ),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 4,
+          autofocus: true,
+          style: const TextStyle(fontFamily: 'Rabar', fontSize: 13.5),
+          decoration: InputDecoration(
+            hintText: 'nursing_staff_reply_hint'.tr(),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx),
+            child: Text(
+              'cancel'.tr(),
+              style: const TextStyle(fontFamily: 'Rabar'),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final text = ctrl.text.trim();
+              if (text.isEmpty) return;
+              Navigator.pop(dCtx, text);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0D9488),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: Text(
+              'nursing_staff_reply_send'.tr(),
+              style: const TextStyle(
+                fontFamily: 'Rabar',
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+
+    if (submitted == null || submitted.isEmpty || !mounted) return;
+    setState(() => _busyOrderId = id);
+    try {
+      final res = await ApiClient.post(
+        '/driver/orders/$id/reply',
+        body: {'staff_reply': submitted},
+      );
+      if (!mounted) return;
+      final body = jsonDecode(res.body);
+      if (res.statusCode == 200) {
+        _toast(
+          body['message']?.toString() ?? 'nursing_staff_reply_sent_ok'.tr(),
+        );
+        await _loadDashboard(silent: true);
+      } else {
+        _toast(
+          body['message']?.toString() ?? 'error_occurred'.tr(),
+          isError: true,
+        );
+      }
+    } catch (e) {
+      if (mounted) _toast('$e', isError: true);
+    } finally {
+      if (mounted) setState(() => _busyOrderId = null);
+    }
+  }
+
   Future<void> _advanceOrderStatus(
     dynamic order,
     String nextStatus, {
@@ -2090,7 +2178,73 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
             ],
           ),
 
+          if (isNursing &&
+              (order['staff_reply'] ?? '').toString().trim().isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDFA),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFF0D9488).withValues(alpha: 0.3),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'nursing_staff_reply_section_title'.tr(),
+                    style: const TextStyle(
+                      fontFamily: 'Rabar',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0F766E),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    (order['staff_reply'] ?? '').toString().trim(),
+                    style: const TextStyle(
+                      fontFamily: 'Rabar',
+                      fontSize: 12.5,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
           if (orderStatus != 'completed' && orderStatus != 'cancelled') ...[
+            if (isNursing) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: isBusy ? null : () => _replyToOrder(order),
+                  icon: const Icon(Iconsax.messages_2, size: 17),
+                  label: Text(
+                    'nursing_staff_reply_button'.tr(),
+                    style: const TextStyle(
+                      fontFamily: 'Rabar',
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF0D9488),
+                    side: BorderSide(
+                      color: const Color(0xFF0D9488).withValues(alpha: 0.45),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+            ],
             if (isPool) ...[
               const SizedBox(height: 14),
               Builder(

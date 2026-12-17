@@ -153,6 +153,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // ─── Patient: Orders (Labs, Pharmacy, Nursing) ──────────────────────────
     Route::post('/nursing/book', [\App\Http\Controllers\Api\NurseApiController::class, 'book']);
+    Route::get('/nursing/prescription-replies', [\App\Http\Controllers\Api\NurseApiController::class, 'prescriptionReplies']);
     Route::get('/orders', [OrderController::class, 'index']);
     Route::get('/orders/{id}', [OrderController::class, 'show']);
     Route::post('/orders', [OrderController::class, 'store']);
@@ -236,6 +237,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/location', [\App\Http\Controllers\Api\DriverController::class, 'updateLocation']);
         Route::post('/orders/{id}/claim', [\App\Http\Controllers\Api\DriverController::class, 'claimOrder']);
         Route::post('/orders/{id}/status', [\App\Http\Controllers\Api\DriverController::class, 'updateOrderStatus']);
+        Route::post('/orders/{id}/reply', [\App\Http\Controllers\Api\DriverController::class, 'replyOrder']);
     });
 
     // ─── Admin Routes ───────────────────────────────────────────────────────
@@ -334,6 +336,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/orders/{id}/assign-pharmacy', [\App\Http\Controllers\Api\Admin\AdminOrderController::class, 'assignPharmacy']);
         Route::patch('/orders/{id}/assign-driver', [\App\Http\Controllers\Api\Admin\AdminOrderController::class, 'assignDriver']);
         Route::patch('/orders/{id}/status', [\App\Http\Controllers\Api\Admin\AdminOrderController::class, 'updateStatus']);
+        Route::post('/orders/{id}/reply', [\App\Http\Controllers\Api\Admin\AdminOrderController::class, 'reply']);
         Route::delete('/orders/{id}', [\App\Http\Controllers\Api\Admin\AdminOrderController::class, 'destroy']);
         });
 

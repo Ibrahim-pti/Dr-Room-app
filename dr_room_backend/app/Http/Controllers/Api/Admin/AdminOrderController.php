@@ -15,7 +15,7 @@ class AdminOrderController extends Controller
      */
     public function index()
     {
-        $orders = Order::with(['items', 'patient', 'assignedNurse.nurse', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedDriver.driver'])
+        $orders = Order::with(['items', 'patient', 'assignedNurse.nurse', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedDriver.driver', 'staffReplyAuthor'])
             ->orderBy('created_at', 'desc')
             ->get();
             
@@ -196,6 +196,36 @@ class AdminOrderController extends Controller
         return response()->json([
             'message' => 'Order status updated successfully',
             'order' => $order->load(['items', 'patient', 'assignedNurse', 'assignedDriver.driver'])
+        ]);
+    }
+
+    /**
+     * Allow Dr. Room admin/staff to send a reply to a patient's order/prescription.
+     */
+    public function reply(Request $request, $id)
+    {
+        $request->validate([
+            'staff_reply' => 'required|string|max:1500',
+        ]);
+
+        $order = Order::findOrFail($id);
+        $replyText = trim((string) $request->input('staff_reply'));
+        if ($replyText === '') {
+            return response()->json(['message' => 'Please enter a reply.'], 422);
+        }
+
+        $order->staff_reply = $replyText;
+        $order->staff_reply_at = now();
+        $order->staff_reply_by = $request->user()?->id;
+        $order->save();
+
+        $freshOrder = $order->fresh(['items', 'patient', 'assignedNurse.nurse', 'assignedDriver.driver', 'staffReplyAuthor']);
+        OrderNotificationService::notifyStaffReply($freshOrder, $replyText, $request->user());
+
+        return response()->json([
+            'success' => true,
+            'message' => 'وەڵامی ستاف بە سەرکەوتوویی نێردرا',
+            'order' => $freshOrder,
         ]);
     }
 

@@ -16,7 +16,7 @@ class NurseAppointmentController extends Controller
         // Appointments assigned to this nurse
         $appointments = Order::where('assigned_nurse_id', $userId)
             ->forNursing()
-            ->with(['patient', 'items'])
+            ->with(['patient', 'items', 'staffReplyAuthor'])
             ->orderBy('created_at', 'desc')
             ->paginate(15);
             
@@ -24,7 +24,7 @@ class NurseAppointmentController extends Controller
         $unassignedRequests = Order::whereNull('assigned_nurse_id')
             ->forNursing()
             ->where('status', 'pending')
-            ->with(['patient', 'items'])
+            ->with(['patient', 'items', 'staffReplyAuthor'])
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -41,6 +41,7 @@ class NurseAppointmentController extends Controller
         $request->validate([
             'status' => 'required|in:pending,confirmed,approved,processing,in_progress,on_the_way,completed,cancelled',
             'estimated_duration_minutes' => 'nullable|integer|min:1|max:43200',
+            'staff_reply' => 'nullable|string|max:1500',
         ]);
 
         $previousStatus = $appointment->status;
@@ -60,6 +61,17 @@ class NurseAppointmentController extends Controller
             $appointment->estimated_ready_at = null;
         }
 
+        $replyUpdated = false;
+        if ($request->filled('staff_reply')) {
+            $trimmedReply = trim((string) $request->input('staff_reply'));
+            if ($trimmedReply !== '' && $trimmedReply !== (string) $appointment->staff_reply) {
+                $appointment->staff_reply = $trimmedReply;
+                $appointment->staff_reply_at = now();
+                $appointment->staff_reply_by = Auth::id();
+                $replyUpdated = true;
+            }
+        }
+
         if ($request->status === 'completed') {
             $appointment->markCompletedWithFinancials();
         } else {
@@ -74,6 +86,9 @@ class NurseAppointmentController extends Controller
         if ($statusChanged || $estimatedChanged) {
             \App\Services\OrderNotificationService::notifyStatusChanged($appointment, $request->status);
         }
+        if ($replyUpdated) {
+            \App\Services\OrderNotificationService::notifyStaffReply($appointment->fresh(['assignedNurse', 'staffReplyAuthor']), (string) $appointment->staff_reply, Auth::user());
+        }
 
         return back()->with('success', 'بارودۆخ و کاتی داواکارییەکە بە سەرکەوتوویی نوێکرایەوە.');
     }
@@ -86,6 +101,7 @@ class NurseAppointmentController extends Controller
 
         $request->validate([
             'estimated_duration_minutes' => 'nullable|integer|min:1|max:43200',
+            'staff_reply' => 'nullable|string|max:1500',
         ]);
 
         $updateData = [
@@ -97,6 +113,12 @@ class NurseAppointmentController extends Controller
             $updateData['estimated_duration_minutes'] = $mins;
             $updateData['estimated_ready_at'] = now()->addMinutes($mins);
         }
+        $trimmedReply = trim((string) $request->input('staff_reply', ''));
+        if ($trimmedReply !== '') {
+            $updateData['staff_reply'] = $trimmedReply;
+            $updateData['staff_reply_at'] = now();
+            $updateData['staff_reply_by'] = Auth::id();
+        }
 
         $updated = Order::where('id', $appointment->id)
             ->whereNull('assigned_nurse_id')
@@ -106,11 +128,57 @@ class NurseAppointmentController extends Controller
             return back()->with('error', 'ئەم داواکارییە پێشتر لەلایەن پەرستارێکی ترەوە وەرگیراوە.');
         }
 
-        $appointment->refresh()->loadMissing('assignedNurse');
+        $appointment->refresh()->loadMissing('assignedNurse', 'staffReplyAuthor');
         \App\Services\CommissionService::applyRateToOrder($appointment);
         \App\Services\OrderNotificationService::notifyStatusChanged($appointment, 'processing');
+        if ($trimmedReply !== '') {
+            \App\Services\OrderNotificationService::notifyStaffReply($appointment, $trimmedReply, Auth::user());
+        }
 
         return back()->with('success', 'داواکارییەکە بە سەرکەوتوویی وەرگیرا.');
+    }
+
+    public function reply(Request $request, Order $appointment)
+    {
+        if (!$appointment->isNursingService()) {
+            abort(403);
+        }
+
+        if ($appointment->assigned_nurse_id !== null && (int) $appointment->assigned_nurse_id !== (int) Auth::id()) {
+            abort(403);
+        }
+
+        $request->validate([
+            'staff_reply' => 'required|string|max:1500',
+        ]);
+
+        $trimmedReply = trim((string) $request->input('staff_reply'));
+        if ($trimmedReply === '') {
+            return back()->with('error', 'تکایە وەڵامەکەت بنووسە.');
+        }
+
+        $newlyAssigned = false;
+        if ($appointment->assigned_nurse_id === null) {
+            $appointment->assigned_nurse_id = Auth::id();
+            $newlyAssigned = true;
+            if ($appointment->status === 'pending') {
+                $appointment->status = 'processing';
+            }
+        }
+
+        $appointment->staff_reply = $trimmedReply;
+        $appointment->staff_reply_at = now();
+        $appointment->staff_reply_by = Auth::id();
+        $appointment->save();
+
+        if ($newlyAssigned) {
+            \App\Services\CommissionService::applyRateToOrder($appointment);
+        }
+
+        $appointment->refresh()->loadMissing('assignedNurse', 'staffReplyAuthor');
+        \App\Services\OrderNotificationService::notifyStaffReply($appointment, $trimmedReply, Auth::user());
+
+        return back()->with('success', 'وەڵامی ستاف بە سەرکەوتوویی بۆ نەخۆش نێردرا.');
     }
     
     public function confirm()
