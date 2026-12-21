@@ -5,9 +5,13 @@
         ->orderBy('created_at', 'desc')
         ->get();
 
-    $resolveLabIcon = function($user) {
-        $lab = $user->lab;
-        $path = ($lab && !empty($lab->image_path)) ? $lab->image_path : $user->profile_image;
+    $approvedHealthCenters = $healthCenters ?? \App\Models\User::where('role', 'nurse')
+        ->where('status', 'approved')
+        ->with('nurse')
+        ->orderBy('created_at', 'desc')
+        ->get();
+
+    $resolveAssetPath = function ($path) {
         if (!empty($path)) {
             if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
                 return $path;
@@ -28,15 +32,40 @@
         return asset('images/logo.png');
     };
 
+    $resolveLabIcon = function($user) use ($resolveAssetPath) {
+        $lab = $user->lab;
+        $path = ($lab && !empty($lab->image_path)) ? $lab->image_path : $user->profile_image;
+        return $resolveAssetPath($path);
+    };
+
+    $resolveHealthCenterIcon = function($user) use ($resolveAssetPath) {
+        $nurse = $user->nurse;
+        $path = ($nurse && !empty($nurse->image_path)) ? $nurse->image_path : $user->profile_image;
+        return $resolveAssetPath($path);
+    };
+
     $resolveLabName = function($user) {
         $loc = app()->getLocale();
         if ($loc === 'en' && !empty($user->name_en)) return $user->name_en;
         if ($loc === 'ar' && !empty($user->name_ar)) return $user->name_ar;
+        if ($loc === 'kmr' && !empty($user->name_kmr)) return $user->name_kmr;
         return $user->name;
     };
+
+    $resolveHealthCenterType = function($user) {
+        $type = $user->nurse->service_type ?? 'home_nursing';
+        return match ($type) {
+            'clinic' => __('landing.center_type_clinic'),
+            'hospital' => __('landing.center_type_hospital'),
+            default => __('landing.center_type_home_nursing'),
+        };
+    };
+
+    $showLabsTicker = $approvedLabs->count() >= 5;
+    $showHealthCentersTicker = $approvedHealthCenters->isNotEmpty();
 @endphp
 <!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}" dir="{{ in_array(app()->getLocale(), ['ar', 'ckb']) ? 'rtl' : 'ltr' }}" class="scroll-smooth">
+<html lang="{{ app()->getLocale() }}" dir="{{ in_array(app()->getLocale(), ['ar', 'ckb', 'kmr']) ? 'rtl' : 'ltr' }}" class="scroll-smooth">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -211,9 +240,9 @@
                 </div>
 
                 <!-- Right Actions -->
-                <div class="hidden sm:flex items-center gap-2 lg:gap-3 flex-shrink-0">
-                    <!-- Staff Portal Button -->
-                    <a href="/staff" class="inline-flex items-center gap-2 text-slate-700 hover:text-blue-600 font-bold text-xs px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 transition whitespace-nowrap group">
+                <div class="hidden sm:flex items-center gap-2 lg:gap-2.5 flex-shrink-0">
+                    <!-- Centers Portal Button -->
+                    <a href="/staff" class="inline-flex items-center gap-2 text-slate-700 hover:text-blue-600 font-bold text-xs px-3 py-2 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 transition whitespace-nowrap group">
                         <span class="relative flex h-2 w-2">
                             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                             <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
@@ -222,10 +251,16 @@
                         <svg class="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
                     </a>
 
-                    <!-- Delivery Driver Portal Button -->
-                    <a href="/delivery/{{ app()->getLocale() }}" class="inline-flex items-center gap-1.5 text-emerald-700 hover:text-emerald-800 font-bold text-xs px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200 hover:border-emerald-300 transition whitespace-nowrap group">
+                    <!-- Mobile Medical Staff Button -->
+                    <a href="/delivery/{{ app()->getLocale() }}" class="inline-flex items-center gap-1.5 text-emerald-700 hover:text-emerald-800 font-bold text-xs px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200 hover:border-emerald-300 transition whitespace-nowrap group">
                         <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"></path></svg>
                         <span>{{ __('landing.delivery_short') }}</span>
+                    </a>
+
+                    <!-- Management Dashboard (Admin Panel Mirror) -->
+                    <a href="/admin" class="inline-flex items-center gap-1.5 text-indigo-700 hover:text-indigo-800 font-bold text-xs px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100/80 border border-indigo-200 hover:border-indigo-300 transition whitespace-nowrap group">
+                        <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                        <span>{{ __('landing.admin_dashboard_short') }}</span>
                     </a>
 
                     <!-- Language Switcher -->
@@ -236,10 +271,14 @@
                             <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                         </button>
                         
-                        <div x-show="langOpen" x-transition class="absolute end-0 mt-2 w-40 bg-white rounded-2xl border border-slate-200 py-1.5 z-50" style="display: none;">
+                        <div x-show="langOpen" x-transition class="absolute end-0 mt-2 w-44 bg-white rounded-2xl border border-slate-200 py-1.5 z-50" style="display: none;">
                             <a href="/ckb" class="flex items-center justify-between px-4 py-2 text-xs font-bold {{ app()->getLocale() == 'ckb' ? 'text-blue-600 bg-blue-50' : 'text-slate-700 hover:bg-slate-50' }} transition">
-                                <span>کوردی (Kurdish)</span>
+                                <span>کوردی (سۆرانی)</span>
                                 @if(app()->getLocale() == 'ckb') <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span> @endif
+                            </a>
+                            <a href="/kmr" class="flex items-center justify-between px-4 py-2 text-xs font-bold {{ app()->getLocale() == 'kmr' ? 'text-blue-600 bg-blue-50' : 'text-slate-700 hover:bg-slate-50' }} transition">
+                                <span>کوردی (بادینی)</span>
+                                @if(app()->getLocale() == 'kmr') <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span> @endif
                             </a>
                             <a href="/en" class="flex items-center justify-between px-4 py-2 text-xs font-bold {{ app()->getLocale() == 'en' ? 'text-blue-600 bg-blue-50' : 'text-slate-700 hover:bg-slate-50' }} transition">
                                 <span>English</span>
@@ -260,11 +299,14 @@
                 </div>
 
                 <!-- Mobile Menu Button -->
-                <div class="xl:hidden flex items-center gap-2">
-                    <a href="/delivery/{{ app()->getLocale() }}" class="sm:hidden text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-200 flex items-center gap-1 whitespace-nowrap">
+                <div class="xl:hidden flex items-center gap-1.5">
+                    <a href="/admin" class="sm:hidden text-[10.5px] font-bold text-indigo-700 bg-indigo-50 px-2 py-1.5 rounded-lg border border-indigo-200 flex items-center gap-1 whitespace-nowrap">
+                        <span>{{ __('landing.admin_dashboard_short') }}</span>
+                    </a>
+                    <a href="/delivery/{{ app()->getLocale() }}" class="sm:hidden text-[10.5px] font-bold text-emerald-700 bg-emerald-50 px-2 py-1.5 rounded-lg border border-emerald-200 flex items-center gap-1 whitespace-nowrap">
                         <span>{{ __('landing.delivery_short') }}</span>
                     </a>
-                    <a href="/staff" class="sm:hidden text-[11px] font-bold text-blue-600 bg-blue-50 px-2.5 py-1.5 rounded-lg border border-blue-200 flex items-center gap-1.5 whitespace-nowrap">
+                    <a href="/staff" class="sm:hidden text-[10.5px] font-bold text-blue-600 bg-blue-50 px-2 py-1.5 rounded-lg border border-blue-200 flex items-center gap-1 whitespace-nowrap">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                         <span>{{ __('landing.staff_short') }}</span>
                     </a>
@@ -286,6 +328,10 @@
                 <a href="#app-screens" @click="mobileMenuOpen = false" class="block px-4 py-2.5 text-slate-700 hover:bg-slate-50 font-bold rounded-xl text-sm">{{ __('landing.features') }}</a>
                 <a href="#why-us" @click="mobileMenuOpen = false" class="block px-4 py-2.5 text-slate-700 hover:bg-slate-50 font-bold rounded-xl text-sm">{{ __('landing.about_tag') }}</a>
                 <a href="#faq" @click="mobileMenuOpen = false" class="block px-4 py-2.5 text-slate-700 hover:bg-slate-50 font-bold rounded-xl text-sm">{{ __('landing.faq') }}</a>
+                <a href="/admin" class="block px-4 py-2.5 text-indigo-700 font-extrabold bg-indigo-50 rounded-xl text-sm border border-indigo-200 flex items-center justify-between">
+                    <span>{{ __('landing.admin_dashboard_short') }}</span>
+                    <span class="text-xs bg-indigo-600 text-white px-2 py-0.5 rounded-md">{{ __('landing.login') }}</span>
+                </a>
                 <a href="/staff" class="block px-4 py-2.5 text-blue-700 font-extrabold bg-blue-50 rounded-xl text-sm border border-blue-200 flex items-center justify-between">
                     <span>{{ __('landing.staff_portal') }}</span>
                     <span class="text-xs bg-blue-600 text-white px-2 py-0.5 rounded-md">{{ __('landing.login') }}</span>
@@ -298,9 +344,10 @@
                 <!-- Mobile Language Selector -->
                 <div class="border-t border-slate-100 mt-4 pt-3">
                     <p class="px-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">{{ __('landing.language') }}</p>
-                    <div class="grid grid-cols-3 gap-2">
-                        <a href="/ckb" class="text-center py-2 rounded-xl text-xs font-bold {{ app()->getLocale() == 'ckb' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 border border-slate-200' }}">کوردی</a>
-                        <a href="/en" class="text-center py-2 rounded-xl text-xs font-bold {{ app()->getLocale() == 'en' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 border border-slate-200' }}">English</a>
+                    <div class="grid grid-cols-4 gap-2">
+                        <a href="/ckb" class="text-center py-2 rounded-xl text-xs font-bold {{ app()->getLocale() == 'ckb' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 border border-slate-200' }}">سۆرانی</a>
+                        <a href="/kmr" class="text-center py-2 rounded-xl text-xs font-bold {{ app()->getLocale() == 'kmr' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 border border-slate-200' }}">بادینی</a>
+                        <a href="/en" class="text-center py-2 rounded-xl text-xs font-bold {{ app()->getLocale() == 'en' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 border border-slate-200' }}">EN</a>
                         <a href="/ar" class="text-center py-2 rounded-xl text-xs font-bold {{ app()->getLocale() == 'ar' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 border border-slate-200' }}">العربية</a>
                     </div>
                 </div>
@@ -308,7 +355,7 @@
         </div>
     </nav>
 
-    @if($approvedLabs->count() >= 5)
+    @if($showLabsTicker)
     <!-- Top Registered Labs Live Ticker (Flat, Crisp Border, Seamless Scrolling) -->
     <section class="mt-20 py-3.5 bg-slate-50 border-b border-slate-200 relative z-20 overflow-hidden">
         <div class="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 mb-2.5">
@@ -333,7 +380,7 @@
                 @for($loopIndex = 0; $loopIndex < 4; $loopIndex++)
                     <div class="flex items-center gap-3.5 flex-shrink-0">
                         @foreach($approvedLabs as $labUser)
-                            <div dir="{{ in_array(app()->getLocale(), ['ar', 'ckb']) ? 'rtl' : 'ltr' }}" class="inline-flex items-center gap-3 px-3.5 py-2 bg-white rounded-2xl border border-slate-200 hover:border-blue-500 transition-colors whitespace-nowrap flex-shrink-0 cursor-pointer">
+                            <div dir="{{ in_array(app()->getLocale(), ['ar', 'ckb', 'kmr']) ? 'rtl' : 'ltr' }}" class="inline-flex items-center gap-3 px-3.5 py-2 bg-white rounded-2xl border border-slate-200 hover:border-blue-500 transition-colors whitespace-nowrap flex-shrink-0 cursor-pointer">
                                 <img src="{{ $resolveLabIcon($labUser) }}" 
                                      alt="{{ $resolveLabName($labUser) }}" 
                                      class="w-8 h-8 rounded-xl object-cover border border-slate-100 p-0.5 bg-slate-50 flex-shrink-0"
@@ -353,8 +400,56 @@
     </section>
     @endif
 
+    @if($showHealthCentersTicker)
+    <!-- Registered Health Centers Live Ticker (Nurses, Clinics & Hospitals) -->
+    <section class="{{ $showLabsTicker ? 'mt-0' : 'mt-20' }} py-3.5 bg-blue-50/40 border-b border-slate-200 relative z-20 overflow-hidden">
+        <div class="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 mb-2.5">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="relative flex h-2.5 w-2.5">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-600"></span>
+                    </span>
+                    <h3 class="text-xs sm:text-sm font-black text-slate-800 leading-normal">
+                        {{ __('landing.registered_health_centers') }}
+                    </h3>
+                    <span class="text-[11px] font-extrabold text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-full border border-blue-200">
+                        {{ $approvedHealthCenters->count() }} {{ __('landing.centers_count') }}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="w-full overflow-hidden select-none" dir="ltr">
+            <div class="marquee-track py-1">
+                @for($loopIndex = 0; $loopIndex < 4; $loopIndex++)
+                    <div class="flex items-center gap-3.5 flex-shrink-0">
+                        @foreach($approvedHealthCenters as $hcUser)
+                            <div dir="{{ in_array(app()->getLocale(), ['ar', 'ckb', 'kmr']) ? 'rtl' : 'ltr' }}" class="inline-flex items-center gap-3 px-3.5 py-2 bg-white rounded-2xl border border-slate-200 hover:border-blue-500 transition-colors whitespace-nowrap flex-shrink-0 cursor-pointer">
+                                <img src="{{ $resolveHealthCenterIcon($hcUser) }}" 
+                                     alt="{{ $resolveLabName($hcUser) }}" 
+                                     class="w-8 h-8 rounded-xl object-cover border border-slate-100 p-0.5 bg-slate-50 flex-shrink-0"
+                                     onerror="this.onerror=null; this.src='{{ asset('images/logo.png') }}';">
+                                <span class="text-xs font-black text-slate-800 hover:text-blue-600 transition-colors">
+                                    {{ $resolveLabName($hcUser) }}
+                                </span>
+                                <span class="text-[10px] bg-sky-50 text-sky-700 font-bold px-2 py-0.5 rounded-md border border-sky-200">
+                                    {{ $resolveHealthCenterType($hcUser) }}
+                                </span>
+                                <span class="text-[10px] bg-blue-50 text-blue-600 font-bold px-1.5 py-0.5 rounded-md border border-blue-100">
+                                    {{ __('landing.verified_badge') }}
+                                </span>
+                            </div>
+                        @endforeach
+                    </div>
+                @endfor
+            </div>
+        </div>
+    </section>
+    @endif
+
     <!-- Hero Section (Matches App's Crisp Aesthetic, Live Mobile Mockup, Zero Shadows) -->
-    <section class="{{ $approvedLabs->count() >= 5 ? 'pt-10 md:pt-14' : 'pt-28 md:pt-32' }} pb-16 md:pb-24 bg-white relative overflow-hidden border-b border-slate-100">
+    <section class="{{ ($showLabsTicker || $showHealthCentersTicker) ? 'pt-10 md:pt-14' : 'pt-28 md:pt-32' }} pb-16 md:pb-24 bg-white relative overflow-hidden border-b border-slate-100">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
             <div class="flex flex-col lg:flex-row items-center justify-between gap-12 lg:gap-16 xl:gap-20">
                 

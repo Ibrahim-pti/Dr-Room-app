@@ -60,7 +60,7 @@ class StaffAuthController extends Controller
 
         if ($user->role === 'admin') {
             return back()->withErrors([
-                'phone' => 'بەڕێوەبەر (Admin) پێویستە لە ڕێگەی ئەپی مۆبایلی DrRoom Admin بچێتە ژوورەوە.',
+                'phone' => 'بەڕێوەبەر (Admin) پێویستە لە ڕێگەی داشبۆردی بەڕێوەبەران (/admin/login) یان ئەپی DrRoom بچێتە ژوورەوە.',
             ])->withInput($request->except('password'));
         }
 

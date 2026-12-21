@@ -277,6 +277,14 @@ Route::get('/news/ibrahim-software', function () {
     return view('news.ibrahim-software');
 })->name('news.ibrahim-software');
 
+// Web Management Dashboard (Admin Panel Mirror)
+Route::prefix('admin')->group(function () {
+    Route::get('/login', [\App\Http\Controllers\Web\AdminWebController::class, 'showLogin'])->name('admin.login');
+    Route::post('/login', [\App\Http\Controllers\Web\AdminWebController::class, 'login'])->middleware('throttle:20,1')->name('admin.login.post');
+    Route::post('/logout', [\App\Http\Controllers\Web\AdminWebController::class, 'logout'])->middleware('auth')->name('admin.logout');
+    Route::get('/', [\App\Http\Controllers\Web\AdminWebController::class, 'dashboard'])->middleware('web.admin')->name('admin.dashboard');
+});
+
 Route::get('/{locale?}', function (\Illuminate\Http\Request $request, $locale = 'ckb') {
     if (!in_array($locale, ['en', 'ar', 'ckb', 'kmr'])) {
         abort(404);
@@ -295,9 +303,16 @@ Route::get('/{locale?}', function (\Illuminate\Http\Request $request, $locale = 
         ->orderBy('created_at', 'desc')
         ->get();
 
+    $healthCenters = \App\Models\User::where('role', 'nurse')
+        ->where('status', 'approved')
+        ->with('nurse')
+        ->orderBy('created_at', 'desc')
+        ->get();
+
     return view('welcome', [
         'locale' => $locale,
         'labs' => $labs,
+        'healthCenters' => $healthCenters,
     ]);
 });
 

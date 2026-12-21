@@ -4,7 +4,7 @@ return [
     'meta_title' => 'DrRoom — Mobile Medical & Home Care Team Recruitment',
     'brand_tag' => 'Mobile Medical Team',
     'nav_home' => 'Main Site',
-    'nav_staff' => 'Staff Portal',
+    'nav_staff' => 'Centers Portal',
     'nav_join' => 'Apply Now',
     'badge' => 'Home Blood Collection & Mobile Nursing Care',
 

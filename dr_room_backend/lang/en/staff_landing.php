@@ -1,8 +1,8 @@
 <?php
 
 return [
-    'meta_title' => 'DrRoom - Healthcare Staff Portal',
-    'subtitle' => 'Official Healthcare Staff Portal',
+    'meta_title' => 'DrRoom - Centers Portal',
+    'subtitle' => 'Official Medical Centers Portal',
     
     // Navigation
     'home' => 'Home',
@@ -14,7 +14,7 @@ return [
     'language' => 'Language',
     
     // Hero
-    'badge' => 'Official Staff Platform',
+    'badge' => 'Official Centers Portal',
     'hero_title_1' => 'Manage Your Practice',
     'hero_title_2' => 'In a Much',
     'hero_title_smart' => 'Smarter Way',

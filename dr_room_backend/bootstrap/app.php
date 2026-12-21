@@ -30,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'staff' => \App\Http\Middleware\IsStaff::class,
             'permission' => \App\Http\Middleware\HasPermission::class,
             'driver' => \App\Http\Middleware\IsDriver::class,
+            'web.admin' => \App\Http\Middleware\IsWebAdmin::class,
         ]);
         $middleware->redirectGuestsTo(fn (Request $request) => $request->expectsJson() ? null : route('staff.login'));
     })

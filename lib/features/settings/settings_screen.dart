@@ -397,15 +397,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           end: Alignment.bottomRight,
                         ),
                         borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(
-                              0xFF2563EB,
-                            ).withValues(alpha: 0.3),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
                       ),
                       child: Material(
                         color: Colors.transparent,
@@ -428,18 +419,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               size: 22,
                             ),
                           ),
-                          title: const Text(
-                            'داشبۆردی ئەدمین (Admin Panel)',
-                            style: TextStyle(
+                          title: Text(
+                            'admin_panel_title'.tr(),
+                            style: const TextStyle(
                               fontFamily: 'Rabar',
                               color: Colors.white,
                               fontSize: 14.5,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          subtitle: const Text(
-                            'بەڕێوەبردنی پزیشکان، دەرمانخانە، تاقیگەکان و سیستەم',
-                            style: TextStyle(
+                          subtitle: Text(
+                            'admin_panel_subtitle'.tr(),
+                            style: const TextStyle(
                               fontFamily: 'Rabar',
                               color: Colors.white70,
                               fontSize: 11,
