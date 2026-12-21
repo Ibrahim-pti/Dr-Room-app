@@ -179,6 +179,7 @@ class AppController extends Controller
 
         $topLabs = \App\Models\Lab::where('is_approved', true)
             ->with(['user:id,name,name_en,name_ar,name_kmr,email'])
+            ->withCount(['tests', 'packages'])
             ->orderBy('rating', 'desc')
             ->take(6)
             ->get()
@@ -219,6 +220,11 @@ class AppController extends Controller
                     'about_us_en' => $lab->about_us_en ?? '',
                     'about_us_kmr' => $lab->about_us_kmr ?? '',
                     'address' => ApiLocale::pickField($lab, 'location', $lang, $lab->location ?? ''),
+                    'opening_hours' => $lab->opening_hours ?? '',
+                    'home_sample_collection' => (bool)($lab->home_sample_collection ?? true),
+                    'is_open' => (bool)($lab->is_approved ?? true),
+                    'tests_count' => (int)($lab->tests_count ?? 0),
+                    'packages_count' => (int)($lab->packages_count ?? 0),
                     'phone' => $lab->phone ?? ($lab->user->phone ?? ''),
                     'rating' => $ratingVal,
                     'total_reviews' => $reviewsCount,

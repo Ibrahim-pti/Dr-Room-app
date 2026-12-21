@@ -21,7 +21,8 @@ class TopLabsSection extends StatelessWidget {
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final labs = topLabs!;
 
     return Column(
@@ -76,11 +77,53 @@ class TopLabsSection extends StatelessWidget {
             itemCount: labs.length,
             itemBuilder: (context, index) {
               final lab = labs[index];
-              final name = context.localizedField(lab, 'name', fallback: 'cat_lab'.tr());
-              final city = context.localizedField(lab, 'city', fallback: context.localizedField(lab, 'address', fallback: 'هەولێر'));
-              final time = lab['time'] ?? '٢٥-٣٥ خولەک';
-              final rawRating = double.tryParse(lab['rating']?.toString() ?? '0') ?? 0.0;
-              final rating = rawRating > 0 ? rawRating.toStringAsFixed(1) : '5.0';
+              final name = context.localizedField(
+                lab,
+                'name',
+                fallback: 'cat_lab'.tr(),
+              );
+              final city = context.localizedField(
+                lab,
+                'city',
+                fallback: context.localizedField(lab, 'address', fallback: ''),
+              );
+              final location = context.localizedField(
+                lab,
+                'location',
+                fallback: '',
+              );
+              final locationDisplay =
+                  city.isNotEmpty
+                      ? (location.isNotEmpty && location != city
+                          ? '$city · $location'
+                          : city)
+                      : location;
+
+              final testsCount =
+                  int.tryParse('${lab['tests_count'] ?? 0}') ?? 0;
+              final openingHours =
+                  (lab['opening_hours'] ?? '').toString().trim();
+              final homeCollection = lab['home_sample_collection'] != false;
+              final isOpen = lab['is_open'] != false;
+
+              final IconData metaIcon;
+              final String metaText;
+              if (testsCount > 0) {
+                metaIcon = Iconsax.microscope;
+                metaText = '$testsCount ${'tests_count'.tr()}';
+              } else if (openingHours.isNotEmpty) {
+                metaIcon = Iconsax.clock;
+                metaText = openingHours;
+              } else {
+                metaIcon =
+                    homeCollection ? Iconsax.home_2 : Iconsax.microscope;
+                metaText =
+                    homeCollection ? 'home_visit'.tr() : 'cat_lab'.tr();
+              }
+
+              final rawRating =
+                  double.tryParse(lab['rating']?.toString() ?? '0') ?? 0.0;
+              final rating = rawRating.toStringAsFixed(1);
               final rawImage = lab['image'] ?? lab['profile_image'] ?? '';
               final imagePath = ApiClient.getImageUrl(rawImage?.toString());
 
@@ -94,7 +137,7 @@ class TopLabsSection extends StatelessWidget {
                   );
                 },
                 child: Container(
-                  width: 172,
+                  width: 176,
                   margin: const EdgeInsetsDirectional.only(
                     end: 14,
                     bottom: 6,
@@ -104,15 +147,6 @@ class TopLabsSection extends StatelessWidget {
                     color: cardBg,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: borderColor),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: isDark ? 0.25 : 0.05,
-                        ),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,20 +161,24 @@ class TopLabsSection extends StatelessWidget {
                             child: Container(
                               height: 96,
                               width: double.infinity,
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF1F5F9),
                               child: imagePath.startsWith('http')
                                   ? Image.network(
                                       imagePath,
                                       fit: BoxFit.cover,
-                                      errorBuilder: (c, e, s) => Image.asset(
+                                      errorBuilder: (_, _, _) => Image.asset(
                                         'assets/images/lab1.jpg',
                                         fit: BoxFit.cover,
                                       ),
                                     )
                                   : Image.asset(
-                                      imagePath.isNotEmpty ? imagePath : 'assets/images/lab1.jpg',
+                                      imagePath.isNotEmpty
+                                          ? imagePath
+                                          : 'assets/images/lab1.jpg',
                                       fit: BoxFit.cover,
-                                      errorBuilder: (c, e, s) => Image.asset(
+                                      errorBuilder: (_, _, _) => Image.asset(
                                         'assets/images/lab1.jpg',
                                         fit: BoxFit.cover,
                                       ),
@@ -159,23 +197,24 @@ class TopLabsSection extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: isDark
-                                    ? const Color(0xFF312E81).withValues(alpha: 0.9)
-                                    : Colors.white.withValues(alpha: 0.92),
+                                    ? const Color(0xFF312E81)
+                                        .withValues(alpha: 0.92)
+                                    : Colors.white.withValues(alpha: 0.94),
                                 borderRadius: BorderRadius.circular(6),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.1),
-                                    blurRadius: 4,
-                                    offset: const Offset(0, 1),
-                                  ),
-                                ],
+                                border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF4338CA)
+                                      : const Color(0xFFE2E8F0),
+                                ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
                                     Icons.biotech_rounded,
-                                    color: isDark ? const Color(0xFF818CF8) : const Color(0xFF6366F1),
+                                    color: isDark
+                                        ? const Color(0xFF818CF8)
+                                        : const Color(0xFF6366F1),
                                     size: 11,
                                   ),
                                   const SizedBox(width: 3),
@@ -183,7 +222,9 @@ class TopLabsSection extends StatelessWidget {
                                     'cat_lab'.tr(),
                                     style: TextStyle(
                                       fontFamily: 'Rabar',
-                                      color: isDark ? const Color(0xFF818CF8) : const Color(0xFF6366F1),
+                                      color: isDark
+                                          ? const Color(0xFF818CF8)
+                                          : const Color(0xFF6366F1),
                                       fontSize: 9,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -204,16 +245,15 @@ class TopLabsSection extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: isDark
-                                    ? const Color(0xFF0F172A).withValues(alpha: 0.9)
+                                    ? const Color(0xFF0F172A)
+                                        .withValues(alpha: 0.92)
                                     : Colors.white.withValues(alpha: 0.95),
                                 borderRadius: BorderRadius.circular(8),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.15),
-                                    blurRadius: 4,
-                                    offset: const Offset(0, 1),
-                                  ),
-                                ],
+                                border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFE2E8F0),
+                                ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -228,7 +268,9 @@ class TopLabsSection extends StatelessWidget {
                                     rating,
                                     style: TextStyle(
                                       fontFamily: 'Rabar',
-                                      color: isDark ? Colors.white : const Color(0xFF1E293B),
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF1E293B),
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -252,7 +294,9 @@ class TopLabsSection extends StatelessWidget {
                                 fontFamily: 'Rabar',
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -268,10 +312,14 @@ class TopLabsSection extends StatelessWidget {
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
-                                    city,
+                                    locationDisplay.isNotEmpty
+                                        ? locationDisplay
+                                        : 'cat_lab'.tr(),
                                     style: TextStyle(
                                       fontFamily: 'Rabar',
-                                      color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                                      color: isDark
+                                          ? Colors.white70
+                                          : const Color(0xFF64748B),
                                       fontSize: 11,
                                     ),
                                     maxLines: 1,
@@ -283,19 +331,22 @@ class TopLabsSection extends StatelessWidget {
                             const SizedBox(height: 6),
                             Row(
                               children: [
-                                const Icon(
-                                  Iconsax.clock,
-                                  color: Color(0xFF94A3B8),
-                                  size: 11,
+                                Icon(
+                                  metaIcon,
+                                  color: const Color(0xFF3B82F6),
+                                  size: 11.5,
                                 ),
-                                const SizedBox(width: 3),
+                                const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
-                                    time,
+                                    metaText,
                                     style: TextStyle(
                                       fontFamily: 'Rabar',
-                                      color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                                      color: isDark
+                                          ? Colors.white70
+                                          : const Color(0xFF475569),
                                       fontSize: 10,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -303,27 +354,39 @@ class TopLabsSection extends StatelessWidget {
                                 ),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 5,
+                                    horizontal: 6,
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                                    color: (isOpen
+                                            ? const Color(0xFF10B981)
+                                            : const Color(0xFFEF4444))
+                                        .withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(
-                                        Iconsax.shield_tick,
-                                        color: Color(0xFF10B981),
+                                      Icon(
+                                        isOpen
+                                            ? Iconsax.shield_tick
+                                            : Iconsax.close_circle,
+                                        color: isOpen
+                                            ? const Color(0xFF10B981)
+                                            : const Color(0xFFEF4444),
                                         size: 10,
                                       ),
                                       const SizedBox(width: 2),
                                       Text(
-                                        'open_status'.tr(),
-                                        style: const TextStyle(
+                                        (isOpen
+                                                ? 'open_status'
+                                                : 'closed_status')
+                                            .tr(),
+                                        style: TextStyle(
                                           fontFamily: 'Rabar',
-                                          color: Color(0xFF10B981),
+                                          color: isOpen
+                                              ? const Color(0xFF10B981)
+                                              : const Color(0xFFEF4444),
                                           fontSize: 9,
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -339,7 +402,10 @@ class TopLabsSection extends StatelessWidget {
                     ],
                   ),
                 ),
-              ).animate().fadeIn(delay: (500 + (index * 80)).ms).slideX(begin: 0.1, end: 0);
+              )
+                  .animate()
+                  .fadeIn(delay: (550 + (index * 60)).ms)
+                  .slideX(begin: 0.1, end: 0);
             },
           ),
         ),

@@ -6,15 +6,40 @@ import 'package:easy_localization/easy_localization.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/api_client.dart';
+import '../../../core/utils/localization_extensions.dart';
 import '../../nursing/nurse_list_screen.dart';
 import '../../nursing/nurse_details_screen.dart';
-
-import '../../../core/utils/localization_extensions.dart';
 
 class TopNursesSection extends StatelessWidget {
   final List<dynamic> topNurses;
 
   const TopNursesSection({super.key, required this.topNurses});
+
+  String _serviceTypeLabel(dynamic serviceType) {
+    final normalized = (serviceType ?? 'home_nursing').toString().trim();
+    switch (normalized) {
+      case 'clinic':
+        return 'nursing_type_clinic'.tr();
+      case 'hospital':
+        return 'nursing_type_hospital'.tr();
+      case 'home_nursing':
+      default:
+        return 'nursing_type_home'.tr();
+    }
+  }
+
+  IconData _serviceTypeIcon(dynamic serviceType) {
+    final normalized = (serviceType ?? 'home_nursing').toString().trim();
+    switch (normalized) {
+      case 'clinic':
+        return Iconsax.building;
+      case 'hospital':
+        return Iconsax.hospital;
+      case 'home_nursing':
+      default:
+        return Iconsax.user;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,9 +48,8 @@ class TopNursesSection extends StatelessWidget {
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final borderColor = isDark
-        ? const Color(0xFF334155)
-        : const Color(0xFFE2E8F0);
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final nursesList = topNurses;
 
     return Column(
@@ -71,9 +95,9 @@ class TopNursesSection extends StatelessWidget {
 
         const SizedBox(height: 12),
 
-        // ── Compact & Polished Nurse Cards ──
+        // ── Health Center & Nurse Cards (Real API Data, Zero Shadow) ──
         SizedBox(
-          height: 192,
+          height: 214,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -92,229 +116,281 @@ class TopNursesSection extends StatelessWidget {
                 fallback: context.localizedField(
                   nurse,
                   'bio',
-                  fallback: 'desc_nursing'.tr(),
+                  fallback: _serviceTypeLabel(nurse['service_type']),
                 ),
               );
-              final rating = nurse['rating']?.toString() ?? '4.9';
-              final totalReviews = nurse['total_reviews'] ?? 45;
+              final city = context.localizedField(
+                nurse,
+                'city',
+                fallback: context.localizedField(nurse, 'address', fallback: ''),
+              );
+              final serviceTypeLabel = _serviceTypeLabel(nurse['service_type']);
+              final serviceIcon = _serviceTypeIcon(nurse['service_type']);
+
+              final rawRating =
+                  double.tryParse(nurse['rating']?.toString() ?? '0') ?? 0.0;
+              final rating = rawRating.toStringAsFixed(1);
+              final totalReviews =
+                  int.tryParse(nurse['total_reviews']?.toString() ?? '0') ?? 0;
               final reviews = '($totalReviews)';
 
               final rawPath =
-                  nurse['image']?.toString() ?? nurse['image_path']?.toString();
-              final isCustomUpload =
+                  nurse['image']?.toString() ??
+                  nurse['image_path']?.toString() ??
+                  nurse['profile_image']?.toString();
+              final hasCustomImg =
                   rawPath != null &&
                   rawPath.isNotEmpty &&
                   !rawPath.contains('default');
-              final image = isCustomUpload
+              final image = hasCustomImg
                   ? (rawPath.startsWith('http') || rawPath.startsWith('assets/')
                         ? rawPath
                         : ApiClient.getImageUrl(rawPath))
-                  : 'https://images.unsplash.com/photo-1594824813511-236b283d0cfa?w=400&h=300&fit=crop&crop=face,top&q=80';
+                  : '';
               final isNetworkImg = image.startsWith('http');
 
               final nurseMap = Map<String, dynamic>.from(nurse);
 
               return GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              NurseDetailsScreen(nurse: nurseMap),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      width: 140,
-                      margin: const EdgeInsetsDirectional.only(
-                        end: 12,
-                        bottom: 5,
-                        top: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: cardBg,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: borderColor, width: 1.0),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(
-                              alpha: isDark ? 0.25 : 0.04,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => NurseDetailsScreen(nurse: nurseMap),
+                    ),
+                  );
+                },
+                child: Container(
+                  width: 158,
+                  margin: const EdgeInsetsDirectional.only(
+                    end: 12,
+                    bottom: 5,
+                    top: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: borderColor, width: 1.0),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // ── Top Image Container ──
+                      Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(17),
                             ),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
+                            child: Container(
+                              height: 86,
+                              width: double.infinity,
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFEFF6FF),
+                              child: image.isEmpty
+                                  ? Center(
+                                      child: Icon(
+                                        serviceIcon,
+                                        size: 34,
+                                        color: const Color(0xFF3B82F6),
+                                      ),
+                                    )
+                                  : (isNetworkImg
+                                        ? CachedNetworkImage(
+                                            imageUrl: image,
+                                            fit: BoxFit.cover,
+                                            alignment:
+                                                const Alignment(0, -0.4),
+                                            errorWidget: (_, _, _) => Center(
+                                              child: Icon(
+                                                serviceIcon,
+                                                size: 34,
+                                                color:
+                                                    const Color(0xFF3B82F6),
+                                              ),
+                                            ),
+                                          )
+                                        : Image.asset(
+                                            image,
+                                            fit: BoxFit.cover,
+                                            alignment:
+                                                const Alignment(0, -0.4),
+                                          )),
+                            ),
+                          ),
+                          // Facility / Service Type Pill
+                          PositionedDirectional(
+                            top: 6,
+                            start: 6,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF0F172A)
+                                        .withValues(alpha: 0.9)
+                                    : Colors.white.withValues(alpha: 0.94),
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFBFDBFE),
+                                ),
+                              ),
+                              child: Text(
+                                serviceTypeLabel,
+                                style: const TextStyle(
+                                  fontFamily: 'Rabar',
+                                  color: Color(0xFF2563EB),
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                          // Favorite Icon
+                          PositionedDirectional(
+                            top: 6,
+                            end: 6,
+                            child: Container(
+                              width: 22,
+                              height: 22,
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.28),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.favorite_border_rounded,
+                                color: Colors.white,
+                                size: 12,
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // ── Top Image Container ──
-                          Stack(
-                            children: [
-                              ClipRRect(
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(17),
-                                ),
-                                child: Container(
-                                  height: 90,
-                                  width: double.infinity,
-                                  color: isDark
-                                      ? const Color(0xFF0F172A)
-                                      : const Color(0xFFEFF6FF),
-                                  child: isNetworkImg
-                                      ? CachedNetworkImage(
-                                          imageUrl: image,
-                                          fit: BoxFit.cover,
-                                          alignment: const Alignment(0, -0.4),
-                                          errorWidget: (context, url, error) =>
-                                              const Center(
-                                                child: Icon(
-                                                  Icons.person,
-                                                  size: 38,
-                                                  color: Color(0xFF3B82F6),
-                                                ),
-                                              ),
-                                        )
-                                      : Image.asset(
-                                          image,
-                                          fit: BoxFit.cover,
-                                          alignment: const Alignment(0, -0.4),
-                                        ),
-                                ),
-                              ),
-                              // Favorite Icon
-                              PositionedDirectional(
-                                top: 6,
-                                end: 6,
-                                child: Container(
-                                  width: 22,
-                                  height: 22,
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.28),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    Icons.favorite_border_rounded,
-                                    color: Colors.white,
-                                    size: 12,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
 
-                          // ── Content ──
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(7, 5, 7, 5),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                      // ── Content ──
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: TextStyle(
+                                fontFamily: 'Rabar',
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              specialty,
+                              style: TextStyle(
+                                fontFamily: 'Rabar',
+                                color: isDark
+                                    ? Colors.white60
+                                    : const Color(0xFF64748B),
+                                fontSize: 10,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 5),
+                            Row(
                               children: [
-                                Text(
-                                  name,
-                                  style: TextStyle(
-                                    fontFamily: 'Rabar',
-                                    color: isDark
-                                        ? Colors.white
-                                        : const Color(0xFF0F172A),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
+                                if (city.isNotEmpty) ...[
+                                  const Icon(
+                                    Iconsax.location,
+                                    color: Color(0xFF3B82F6),
+                                    size: 11,
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 1),
-                                Text(
-                                  specialty,
-                                  style: TextStyle(
-                                    fontFamily: 'Rabar',
-                                    color: isDark
-                                        ? Colors.white60
-                                        : const Color(0xFF64748B),
-                                    fontSize: 9,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 3),
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.star_rounded,
-                                      color: Color(0xFFF59E0B),
-                                      size: 11,
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      rating,
-                                      style: const TextStyle(
-                                        fontFamily: 'Rabar',
-                                        color: Color(0xFFD97706),
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      reviews,
+                                  const SizedBox(width: 3),
+                                  Expanded(
+                                    child: Text(
+                                      city,
                                       style: TextStyle(
                                         fontFamily: 'Rabar',
                                         color: isDark
-                                            ? Colors.white38
-                                            : const Color(0xFF94A3B8),
-                                        fontSize: 8,
+                                            ? Colors.white70
+                                            : const Color(0xFF475569),
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w600,
                                       ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                  ],
+                                  ),
+                                ] else
+                                  const Spacer(),
+                                const Icon(
+                                  Icons.star_rounded,
+                                  color: Color(0xFFF59E0B),
+                                  size: 11,
                                 ),
-                                const SizedBox(height: 4),
-                                // Action Button
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 3.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF3B82F6),
-                                    borderRadius: BorderRadius.circular(7),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(
-                                          0xFF3B82F6,
-                                        ).withValues(alpha: 0.2),
-                                        blurRadius: 3,
-                                        offset: const Offset(0, 1),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(
-                                        Iconsax.calendar_1,
-                                        color: Colors.white,
-                                        size: 10,
-                                      ),
-                                      const SizedBox(width: 3),
-                                      Text(
-                                        'request_service'.tr(),
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontFamily: 'Rabar',
-                                          color: Colors.white,
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ],
+                                const SizedBox(width: 2),
+                                Text(
+                                  '$rating $reviews',
+                                  style: const TextStyle(
+                                    fontFamily: 'Rabar',
+                                    color: Color(0xFFD97706),
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.bold,
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 6),
+                            // Action Button (Zero shadow)
+                            Container(
+                              width: double.infinity,
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF3B82F6),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Iconsax.calendar_1,
+                                    color: Colors.white,
+                                    size: 11,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      'request_service'.tr(),
+                                      textAlign: TextAlign.center,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontFamily: 'Rabar',
+                                        color: Colors.white,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  )
+                    ],
+                  ),
+                ),
+              )
                   .animate()
                   .fadeIn(delay: (500 + (index * 60)).ms)
                   .slideX(begin: 0.1, end: 0);
