@@ -702,6 +702,9 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
     final overall = (_report['overall'] as Map?) ?? {};
     final delivery = (_report['delivery_summary'] as Map?) ?? {};
     final netProfit = double.tryParse('${summary['net_profit'] ?? 0}') ?? 0.0;
+    final bannerRevenue =
+        double.tryParse('${summary['banner_revenue'] ?? 0}') ?? 0.0;
+    final bannersCount = summary['banners_count'] ?? 0;
     final deliveryCount =
         delivery['completed_deliveries'] ?? summary['completed_deliveries'] ?? 0;
 
@@ -717,6 +720,12 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
         value: _formatIqd(summary['online_revenue']),
         tag: 'analytics_online_tag'.tr(),
         color: _indigo,
+      ),
+      (
+        label: 'analytics_banner_revenue'.tr(),
+        value: _formatIqd(bannerRevenue),
+        tag: 'analytics_banner_tag'.tr(args: ['$bannersCount']),
+        color: const Color(0xFF2563EB),
       ),
       (
         label: 'analytics_delivery_fees_label'.tr(),

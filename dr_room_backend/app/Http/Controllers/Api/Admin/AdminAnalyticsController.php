@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AppSetting;
 use App\Models\Appointment;
+use App\Models\Banner;
 use App\Models\Driver;
 use App\Models\Expense;
 use App\Models\LabResult;
@@ -47,6 +48,7 @@ class AdminAnalyticsController extends Controller
             ->get();
 
         $expenses = Expense::orderBy('expense_date', 'desc')->get();
+        $banners = Banner::all();
 
         $nonPatientRoles = ['admin', 'staff', 'moderator', 'doctor', 'nurse', 'lab', 'pharmacy', 'xray', 'driver'];
         $patients = User::where(function ($q) use ($nonPatientRoles) {
@@ -55,10 +57,11 @@ class AdminAnalyticsController extends Controller
             ->select('id', 'created_at')
             ->get();
 
-        // Build all available YYYY-MM months across orders, expenses, and patients
+        // Build all available YYYY-MM months across orders, expenses, banners, and patients
         $months = collect([$currentMonth])
             ->merge($orders->map(fn (Order $o) => $this->localMonth($o->created_at)))
             ->merge($expenses->map(fn (Expense $e) => $this->expenseMonth($e)))
+            ->merge($banners->map(fn (Banner $b) => $this->bannerMonth($b)))
             ->merge($patients->map(fn (User $u) => $this->localMonth($u->created_at)))
             ->filter()
             ->unique()
@@ -80,20 +83,26 @@ class AdminAnalyticsController extends Controller
             ? $expenses
             : $expenses->filter(fn (Expense $e) => $this->expenseMonth($e) === $selectedMonth)->values();
 
+        $scopedBanners = $serviceFilter === 'all' ? $banners : collect();
+        $periodBanners = $selectedMonth === 'all'
+            ? $scopedBanners
+            : $scopedBanners->filter(fn (Banner $b) => $this->bannerMonth($b) === $selectedMonth)->values();
+
         $periodNewUsers = $selectedMonth === 'all'
             ? $patients->count()
             : $patients->filter(fn (User $u) => $this->localMonth($u->created_at) === $selectedMonth)->count();
 
-        $summary = $this->summarizeSlice($periodOrders, $periodExpenses, $periodNewUsers, $selectedMonth);
-        $overall = $this->summarizeSlice($filteredOrders, $expenses, $patients->count(), 'all');
+        $summary = $this->summarizeSlice($periodOrders, $periodExpenses, $periodNewUsers, $selectedMonth, $periodBanners);
+        $overall = $this->summarizeSlice($filteredOrders, $expenses, $patients->count(), 'all', $scopedBanners);
 
         // Monthly rows across all months
-        $monthlyRows = $months->map(function (string $month) use ($filteredOrders, $expenses, $patients) {
+        $monthlyRows = $months->map(function (string $month) use ($filteredOrders, $expenses, $patients, $scopedBanners) {
             $mOrders = $filteredOrders->filter(fn (Order $o) => $this->localMonth($o->created_at) === $month);
             $mExpenses = $expenses->filter(fn (Expense $e) => $this->expenseMonth($e) === $month);
+            $mBanners = $scopedBanners->filter(fn (Banner $b) => $this->bannerMonth($b) === $month);
             $mUsers = $patients->filter(fn (User $u) => $this->localMonth($u->created_at) === $month)->count();
 
-            return $this->summarizeSlice($mOrders, $mExpenses, $mUsers, $month);
+            return $this->summarizeSlice($mOrders, $mExpenses, $mUsers, $month, $mBanners);
         })->values();
 
         // 6-month chronological chart series
@@ -106,6 +115,7 @@ class AdminAnalyticsController extends Controller
                 'month' => $month,
                 'gross_revenue' => $row['gross_revenue'] ?? 0.0,
                 'commission_total' => $row['commission_total'] ?? 0.0,
+                'banner_revenue' => $row['banner_revenue'] ?? 0.0,
                 'expenses_total' => $row['expenses_total'] ?? 0.0,
                 'net_profit' => $row['net_profit'] ?? 0.0,
                 'total_orders' => $row['total_orders'] ?? 0,
@@ -457,13 +467,18 @@ class AdminAnalyticsController extends Controller
         ]);
     }
 
-    private function summarizeSlice(Collection $orders, Collection $expenses, int $newUsers, string $month): array
+    private function summarizeSlice(Collection $orders, Collection $expenses, int $newUsers, string $month, ?Collection $banners = null): array
     {
         $completed = $orders->where('status', 'completed');
         $cancelled = $orders->whereIn('status', ['cancelled', 'rejected']);
         $active = $orders->reject(fn (Order $o) => in_array($o->status, ['completed', 'cancelled', 'rejected'], true));
 
-        $grossRevenue = (float) $completed->sum('total_price');
+        $ordersGrossRevenue = (float) $completed->sum('total_price');
+        $banners = $banners ?? collect();
+        $paidBanners = $banners->filter(fn (Banner $b) => (float) ($b->price ?? 0) > 0);
+        $bannerRevenue = (float) $paidBanners->sum('price');
+        $bannersCount = $paidBanners->count();
+        $grossRevenue = $ordersGrossRevenue + $bannerRevenue;
         $commissionTotal = (float) $completed->sum(fn (Order $o) => (float) ($o->commission_amount ?? 0));
         $providerNet = (float) $completed->sum(function (Order $o) {
             if ($o->provider_net_amount !== null) {
@@ -487,7 +502,12 @@ class AdminAnalyticsController extends Controller
         $cashRevenue = (float) $completed
             ->filter(fn (Order $o) => strtolower((string) ($o->payment_method ?? 'cash')) === 'cash')
             ->sum('total_price');
-        $onlineRevenue = max(0.0, $grossRevenue - $cashRevenue);
+        $onlineRevenue = max(0.0, $ordersGrossRevenue - $cashRevenue);
+        $bannerCashRevenue = (float) $paidBanners
+            ->filter(fn (Banner $b) => strtolower((string) ($b->payment_method ?? 'cash')) === 'cash')
+            ->sum('price');
+        $cashRevenue += $bannerCashRevenue;
+        $onlineRevenue += max(0.0, $bannerRevenue - $bannerCashRevenue);
 
         $itemsPerformed = (int) $completed->sum(function (Order $o) {
             if ($o->items->isEmpty()) {
@@ -516,6 +536,9 @@ class AdminAnalyticsController extends Controller
             'completed_patients' => $completedPatients,
             'new_users' => $newUsers,
             'gross_revenue' => $grossRevenue,
+            'orders_gross_revenue' => $ordersGrossRevenue,
+            'banner_revenue' => $bannerRevenue,
+            'banners_count' => $bannersCount,
             'commission_total' => $commissionTotal,
             'provider_net' => $providerNet,
             'delivery_fees' => $deliveryFees,
@@ -526,7 +549,7 @@ class AdminAnalyticsController extends Controller
             'cash_revenue' => $cashRevenue,
             'online_revenue' => $onlineRevenue,
             'expenses_total' => $expensesTotal,
-            'net_profit' => $commissionTotal - $expensesTotal,
+            'net_profit' => ($commissionTotal + $bannerRevenue) - $expensesTotal,
         ];
     }
 
@@ -596,6 +619,15 @@ class AdminAnalyticsController extends Controller
         }
         try {
             return Carbon::parse($date)->format('Y-m');
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    private function bannerMonth(Banner $banner): ?string
+    {
+        try {
+            return $banner->effectiveCarbon()->format('Y-m');
         } catch (\Throwable $e) {
             return null;
         }

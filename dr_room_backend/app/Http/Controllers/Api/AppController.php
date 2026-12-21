@@ -228,7 +228,7 @@ class AppController extends Controller
             });
 
         return response()->json([
-            'banners' => Banner::where('is_active', true)->orderBy('sort_order')->get(),
+            'banners' => Banner::activeVisible()->orderBy('sort_order')->orderByDesc('id')->get(),
             'categories' => Category::all(),
             'latest_articles' => Article::where('is_published', true)->latest()->take(5)->get(),
             'top_doctors' => $topDoctors,
@@ -240,7 +240,7 @@ class AppController extends Controller
 
     public function banners()
     {
-        return Banner::where('is_active', true)->orderBy('sort_order')->get();
+        return Banner::activeVisible()->orderBy('sort_order')->orderByDesc('id')->get();
     }
 
     public function articles()

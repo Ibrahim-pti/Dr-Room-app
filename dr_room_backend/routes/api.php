@@ -301,6 +301,8 @@ Route::middleware('auth:sanctum')->group(function () {
         });
 
         Route::middleware('permission:manage_content')->group(function () {
+            Route::post('/banners/{id}/archive', [BannerController::class, 'archive']);
+            Route::post('/banners/{id}/restore', [BannerController::class, 'restore']);
             Route::apiResource('banners', BannerController::class);
             Route::apiResource('articles', ArticleController::class);
             Route::apiResource('notifications', NotificationController::class);

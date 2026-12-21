@@ -461,6 +461,7 @@ class AnalyticsPdfService {
         children: [
           _miniStat('داهاتی کاش', _formatIqd(summary['cash_revenue']), successColor, ttfBold),
           _miniStat('داهاتی ئۆنلاین', _formatIqd(summary['online_revenue']), indigoColor, ttfBold),
+          _miniStat('داهاتی ڕیکلام', _formatIqd(summary['banner_revenue']), primaryColor, ttfBold),
           _miniStat('کرێی گەیاندن', _formatIqd(summary['delivery_fees']), tealColor, ttfBold),
           _miniStat('خەرجییەکان', _formatIqd(summary['expenses_total']), dangerColor, ttfBold),
           _miniStat('داشکاندنەکان', _formatIqd(summary['discount_total']), warningColor, ttfBold),
