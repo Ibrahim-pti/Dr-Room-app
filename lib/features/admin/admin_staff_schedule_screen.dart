@@ -42,6 +42,7 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
 
   final _searchCtrl = TextEditingController();
   String _roleFilter = StaffScheduleHelper.roleAll;
+  String _attendanceFilter = StaffScheduleHelper.attendanceAll;
   String _selectedDay = StaffScheduleHelper.resolveTodayDayOfWeek(const []);
   bool _daySelectedManually = false;
   String _selectedShift = StaffScheduleHelper.shiftAll;
@@ -261,6 +262,7 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
       roleFilter: _roleFilter,
       selectedDay: _selectedDay,
       selectedShift: _selectedShift,
+      attendanceFilter: _attendanceFilter,
       query: _searchCtrl.text,
       includeOffDuty: _showOffDutyOnEmpty,
     );
@@ -273,10 +275,22 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
         )
         .length;
 
-    final onShiftCount =
-        _allDrivers.where((d) => d['is_on_shift_now'] == true).length;
-    final onlineCount =
-        _allDrivers.where((d) => d['duty_status'] == 'available').length;
+    final onShiftCount = StaffScheduleHelper.countForAttendance(
+      _allDrivers,
+      StaffScheduleHelper.attendanceOnShift,
+    );
+    final onlineCount = StaffScheduleHelper.countForAttendance(
+      _allDrivers,
+      StaffScheduleHelper.attendanceOnline,
+    );
+    final leaveCount = StaffScheduleHelper.countForAttendance(
+      _allDrivers,
+      StaffScheduleHelper.attendanceLeave,
+    );
+    final absentCount = StaffScheduleHelper.countForAttendance(
+      _allDrivers,
+      StaffScheduleHelper.attendanceAbsent,
+    );
 
     final body = _isLoading
         ? const Center(child: CircularProgressIndicator())
@@ -304,11 +318,18 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
                   children: [
                     _buildHeaderBanner(),
                     const SizedBox(height: 10),
-                    _buildKpiRow(onShiftCount, onlineCount),
+                    _buildKpiRow(
+                      onShiftCount,
+                      onlineCount,
+                      leaveCount,
+                      absentCount,
+                    ),
                     const SizedBox(height: 12),
                     _buildSearchField(),
                     const SizedBox(height: 10),
                     _buildRoleFilterBar(),
+                    const SizedBox(height: 12),
+                    _buildAttendanceFilterBar(),
                     const SizedBox(height: 14),
                     _buildWeekDaysSelector(todayDow),
                     const SizedBox(height: 12),
@@ -339,7 +360,13 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
           AdminPdfActions(
             enabled: !_isLoading,
             accentColor: _accent,
-            buildPayload: () => _buildSchedulePdfPayload(rows, onShiftCount, onlineCount),
+            buildPayload: () => _buildSchedulePdfPayload(
+              rows,
+              onShiftCount,
+              onlineCount,
+              leaveCount,
+              absentCount,
+            ),
           ),
         ],
       ),
@@ -389,12 +416,33 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
                 roleFilter: _roleFilter,
                 selectedDay: _selectedDay,
                 selectedShift: _selectedShift,
+                attendanceFilter: _attendanceFilter,
                 query: _searchCtrl.text,
                 includeOffDuty: _showOffDutyOnEmpty,
               );
-              final onShift = _allDrivers.where((d) => d['is_on_shift_now'] == true).length;
-              final online = _allDrivers.where((d) => d['duty_status'] == 'available').length;
-              return _buildSchedulePdfPayload(rows, onShift, online);
+              final onShift = StaffScheduleHelper.countForAttendance(
+                _allDrivers,
+                StaffScheduleHelper.attendanceOnShift,
+              );
+              final online = StaffScheduleHelper.countForAttendance(
+                _allDrivers,
+                StaffScheduleHelper.attendanceOnline,
+              );
+              final leave = StaffScheduleHelper.countForAttendance(
+                _allDrivers,
+                StaffScheduleHelper.attendanceLeave,
+              );
+              final absent = StaffScheduleHelper.countForAttendance(
+                _allDrivers,
+                StaffScheduleHelper.attendanceAbsent,
+              );
+              return _buildSchedulePdfPayload(
+                rows,
+                onShift,
+                online,
+                leave,
+                absent,
+              );
             },
           ),
         IconButton(
@@ -414,6 +462,8 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
     List<Map<String, dynamic>> rows,
     int onShiftCount,
     int onlineCount,
+    int leaveCount,
+    int absentCount,
   ) {
     final locale = _localeCode;
     return AdminReportPayload(
@@ -425,30 +475,37 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
       localeCode: locale,
       filterNotes: [
         if (_roleFilter != StaffScheduleHelper.roleAll) 'بەش: $_roleFilter',
+        if (_attendanceFilter != StaffScheduleHelper.attendanceAll)
+          'ئامادەبوون: ${StaffScheduleHelper.attendanceTranslationKey(_attendanceFilter).tr()}',
         if (_selectedShift != StaffScheduleHelper.shiftAll)
           'شەفت: ${StaffScheduleHelper.shiftTitleKey(_selectedShift).tr()}',
         if (_searchCtrl.text.trim().isNotEmpty) 'گەڕان: ${_searchCtrl.text.trim()}',
       ],
       kpis: [
         AdminPdfKpi(
-          label: 'کۆی ستاف',
+          label: 'admin_staff_schedule_kpi_total'.tr(),
           value: '${_allDrivers.length}',
           color: AdminReportPdfService.blue,
         ),
         AdminPdfKpi(
-          label: 'لە شەفتدان',
+          label: 'admin_staff_schedule_kpi_on_shift'.tr(),
           value: '$onShiftCount',
           color: AdminReportPdfService.emerald,
         ),
         AdminPdfKpi(
-          label: 'ئێستا لە هێڵ',
+          label: 'admin_staff_schedule_kpi_online'.tr(),
           value: '$onlineCount',
           color: AdminReportPdfService.teal,
         ),
         AdminPdfKpi(
-          label: 'پیشاندراو',
-          value: '${rows.length}',
-          color: AdminReportPdfService.indigo,
+          label: 'admin_staff_schedule_kpi_leave'.tr(),
+          value: '$leaveCount',
+          color: AdminReportPdfService.amber,
+        ),
+        AdminPdfKpi(
+          label: 'admin_staff_schedule_kpi_absent'.tr(),
+          value: '$absentCount',
+          color: AdminReportPdfService.red,
         ),
       ],
       sections: [
@@ -461,7 +518,7 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
             AdminPdfColumn(header: 'بەش', flex: 1.2),
             AdminPdfColumn(header: 'شەفت', flex: 1.1),
             AdminPdfColumn(header: 'کات (١٢ سەعاتی)', flex: 1.7),
-            AdminPdfColumn(header: 'دۆخ', flex: 1.1),
+            AdminPdfColumn(header: 'دۆخ', flex: 1.2),
           ],
           rows: rows.map((d) {
             final dayInfo = StaffScheduleHelper.dayScheduleFor(d, _selectedDay);
@@ -476,7 +533,7 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
             final shiftTitle = StaffScheduleHelper.shiftTitleKey(
               dayInfo['shift_key'].toString(),
             ).tr();
-            final (dutyLabel, _) = _dutyInfo(d['duty_status']?.toString());
+            final (statusLabel, _) = _attendanceBadgeFor(d);
             return [
               AdminPdfCell(AdminReportPdfService.clean(d['name']), bold: true),
               AdminPdfCell(AdminReportPdfService.clean(d['phone'])),
@@ -484,13 +541,15 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
               AdminPdfCell(dayIsOpen ? shiftTitle : 'پشوو'),
               AdminPdfCell(range12),
               AdminPdfCell(
-                dutyLabel,
+                statusLabel,
                 bold: true,
-                color: d['duty_status'] == 'available'
-                    ? AdminReportPdfService.emerald
-                    : (d['duty_status'] == 'busy'
+                color: StaffScheduleHelper.isAbsent(d)
+                    ? AdminReportPdfService.red
+                    : (StaffScheduleHelper.isOnLeaveOrPending(d)
                         ? AdminReportPdfService.amber
-                        : AdminReportPdfService.slate),
+                        : (StaffScheduleHelper.isOnline(d)
+                            ? AdminReportPdfService.emerald
+                            : AdminReportPdfService.slate)),
               ),
             ];
           }).toList(),
@@ -499,30 +558,116 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
     );
   }
 
-  Widget _buildKpiRow(int onShiftCount, int onlineCount) {
-    return Row(
-      children: [
-        _kpiTile(
-          label: 'admin_staff_schedule_kpi_total'.tr(),
-          value: '${_allDrivers.length}',
-          icon: Iconsax.people,
-          color: _accent,
-        ),
-        const SizedBox(width: 8),
-        _kpiTile(
-          label: 'admin_staff_schedule_kpi_on_shift'.tr(),
-          value: '$onShiftCount',
-          icon: Iconsax.clock,
-          color: const Color(0xFF10B981),
-        ),
-        const SizedBox(width: 8),
-        _kpiTile(
-          label: 'admin_staff_schedule_kpi_online'.tr(),
-          value: '$onlineCount',
-          icon: Iconsax.wifi,
-          color: const Color(0xFF0EA5E9),
-        ),
-      ],
+  (String, Color) _attendanceBadgeFor(Map<String, dynamic> d) {
+    if (StaffScheduleHelper.isOnLeaveToday(d)) {
+      return (
+        'admin_staff_schedule_badge_on_leave'.tr(),
+        const Color(0xFF7C3AED),
+      );
+    }
+    if (StaffScheduleHelper.isAbsent(d)) {
+      return (
+        'admin_staff_schedule_badge_absent'.tr(),
+        const Color(0xFFEF4444),
+      );
+    }
+    if (StaffScheduleHelper.hasPendingLeave(d)) {
+      return (
+        'admin_staff_schedule_badge_pending_leave'.tr(),
+        const Color(0xFFD97706),
+      );
+    }
+    return _dutyInfo(d['duty_status']?.toString());
+  }
+
+  Widget _buildKpiRow(
+    int onShiftCount,
+    int onlineCount,
+    int leaveCount,
+    int absentCount,
+  ) {
+    return SingleChildScrollView(
+      key: const Key('staff_schedule_kpi_scroll'),
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _kpiTile(
+            label: 'admin_staff_schedule_kpi_total'.tr(),
+            value: '${_allDrivers.length}',
+            icon: Iconsax.people,
+            color: _accent,
+            selected: _attendanceFilter == StaffScheduleHelper.attendanceAll,
+            onTap: () => setState(() {
+              _attendanceFilter = StaffScheduleHelper.attendanceAll;
+              _showOffDutyOnEmpty = false;
+            }),
+          ),
+          const SizedBox(width: 8),
+          _kpiTile(
+            label: 'admin_staff_schedule_kpi_online'.tr(),
+            value: '$onlineCount',
+            icon: Iconsax.wifi,
+            color: const Color(0xFF0EA5E9),
+            selected:
+                _attendanceFilter == StaffScheduleHelper.attendanceOnline,
+            onTap: () => setState(() {
+              _attendanceFilter =
+                  _attendanceFilter == StaffScheduleHelper.attendanceOnline
+                      ? StaffScheduleHelper.attendanceAll
+                      : StaffScheduleHelper.attendanceOnline;
+              _showOffDutyOnEmpty = false;
+            }),
+          ),
+          const SizedBox(width: 8),
+          _kpiTile(
+            label: 'admin_staff_schedule_kpi_on_shift'.tr(),
+            value: '$onShiftCount',
+            icon: Iconsax.clock,
+            color: const Color(0xFF10B981),
+            selected:
+                _attendanceFilter == StaffScheduleHelper.attendanceOnShift,
+            onTap: () => setState(() {
+              _attendanceFilter =
+                  _attendanceFilter == StaffScheduleHelper.attendanceOnShift
+                      ? StaffScheduleHelper.attendanceAll
+                      : StaffScheduleHelper.attendanceOnShift;
+              _showOffDutyOnEmpty = false;
+            }),
+          ),
+          const SizedBox(width: 8),
+          _kpiTile(
+            label: 'admin_staff_schedule_kpi_leave'.tr(),
+            value: '$leaveCount',
+            icon: Iconsax.calendar_tick,
+            color: const Color(0xFFD97706),
+            selected:
+                _attendanceFilter == StaffScheduleHelper.attendanceLeave,
+            onTap: () => setState(() {
+              _attendanceFilter =
+                  _attendanceFilter == StaffScheduleHelper.attendanceLeave
+                      ? StaffScheduleHelper.attendanceAll
+                      : StaffScheduleHelper.attendanceLeave;
+              _showOffDutyOnEmpty = false;
+            }),
+          ),
+          const SizedBox(width: 8),
+          _kpiTile(
+            label: 'admin_staff_schedule_kpi_absent'.tr(),
+            value: '$absentCount',
+            icon: Iconsax.user_remove,
+            color: const Color(0xFFEF4444),
+            selected:
+                _attendanceFilter == StaffScheduleHelper.attendanceAbsent,
+            onTap: () => setState(() {
+              _attendanceFilter =
+                  _attendanceFilter == StaffScheduleHelper.attendanceAbsent
+                      ? StaffScheduleHelper.attendanceAll
+                      : StaffScheduleHelper.attendanceAbsent;
+              _showOffDutyOnEmpty = false;
+            }),
+          ),
+        ],
+      ),
     );
   }
 
@@ -650,6 +795,134 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
           ),
         );
       }).toList(),
+    );
+  }
+
+  Widget _buildAttendanceFilterBar() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Iconsax.user_tick, size: 15, color: Color(0xFFD97706)),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'admin_staff_schedule_attendance_section'.tr(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AdminUi.title.copyWith(fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          key: const Key('staff_schedule_attendance_list'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: StaffScheduleHelper.attendanceFilters.map((attKey) {
+              final selected = _attendanceFilter == attKey;
+              final count = StaffScheduleHelper.countForAttendance(
+                _allDrivers,
+                attKey,
+                roleFilter: _roleFilter,
+              );
+              final label =
+                  StaffScheduleHelper.attendanceTranslationKey(attKey).tr();
+              final chipColor = switch (attKey) {
+                StaffScheduleHelper.attendanceOnline =>
+                  const Color(0xFF0EA5E9),
+                StaffScheduleHelper.attendanceOnShift =>
+                  const Color(0xFF10B981),
+                StaffScheduleHelper.attendanceLeave =>
+                  const Color(0xFFD97706),
+                StaffScheduleHelper.attendanceAbsent =>
+                  const Color(0xFFEF4444),
+                _ => _accent,
+              };
+              final chipIcon = switch (attKey) {
+                StaffScheduleHelper.attendanceOnline => Iconsax.wifi,
+                StaffScheduleHelper.attendanceOnShift => Iconsax.clock,
+                StaffScheduleHelper.attendanceLeave => Iconsax.calendar_tick,
+                StaffScheduleHelper.attendanceAbsent => Iconsax.user_remove,
+                _ => Iconsax.people,
+              };
+
+              return Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: GestureDetector(
+                  onTap: () => setState(() {
+                    _attendanceFilter = attKey;
+                    _showOffDutyOnEmpty = false;
+                  }),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? chipColor
+                          : AppColors.getSurface(context),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: selected
+                            ? chipColor
+                            : AppColors.getBorder(context),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          chipIcon,
+                          size: 14,
+                          color: selected ? Colors.white : chipColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          label,
+                          style: TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: selected
+                                ? Colors.white
+                                : AppColors.getTextTitle(context),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? Colors.white.withValues(alpha: 0.22)
+                                : chipColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '$count',
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                              color: selected ? Colors.white : chipColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ],
     );
   }
 
@@ -944,6 +1217,7 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
             style: AdminUi.subtitle,
           ),
           if (!_showOffDutyOnEmpty &&
+              _attendanceFilter == StaffScheduleHelper.attendanceAll &&
               offDutyRoleCount > 0 &&
               _searchCtrl.text.trim().isEmpty) ...[
             const SizedBox(height: 10),
@@ -970,14 +1244,23 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
     required String value,
     required IconData icon,
     required Color color,
+    bool selected = false,
+    VoidCallback? onTap,
   }) {
-    return Expanded(
+    return GestureDetector(
+      onTap: onTap,
       child: Container(
+        width: 124,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
-          color: AppColors.getSurface(context),
+          color: selected
+              ? color.withValues(alpha: 0.08)
+              : AppColors.getSurface(context),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.getBorder(context)),
+          border: Border.all(
+            color: selected ? color : AppColors.getBorder(context),
+            width: selected ? 1.5 : 1,
+          ),
         ),
         child: Row(
           children: [
@@ -1207,6 +1490,21 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
                             _miniTag(roleText, roleColor),
                             _miniTag(dutyLabel, dutyColor),
                             _miniTag(shiftBadgeLabel, shiftBadgeColor),
+                            if (StaffScheduleHelper.isOnLeaveToday(d))
+                              _miniTag(
+                                'admin_staff_schedule_badge_on_leave'.tr(),
+                                const Color(0xFF7C3AED),
+                              )
+                            else if (StaffScheduleHelper.hasPendingLeave(d))
+                              _miniTag(
+                                'admin_staff_schedule_badge_pending_leave'.tr(),
+                                const Color(0xFFD97706),
+                              ),
+                            if (StaffScheduleHelper.isAbsent(d))
+                              _miniTag(
+                                'admin_staff_schedule_badge_absent'.tr(),
+                                const Color(0xFFEF4444),
+                              ),
                           ],
                         ),
                         if (phone.isNotEmpty || locationLine.isNotEmpty) ...[
@@ -1424,11 +1722,570 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
                 const SizedBox(height: 10),
                 _buildUpcomingOrdersBox(upcomingOrders, upcoming, locale),
               ],
+              _buildLeaveRequestsSection(d),
+              const SizedBox(height: 10),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: InkWell(
+                  onTap: () => _openRecordLeaveSheet(d),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD97706).withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: const Color(0xFFD97706).withValues(alpha: 0.28),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Iconsax.calendar_add,
+                          size: 13,
+                          color: Color(0xFFD97706),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          'admin_staff_schedule_record_leave_btn'.tr(),
+                          style: const TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFFD97706),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Widget _buildLeaveRequestsSection(Map<String, dynamic> d) {
+    final leaves = (d['leave_requests'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    if (leaves.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFD97706).withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: const Color(0xFFD97706).withValues(alpha: 0.22),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Iconsax.calendar_tick,
+                size: 14,
+                color: Color(0xFFD97706),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'admin_staff_schedule_leave_requests_title'.tr(),
+                style: const TextStyle(
+                  fontFamily: 'Rabar',
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFFD97706),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ...leaves.take(3).map((l) {
+            final leaveId = (l['id'] as num?)?.toInt();
+            final leaveType = (l['leave_type'] ?? 'leave').toString();
+            final status = (l['status'] ?? 'pending').toString();
+            final start = (l['leave_date'] ?? '').toString();
+            final end = (l['end_date'] ?? '').toString();
+            final reason = (l['reason'] ?? '').toString().trim();
+            final dateLabel = (end.isNotEmpty && end != start)
+                ? '$start → $end'
+                : start;
+
+            final typeLabel = leaveType == 'absent'
+                ? 'admin_staff_schedule_leave_type_absent'.tr()
+                : 'admin_staff_schedule_leave_type_leave'.tr();
+            final statusColor = switch (status) {
+              'approved' => const Color(0xFF059669),
+              'rejected' => const Color(0xFFEF4444),
+              _ => const Color(0xFFD97706),
+            };
+            final statusLabel = switch (status) {
+              'approved' => 'admin_staff_schedule_leave_status_approved'.tr(),
+              'rejected' => 'admin_staff_schedule_leave_status_rejected'.tr(),
+              _ => 'admin_staff_schedule_leave_status_pending'.tr(),
+            };
+
+            return Container(
+              margin: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.getSurface(context),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.getBorder(context)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            _miniTag(
+                              typeLabel,
+                              leaveType == 'absent'
+                                  ? const Color(0xFFEF4444)
+                                  : const Color(0xFF7C3AED),
+                            ),
+                            _miniTag(statusLabel, statusColor),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Directionality(
+                          textDirection: ui.TextDirection.ltr,
+                          child: Text(
+                            dateLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.getTextSubtitle(context),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (leaveId != null) ...[
+                        const SizedBox(width: 4),
+                        InkWell(
+                          onTap: () => _deleteLeave(leaveId),
+                          borderRadius: BorderRadius.circular(6),
+                          child: const Padding(
+                            padding: EdgeInsets.all(3),
+                            child: Icon(
+                              Iconsax.trash,
+                              size: 13,
+                              color: Color(0xFFEF4444),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (reason.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      reason,
+                      style: TextStyle(
+                        fontFamily: 'Rabar',
+                        fontSize: 11,
+                        color: AppColors.getTextTitle(context),
+                      ),
+                    ),
+                  ],
+                  if (status == 'pending' && leaveId != null) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _approveLeave(leaveId),
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Color(0xFF059669)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 6,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.check_rounded,
+                                  size: 15,
+                                  color: Color(0xFF059669),
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    'admin_staff_schedule_leave_approve'.tr(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontFamily: 'Rabar',
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF059669),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _rejectLeave(leaveId),
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Color(0xFFEF4444)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 6,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.close_rounded,
+                                  size: 15,
+                                  color: Color(0xFFEF4444),
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    'admin_staff_schedule_leave_reject'.tr(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontFamily: 'Rabar',
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFFEF4444),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _approveLeave(int leaveId) async {
+    try {
+      final res = await ApiClient.patch('/admin/schedules/leaves/$leaveId/approve');
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        AdminUi.toast(context, 'admin_staff_schedule_leave_saved'.tr());
+        await _loadDrivers();
+      } else {
+        AdminUi.toast(context, AdminUi.readError(res), isError: true);
+      }
+    } catch (e) {
+      if (mounted) AdminUi.toast(context, '$e', isError: true);
+    }
+  }
+
+  Future<void> _rejectLeave(int leaveId) async {
+    try {
+      final res = await ApiClient.patch('/admin/schedules/leaves/$leaveId/reject');
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        AdminUi.toast(context, 'admin_staff_schedule_leave_saved'.tr());
+        await _loadDrivers();
+      } else {
+        AdminUi.toast(context, AdminUi.readError(res), isError: true);
+      }
+    } catch (e) {
+      if (mounted) AdminUi.toast(context, '$e', isError: true);
+    }
+  }
+
+  Future<void> _deleteLeave(int leaveId) async {
+    try {
+      final res = await ApiClient.delete('/admin/schedules/leaves/$leaveId');
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        await _loadDrivers();
+      } else {
+        AdminUi.toast(context, AdminUi.readError(res), isError: true);
+      }
+    } catch (e) {
+      if (mounted) AdminUi.toast(context, '$e', isError: true);
+    }
+  }
+
+  Future<void> _openRecordLeaveSheet(Map<String, dynamic> d) async {
+    final userId = (d['id'] as num?)?.toInt();
+    if (userId == null) return;
+
+    var leaveType = 'leave';
+    var fromDate = DateTime.now();
+    var toDate = DateTime.now();
+    final reasonCtrl = TextEditingController();
+    var saving = false;
+
+    String fmtDate(DateTime dt) => DateFormat('yyyy-MM-dd', 'en').format(dt);
+
+    await showAppModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            18,
+            14,
+            18,
+            MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${'admin_staff_schedule_record_leave_btn'.tr()} • ${d['name'] ?? ''}',
+                  style: AdminUi.title.copyWith(fontSize: 15),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setModalState(() => leaveType = 'leave'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: leaveType == 'leave'
+                                ? const Color(0xFF7C3AED)
+                                : AppColors.getSurface(ctx),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: leaveType == 'leave'
+                                  ? const Color(0xFF7C3AED)
+                                  : AppColors.getBorder(ctx),
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            'admin_staff_schedule_leave_type_leave'.tr(),
+                            style: TextStyle(
+                              fontFamily: 'Rabar',
+                              fontWeight: FontWeight.bold,
+                              color: leaveType == 'leave'
+                                  ? Colors.white
+                                  : AppColors.getTextTitle(ctx),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setModalState(() => leaveType = 'absent'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: leaveType == 'absent'
+                                ? const Color(0xFFEF4444)
+                                : AppColors.getSurface(ctx),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: leaveType == 'absent'
+                                  ? const Color(0xFFEF4444)
+                                  : AppColors.getBorder(ctx),
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            'admin_staff_schedule_leave_type_absent'.tr(),
+                            style: TextStyle(
+                              fontFamily: 'Rabar',
+                              fontWeight: FontWeight.bold,
+                              color: leaveType == 'absent'
+                                  ? Colors.white
+                                  : AppColors.getTextTitle(ctx),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: fromDate,
+                            firstDate: DateTime(2025),
+                            lastDate: DateTime(2030),
+                          );
+                          if (picked != null) {
+                            setModalState(() {
+                              fromDate = picked;
+                              if (toDate.isBefore(fromDate)) toDate = fromDate;
+                            });
+                          }
+                        },
+                        icon: const Icon(Iconsax.calendar_1, size: 15),
+                        label: Text(
+                          '${'admin_staff_schedule_leave_from'.tr()}: ${fmtDate(fromDate)}',
+                          style: const TextStyle(fontFamily: 'Rabar', fontSize: 11),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: toDate,
+                            firstDate: fromDate,
+                            lastDate: DateTime(2030),
+                          );
+                          if (picked != null) {
+                            setModalState(() => toDate = picked);
+                          }
+                        },
+                        icon: const Icon(Iconsax.calendar_1, size: 15),
+                        label: Text(
+                          '${'admin_staff_schedule_leave_to'.tr()}: ${fmtDate(toDate)}',
+                          style: const TextStyle(fontFamily: 'Rabar', fontSize: 11),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reasonCtrl,
+                  maxLines: 2,
+                  style: TextStyle(
+                    fontFamily: 'Rabar',
+                    color: AppColors.getTextTitle(ctx),
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'admin_staff_schedule_leave_reason'.tr(),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ElevatedButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          setModalState(() => saving = true);
+                          try {
+                            final res = await ApiClient.post(
+                              '/admin/schedules/leaves',
+                              body: {
+                                'user_id': userId,
+                                'provider_type': 'driver',
+                                'leave_type': leaveType,
+                                'leave_date': fmtDate(fromDate),
+                                'end_date': fmtDate(toDate),
+                                'reason': reasonCtrl.text.trim(),
+                              },
+                            );
+                            if (!ctx.mounted) return;
+                            if (res.statusCode == 201 || res.statusCode == 200) {
+                              Navigator.pop(ctx);
+                              if (mounted) {
+                                AdminUi.toast(
+                                  context,
+                                  'admin_staff_schedule_leave_saved'.tr(),
+                                );
+                                await _loadDrivers();
+                              }
+                            } else {
+                              setModalState(() => saving = false);
+                              AdminUi.toast(
+                                ctx,
+                                AdminUi.readError(res),
+                                isError: true,
+                              );
+                            }
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              setModalState(() => saving = false);
+                              AdminUi.toast(ctx, '$e', isError: true);
+                            }
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _accent,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          'admin_staff_schedule_record_leave_btn'.tr(),
+                          style: const TextStyle(
+                            fontFamily: 'Rabar',
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    reasonCtrl.dispose();
   }
 
   Widget _buildUpcomingOrdersBox(

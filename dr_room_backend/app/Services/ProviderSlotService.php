@@ -7,6 +7,7 @@ use App\Models\Lab;
 use App\Models\Nurse;
 use App\Models\Order;
 use App\Models\ProviderSchedule;
+use App\Models\StaffLeave;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -212,6 +213,15 @@ class ProviderSlotService
         $nowLocal = self::nowLocal();
         $todayName = $nowLocal->format('l');
 
+        $leavesByUser = StaffLeave::whereIn('user_id', $ids)
+            ->where(function ($q) use ($nowLocal) {
+                $q->where('status', 'pending')
+                  ->orWhereDate('end_date', '>=', $nowLocal->copy()->subDays(14)->toDateString());
+            })
+            ->orderByDesc('created_at')
+            ->get()
+            ->groupBy('user_id');
+
         if ($type === 'driver') {
             $upcomingByDriver = [];
             $upcomingListByDriver = [];
@@ -265,9 +275,10 @@ class ProviderSlotService
                 ->pluck('cnt', 'provider_id');
         }
 
-        return $providers->map(function ($u) use ($savedRows, $upcomingCounts, $upcomingListByDriver, $type, $nowLocal, $todayName) {
+        return $providers->map(function ($u) use ($savedRows, $upcomingCounts, $upcomingListByDriver, $leavesByUser, $type, $nowLocal, $todayName) {
             $rows = $savedRows->get($u->id);
             $hasCustom = $rows !== null && $rows->isNotEmpty();
+            $userLeaves = $leavesByUser->get($u->id, collect());
 
             if ($type === 'driver') {
                 $profile = $u->driver?->resolvedFieldProfile() ?? [];
@@ -296,7 +307,11 @@ class ProviderSlotService
                     }
                 }
 
-                return [
+                $isOnShiftNow = self::isOnShift($u->id, $nowLocal);
+                $dutyStatus = $u->driver?->duty_status ?? 'offline';
+                $attendance = self::attendanceSnapshot($dutyStatus, $isOnShiftNow, $userLeaves, $nowLocal);
+
+                return array_merge([
                     'id' => $u->id,
                     'name' => $u->name,
                     'phone' => $u->phone,
@@ -304,8 +319,8 @@ class ProviderSlotService
                     'city' => $u->driver?->city ?? 'هەولێر',
                     'neighborhood' => $profile['neighborhood'] ?? null,
                     'age' => $profile['age'] ?? null,
-                    'duty_status' => $u->driver?->duty_status ?? 'offline',
-                    'is_on_shift_now' => self::isOnShift($u->id, $nowLocal),
+                    'duty_status' => $dutyStatus,
+                    'is_on_shift_now' => $isOnShiftNow,
                     'applicant_role' => $profile['applicant_role'] ?? 'phlebotomist',
                     'service_scope' => $u->driver?->service_scope ?? 'both',
                     'availability_shift' => $shift,
@@ -336,7 +351,7 @@ class ProviderSlotService
                     'has_custom_schedule' => $hasCustom,
                     'upcoming_count' => (int) ($upcomingCounts->get($u->id) ?? 0),
                     'upcoming_orders' => $upcomingListByDriver[$u->id] ?? [],
-                ];
+                ], $attendance);
             }
 
             $activeDays = $hasCustom ? $rows->where('is_available', true)->count() : 7;
@@ -490,6 +505,11 @@ class ProviderSlotService
         });
 
         [$slotBookings, $dayBookings, $poolBookings] = self::bookings($type, $providerIds->all(), $from, $to, !$userId);
+        $approvedLeaves = self::approvedLeavesCovering(
+            $providerIds->all(),
+            $from->toDateString(),
+            $to->toDateString()
+        );
 
         $now = self::nowLocal();
         $result = [];
@@ -503,6 +523,9 @@ class ProviderSlotService
             foreach ($providerIds as $pid) {
                 $row = $weeks[$pid]->get($dayName);
                 if (!$row || !$row['is_available']) {
+                    continue;
+                }
+                if ($approvedLeaves->get($pid)?->contains(fn (StaffLeave $l) => $l->coversDateString($dateKey))) {
                     continue;
                 }
                 $dayFull = ($dayBookings["$pid|$dateKey"] ?? 0) >= $row['max_daily_orders'];
@@ -590,6 +613,12 @@ class ProviderSlotService
     public static function canDriverHandleAt(int $driverUserId, Carbon $at, ?int $excludeOrderId = null): bool
     {
         $localAt = self::parseLocal($at);
+        if (StaffLeave::where('user_id', $driverUserId)
+            ->where('status', 'approved')
+            ->coveringDate($localAt->toDateString())
+            ->exists()) {
+            return false;
+        }
         $week = collect(self::week($driverUserId, 'driver'));
         $row = $week->firstWhere('day_of_week', $localAt->format('l'));
         if (!$row || !$row['is_available']) {
@@ -758,6 +787,73 @@ class ProviderSlotService
             'patient_phone' => $patientPhone !== '' ? $patientPhone : null,
             'address' => $o->resolvePatientLocation()['address'] ?: null,
         ];
+    }
+
+    /** Attendance snapshot (online, on_leave, pending_leave, absent, on_shift, off_duty) shared across endpoints. */
+    public static function attendanceSnapshot(
+        string $dutyStatus,
+        bool $isOnShiftNow,
+        Collection $leaves,
+        ?Carbon $nowLocal = null
+    ): array {
+        $now = $nowLocal ?? self::nowLocal();
+        $todayStr = $now->toDateString();
+
+        $isOnline = in_array($dutyStatus, ['available', 'busy'], true);
+        $isOnLeaveToday = $leaves->contains(fn (StaffLeave $l) =>
+            $l->status === 'approved' && $l->leave_type === 'leave' && $l->coversDateString($todayStr)
+        );
+        $explicitAbsentToday = $leaves->contains(fn (StaffLeave $l) =>
+            $l->status === 'approved' && $l->leave_type === 'absent' && $l->coversDateString($todayStr)
+        );
+        $hasPendingLeave = $leaves->contains(function (StaffLeave $l) use ($todayStr) {
+            if ($l->status !== 'pending') {
+                return false;
+            }
+            $end = $l->end_date?->toDateString();
+            return !$end || $end >= $todayStr;
+        });
+
+        $isAbsent = $explicitAbsentToday || ($isOnShiftNow && !$isOnline && !$isOnLeaveToday && !$hasPendingLeave);
+
+        if ($isOnLeaveToday) {
+            $attendanceStatus = 'on_leave';
+        } elseif ($explicitAbsentToday) {
+            $attendanceStatus = 'absent';
+        } elseif ($isOnline) {
+            $attendanceStatus = 'online';
+        } elseif ($hasPendingLeave) {
+            $attendanceStatus = 'pending_leave';
+        } elseif ($isAbsent) {
+            $attendanceStatus = 'absent';
+        } elseif ($isOnShiftNow) {
+            $attendanceStatus = 'on_shift';
+        } else {
+            $attendanceStatus = 'off_duty';
+        }
+
+        return [
+            'is_online' => $isOnline,
+            'is_on_leave_today' => $isOnLeaveToday,
+            'has_pending_leave' => $hasPendingLeave,
+            'is_absent' => $isAbsent,
+            'attendance_status' => $attendanceStatus,
+            'leave_requests' => $leaves->take(10)->map(fn (StaffLeave $l) => $l->toSummaryArray())->values()->all(),
+        ];
+    }
+
+    private static function approvedLeavesCovering(array $userIds, string $fromDate, string $toDate): Collection
+    {
+        if (empty($userIds)) {
+            return collect();
+        }
+
+        return StaffLeave::whereIn('user_id', $userIds)
+            ->where('status', 'approved')
+            ->whereDate('leave_date', '<=', $toDate)
+            ->whereDate('end_date', '>=', $fromDate)
+            ->get(['user_id', 'leave_date', 'end_date', 'leave_type'])
+            ->groupBy('user_id');
     }
 
     /** Upcoming scheduled orders of a provider (for admin + driver views). */

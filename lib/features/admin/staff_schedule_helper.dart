@@ -23,6 +23,20 @@ class StaffScheduleHelper {
 
   static const List<String> roleFilters = [roleAll, roleLab, roleNurse];
 
+  static const String attendanceAll = 'all';
+  static const String attendanceOnline = 'online';
+  static const String attendanceOnShift = 'on_shift';
+  static const String attendanceLeave = 'leave';
+  static const String attendanceAbsent = 'absent';
+
+  static const List<String> attendanceFilters = [
+    attendanceAll,
+    attendanceOnline,
+    attendanceOnShift,
+    attendanceLeave,
+    attendanceAbsent,
+  ];
+
   static const String shiftAll = 'all';
   static const String shiftMorning = 'morning';
   static const String shiftEvening = 'evening';
@@ -326,20 +340,101 @@ class StaffScheduleHelper {
         upcomingOrders.contains(q);
   }
 
+  static bool isOnline(Map<String, dynamic> d) {
+    if (d['is_online'] == true) return true;
+    final duty = (d['duty_status'] ?? '').toString().toLowerCase();
+    return duty == 'available' || duty == 'busy';
+  }
+
+  static bool hasPendingLeave(Map<String, dynamic> d) {
+    if (d['has_pending_leave'] == true) return true;
+    final leaves = d['leave_requests'];
+    if (leaves is List) {
+      return leaves.any(
+        (item) =>
+            item is Map &&
+            item['status']?.toString().toLowerCase() == 'pending',
+      );
+    }
+    return false;
+  }
+
+  static bool isOnLeaveToday(Map<String, dynamic> d) {
+    return d['is_on_leave_today'] == true ||
+        d['attendance_status']?.toString() == 'on_leave';
+  }
+
+  static bool isOnLeaveOrPending(Map<String, dynamic> d) {
+    if (isOnLeaveToday(d) || hasPendingLeave(d)) return true;
+    final att = d['attendance_status']?.toString();
+    return att == 'on_leave' || att == 'pending_leave';
+  }
+
+  static bool isAbsent(Map<String, dynamic> d) {
+    if (d['is_absent'] == true || d['attendance_status']?.toString() == 'absent') {
+      return true;
+    }
+    if (d['is_absent'] == false) return false;
+    return d['is_on_shift_now'] == true &&
+        !isOnline(d) &&
+        !isOnLeaveOrPending(d);
+  }
+
+  static bool matchesAttendanceFilter(
+    Map<String, dynamic> d,
+    String attendanceFilter,
+  ) {
+    return switch (attendanceFilter) {
+      attendanceOnline => isOnline(d),
+      attendanceOnShift => d['is_on_shift_now'] == true,
+      attendanceLeave => isOnLeaveOrPending(d),
+      attendanceAbsent => isAbsent(d),
+      _ => true,
+    };
+  }
+
+  static int countForAttendance(
+    List<Map<String, dynamic>> drivers,
+    String attendanceFilter, {
+    String roleFilter = roleAll,
+  }) {
+    return drivers
+        .where(
+          (d) =>
+              matchesRoleFilter(d, roleFilter) &&
+              matchesAttendanceFilter(d, attendanceFilter),
+        )
+        .length;
+  }
+
+  static String attendanceTranslationKey(String attendanceFilter) {
+    return switch (attendanceFilter) {
+      attendanceOnline => 'admin_staff_schedule_att_online',
+      attendanceOnShift => 'admin_staff_schedule_att_on_shift',
+      attendanceLeave => 'admin_staff_schedule_att_leave',
+      attendanceAbsent => 'admin_staff_schedule_att_absent',
+      _ => 'admin_staff_schedule_att_all',
+    };
+  }
+
   static List<Map<String, dynamic>> filterDrivers(
     List<Map<String, dynamic>> drivers, {
     required String roleFilter,
     required String selectedDay,
     required String selectedShift,
+    String attendanceFilter = attendanceAll,
     String query = '',
     bool includeOffDuty = false,
   }) {
     final matches = drivers.where((d) {
       if (!matchesRoleFilter(d, roleFilter)) return false;
+      if (!matchesAttendanceFilter(d, attendanceFilter)) return false;
 
       final dayInfo = dayScheduleFor(d, selectedDay);
       final isWorking = dayInfo['is_available'] == true;
-      if (!includeOffDuty && !isWorking) return false;
+      final bypassDayOff =
+          includeOffDuty || attendanceFilter != attendanceAll;
+      if (!bypassDayOff && !isWorking) return false;
 
       if (!includeOffDuty && selectedShift != shiftAll) {
         final shiftKey = (dayInfo['shift_key'] ?? shiftCustom).toString();
@@ -350,12 +445,18 @@ class StaffScheduleHelper {
     }).toList();
 
     matches.sort((a, b) {
+      if (attendanceFilter == attendanceLeave) {
+        final aPending = hasPendingLeave(a) ? 0 : 1;
+        final bPending = hasPendingLeave(b) ? 0 : 1;
+        if (aPending != bPending) return aPending.compareTo(bPending);
+      }
+
       final aWorking = isWorkingOnDay(a, selectedDay) ? 0 : 1;
       final bWorking = isWorkingOnDay(b, selectedDay) ? 0 : 1;
       if (aWorking != bWorking) return aWorking.compareTo(bWorking);
 
-      final aOnline = a['duty_status'] == 'available' ? 0 : 1;
-      final bOnline = b['duty_status'] == 'available' ? 0 : 1;
+      final aOnline = isOnline(a) ? 0 : 1;
+      final bOnline = isOnline(b) ? 0 : 1;
       if (aOnline != bOnline) return aOnline.compareTo(bOnline);
 
       return (a['name'] ?? '')

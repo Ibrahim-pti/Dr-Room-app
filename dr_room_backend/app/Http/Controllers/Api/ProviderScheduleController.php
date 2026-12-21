@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppNotification;
+use App\Models\StaffLeave;
 use App\Models\User;
 use App\Services\ProviderSlotService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class ProviderScheduleController extends Controller
@@ -77,6 +80,10 @@ class ProviderScheduleController extends Controller
         }
 
         $today = ProviderSlotService::todayLocal();
+        $leaves = StaffLeave::where('user_id', $resolvedId)
+            ->orderByDesc('created_at')
+            ->limit(20)
+            ->get();
 
         return response()->json([
             'success' => true,
@@ -87,6 +94,7 @@ class ProviderScheduleController extends Controller
                 'week' => ProviderSlotService::week($resolvedId, $type),
                 'availability' => ProviderSlotService::availability($type, $resolvedId, $today, 7),
                 'upcoming' => ProviderSlotService::upcoming($resolvedId, $type, 14),
+                'leave_requests' => $leaves->map(fn (StaffLeave $l) => $l->toSummaryArray())->values()->all(),
             ],
         ]);
     }
@@ -203,18 +211,277 @@ class ProviderScheduleController extends Controller
         $user->loadMissing('driver');
         $fp = $user->driver?->resolvedFieldProfile() ?? [];
         $today = ProviderSlotService::todayLocal();
+        $leaves = StaffLeave::where('user_id', $user->id)
+            ->orderByDesc('created_at')
+            ->limit(20)
+            ->get();
+        $isOnShiftNow = ProviderSlotService::isOnShift($user->id);
+        $dutyStatus = $user->driver?->duty_status ?? 'offline';
+        $attendance = ProviderSlotService::attendanceSnapshot($dutyStatus, $isOnShiftNow, $leaves);
 
         return response()->json([
             'success' => true,
-            'data' => [
+            'data' => array_merge([
                 'user_id' => $user->id,
-                'is_on_shift_now' => ProviderSlotService::isOnShift($user->id),
+                'is_on_shift_now' => $isOnShiftNow,
+                'duty_status' => $dutyStatus,
                 'availability_shift' => $fp['availability_shift'] ?? 'full_flex',
                 'work_days' => $fp['work_days'] ?? 'daily',
                 'week' => ProviderSlotService::week($user->id, 'driver', $user->driver),
                 'availability' => ProviderSlotService::availability('driver', $user->id, $today, 7),
                 'upcoming' => ProviderSlotService::upcoming($user->id, 'driver', 14),
-            ],
+            ], $attendance),
+        ]);
+    }
+
+    // ─── Admin: Leave Requests & Absence Management ──────────────────────────
+
+    public function leaves(Request $request)
+    {
+        $query = StaffLeave::with('user:id,name,phone')->orderByDesc('created_at');
+
+        if ($request->filled('status') && $request->query('status') !== 'all') {
+            $query->where('status', $request->query('status'));
+        }
+        if ($request->filled('leave_type') && $request->query('leave_type') !== 'all') {
+            $query->where('leave_type', $request->query('leave_type'));
+        }
+        if ($request->filled('user_id')) {
+            $query->where('user_id', (int) $request->query('user_id'));
+        }
+
+        $items = $query->limit(100)->get()->map(fn (StaffLeave $l) => $l->toSummaryArray(true))->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => $items,
+        ]);
+    }
+
+    public function storeLeave(Request $request)
+    {
+        $validated = $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+            'provider_type' => 'nullable|string|in:driver,nurse,lab',
+            'leave_date' => 'required|date',
+            'end_date' => 'nullable|date|after_or_equal:leave_date',
+            'leave_type' => 'nullable|string|in:leave,absent',
+            'reason' => 'nullable|string|max:500',
+            'admin_note' => 'nullable|string|max:500',
+            'status' => 'nullable|string|in:pending,approved,rejected',
+        ]);
+
+        $leaveDate = Carbon::parse($validated['leave_date'], ProviderSlotService::TIMEZONE)->toDateString();
+        $endDate = !empty($validated['end_date'])
+            ? Carbon::parse($validated['end_date'], ProviderSlotService::TIMEZONE)->toDateString()
+            : $leaveDate;
+
+        $status = $validated['status'] ?? 'approved';
+        $leaveType = $validated['leave_type'] ?? 'leave';
+
+        $leave = StaffLeave::create([
+            'user_id' => (int) $validated['user_id'],
+            'provider_type' => $validated['provider_type'] ?? 'driver',
+            'leave_date' => $leaveDate,
+            'end_date' => $endDate,
+            'leave_type' => $leaveType,
+            'reason' => $validated['reason'] ?? null,
+            'admin_note' => $validated['admin_note'] ?? null,
+            'status' => $status,
+            'reviewed_by' => $status !== 'pending' ? $request->user()?->id : null,
+            'reviewed_at' => $status !== 'pending' ? now() : null,
+        ]);
+
+        if ($status !== 'pending') {
+            $this->notifyStaffOfLeaveDecision($leave, $request->user()?->id);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $leaveType === 'absent'
+                ? 'تۆمارکردنی غایب بە سەرکەوتوویی ئەنجامدرا'
+                : 'تۆمارکردنی مۆڵەت بە سەرکەوتوویی ئەنجامدرا',
+            'data' => $leave->load('user:id,name,phone')->toSummaryArray(true),
+        ], 201);
+    }
+
+    public function approveLeave(Request $request, int $id)
+    {
+        $leave = StaffLeave::findOrFail($id);
+        $leave->update([
+            'status' => 'approved',
+            'reviewed_by' => $request->user()?->id,
+            'reviewed_at' => now(),
+            'admin_note' => $request->input('admin_note', $leave->admin_note),
+        ]);
+
+        $this->notifyStaffOfLeaveDecision($leave, $request->user()?->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'داواکاری مۆڵەت پەسەندکرا',
+            'data' => $leave->load('user:id,name,phone')->toSummaryArray(true),
+        ]);
+    }
+
+    public function rejectLeave(Request $request, int $id)
+    {
+        $leave = StaffLeave::findOrFail($id);
+        $leave->update([
+            'status' => 'rejected',
+            'reviewed_by' => $request->user()?->id,
+            'reviewed_at' => now(),
+            'admin_note' => $request->input('admin_note', $leave->admin_note),
+        ]);
+
+        $this->notifyStaffOfLeaveDecision($leave, $request->user()?->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'داواکاری مۆڵەت ڕەتکرایەوە',
+            'data' => $leave->load('user:id,name,phone')->toSummaryArray(true),
+        ]);
+    }
+
+    public function destroyLeave(int $id)
+    {
+        $leave = StaffLeave::findOrFail($id);
+        $leave->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تۆمارەکە سڕایەوە',
+        ]);
+    }
+
+    // ─── Driver App: Leave Requests ─────────────────────────────────────────
+
+    public function driverLeaves(Request $request)
+    {
+        $leaves = StaffLeave::where('user_id', $request->user()->id)
+            ->orderByDesc('created_at')
+            ->limit(30)
+            ->get()
+            ->map(fn (StaffLeave $l) => $l->toSummaryArray())
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => $leaves,
+        ]);
+    }
+
+    public function storeDriverLeave(Request $request)
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'leave_date' => 'required|date',
+            'end_date' => 'nullable|date|after_or_equal:leave_date',
+            'reason' => 'required|string|max:500',
+        ]);
+
+        $leaveDate = Carbon::parse($validated['leave_date'], ProviderSlotService::TIMEZONE)->toDateString();
+        $endDate = !empty($validated['end_date'])
+            ? Carbon::parse($validated['end_date'], ProviderSlotService::TIMEZONE)->toDateString()
+            : $leaveDate;
+
+        $leave = StaffLeave::create([
+            'user_id' => $user->id,
+            'provider_type' => 'driver',
+            'leave_date' => $leaveDate,
+            'end_date' => $endDate,
+            'leave_type' => 'leave',
+            'reason' => trim($validated['reason']),
+            'status' => 'pending',
+        ]);
+
+        $rangeLabel = $leaveDate === $endDate ? $leaveDate : "$leaveDate → $endDate";
+        $adminIds = User::whereIn('role', ['admin', 'staff'])->pluck('id');
+        foreach ($adminIds as $adminId) {
+            AppNotification::create([
+                'user_id' => $adminId,
+                'title' => 'داواکاری مۆڵەتی نوێ',
+                'title_en' => 'New Leave Request',
+                'title_ar' => 'طلب إجازة جديد',
+                'title_kmr' => 'داخازا مۆلەتێ یا نوێ',
+                'message' => "{$user->name} داوای مۆڵەتی کرد بۆ {$rangeLabel}",
+                'message_en' => "{$user->name} requested leave for {$rangeLabel}",
+                'message_ar' => "طلب {$user->name} إجازة للفترة {$rangeLabel}",
+                'message_kmr' => "{$user->name} داخازا مۆلەتێ کر بۆ {$rangeLabel}",
+                'type' => 'system',
+                'data' => ['leave_id' => $leave->id, 'user_id' => $user->id],
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'داواکاری مۆڵەتەکەت نێردرا بۆ بەڕێوەبەرایەتی',
+            'data' => $leave->toSummaryArray(),
+        ], 201);
+    }
+
+    private function notifyStaffOfLeaveDecision(StaffLeave $leave, ?int $createdBy): void
+    {
+        $rangeLabel = $leave->leave_date?->toDateString() === $leave->end_date?->toDateString()
+            ? ($leave->leave_date?->toDateString() ?? '')
+            : (($leave->leave_date?->toDateString() ?? '') . ' → ' . ($leave->end_date?->toDateString() ?? ''));
+
+        if ($leave->leave_type === 'absent') {
+            $titles = [
+                'ckb' => 'تۆمارکردنی غایب',
+                'en' => 'Absence Recorded',
+                'ar' => 'تسجيل غياب',
+                'kmr' => 'تۆمارکرنا ئامادەنەبوونێ',
+            ];
+            $msgs = [
+                'ckb' => "بۆ ڕۆژی {$rangeLabel} وەک غایب تۆمارکرایت",
+                'en' => "You were marked absent for {$rangeLabel}",
+                'ar' => "تم تسجيلك كغائب بتاريخ {$rangeLabel}",
+                'kmr' => "تۆ بۆ ڕۆژا {$rangeLabel} وەک ئامادەنەبوو هاتیە تۆمارکرن",
+            ];
+        } elseif ($leave->status === 'approved') {
+            $titles = [
+                'ckb' => 'داواکاری مۆڵەت پەسەندکرا',
+                'en' => 'Leave Request Approved',
+                'ar' => 'تمت الموافقة على الإجازة',
+                'kmr' => 'داخازا مۆلەتێ هاتە پەسەندکرن',
+            ];
+            $msgs = [
+                'ckb' => "داواکاری مۆڵەتەکەت بۆ {$rangeLabel} پەسەندکرا",
+                'en' => "Your leave request for {$rangeLabel} was approved",
+                'ar' => "تمت الموافقة على طلب إجازتك للفترة {$rangeLabel}",
+                'kmr' => "داخازا مۆلەتا تە بۆ {$rangeLabel} هاتە پەسەندکرن",
+            ];
+        } else {
+            $titles = [
+                'ckb' => 'داواکاری مۆڵەت ڕەتکرایەوە',
+                'en' => 'Leave Request Rejected',
+                'ar' => 'تم رفض طلب الإجازة',
+                'kmr' => 'داخازا مۆلەتێ هاتە ڕەتکرن',
+            ];
+            $msgs = [
+                'ckb' => "داواکاری مۆڵەتەکەت بۆ {$rangeLabel} ڕەتکرایەوە",
+                'en' => "Your leave request for {$rangeLabel} was rejected",
+                'ar' => "تم رفض طلب إجازتك للفترة {$rangeLabel}",
+                'kmr' => "داخازا مۆلەتا تە بۆ {$rangeLabel} هاتە ڕەتکرن",
+            ];
+        }
+
+        AppNotification::create([
+            'user_id' => $leave->user_id,
+            'title' => $titles['ckb'],
+            'title_en' => $titles['en'],
+            'title_ar' => $titles['ar'],
+            'title_kmr' => $titles['kmr'],
+            'message' => $msgs['ckb'],
+            'message_en' => $msgs['en'],
+            'message_ar' => $msgs['ar'],
+            'message_kmr' => $msgs['kmr'],
+            'type' => 'system',
+            'created_by' => $createdBy,
+            'data' => ['leave_id' => $leave->id, 'status' => $leave->status, 'leave_type' => $leave->leave_type],
         ]);
     }
 
@@ -236,16 +503,24 @@ class ProviderScheduleController extends Controller
 
         ProviderSlotService::saveWeek($user->id, 'driver', $validated['schedules']);
         $today = ProviderSlotService::todayLocal();
+        $leaves = StaffLeave::where('user_id', $user->id)
+            ->orderByDesc('created_at')
+            ->limit(20)
+            ->get();
+        $isOnShiftNow = ProviderSlotService::isOnShift($user->id);
+        $dutyStatus = $user->driver?->duty_status ?? 'offline';
+        $attendance = ProviderSlotService::attendanceSnapshot($dutyStatus, $isOnShiftNow, $leaves);
 
         return response()->json([
             'success' => true,
             'message' => 'خشتەی دەوامت نوێکرایەوە',
-            'data' => [
-                'is_on_shift_now' => ProviderSlotService::isOnShift($user->id),
+            'data' => array_merge([
+                'is_on_shift_now' => $isOnShiftNow,
+                'duty_status' => $dutyStatus,
                 'week' => ProviderSlotService::week($user->id, 'driver'),
                 'availability' => ProviderSlotService::availability('driver', $user->id, $today, 7),
                 'upcoming' => ProviderSlotService::upcoming($user->id, 'driver', 14),
-            ],
+            ], $attendance),
         ]);
     }
 }

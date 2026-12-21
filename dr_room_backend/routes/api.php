@@ -233,6 +233,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/dashboard', [\App\Http\Controllers\Api\DriverController::class, 'dashboard']);
         Route::get('/schedule', [\App\Http\Controllers\Api\ProviderScheduleController::class, 'driverSchedule']);
         Route::post('/schedule', [\App\Http\Controllers\Api\ProviderScheduleController::class, 'updateDriverSchedule']);
+        Route::get('/leaves', [\App\Http\Controllers\Api\ProviderScheduleController::class, 'driverLeaves']);
+        Route::post('/leaves', [\App\Http\Controllers\Api\ProviderScheduleController::class, 'storeDriverLeave']);
         Route::post('/duty', [\App\Http\Controllers\Api\DriverController::class, 'updateDuty']);
         Route::post('/location', [\App\Http\Controllers\Api\DriverController::class, 'updateLocation']);
         Route::post('/orders/{id}/claim', [\App\Http\Controllers\Api\DriverController::class, 'claimOrder']);
@@ -396,8 +398,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/drivers/{id}/toggle-block', [\App\Http\Controllers\Api\Admin\AdminDriverController::class, 'toggleBlock']);
         Route::post('/drivers/{id}/reset-earnings', [\App\Http\Controllers\Api\Admin\AdminDriverController::class, 'resetEarnings']);
 
-        // Staff Schedules & Slots (nurse, lab, driver)
+        // Staff Schedules, Leave Requests & Slots (nurse, lab, driver)
         Route::get('/schedules/providers', [\App\Http\Controllers\Api\ProviderScheduleController::class, 'adminProviders']);
+        Route::get('/schedules/leaves', [\App\Http\Controllers\Api\ProviderScheduleController::class, 'leaves']);
+        Route::post('/schedules/leaves', [\App\Http\Controllers\Api\ProviderScheduleController::class, 'storeLeave']);
+        Route::patch('/schedules/leaves/{id}/approve', [\App\Http\Controllers\Api\ProviderScheduleController::class, 'approveLeave']);
+        Route::patch('/schedules/leaves/{id}/reject', [\App\Http\Controllers\Api\ProviderScheduleController::class, 'rejectLeave']);
+        Route::delete('/schedules/leaves/{id}', [\App\Http\Controllers\Api\ProviderScheduleController::class, 'destroyLeave']);
         Route::get('/schedules/{type}/{userId}', [\App\Http\Controllers\Api\ProviderScheduleController::class, 'adminShow']);
         Route::post('/schedules/{type}/{userId}', [\App\Http\Controllers\Api\ProviderScheduleController::class, 'adminUpdate']);
 

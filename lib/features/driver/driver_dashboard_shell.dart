@@ -57,6 +57,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
   List<Map<String, dynamic>> _driverWeek = [];
   List<Map<String, dynamic>> _driverAvailability = [];
   List<Map<String, dynamic>> _driverUpcoming = [];
+  List<Map<String, dynamic>> _driverLeaves = [];
 
   Timer? _refreshTimer;
   Timer? _gpsTimer;
@@ -224,6 +225,9 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
           _driverUpcoming = (data['upcoming'] as List? ?? [])
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+          _driverLeaves = (data['leave_requests'] as List? ?? [])
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
           if (_scheduleDayIdx >= _driverAvailability.length) {
@@ -4758,6 +4762,8 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
               ],
             ),
           ),
+          const SizedBox(height: 14),
+          _buildDriverLeaveSection(),
           const SizedBox(height: 18),
 
           // Day selector + booked/available slots
@@ -5070,6 +5076,382 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
         ],
       ),
     );
+  }
+
+  Widget _buildDriverLeaveSection() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.getSurface(context),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.getBorder(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD97706).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Iconsax.calendar_tick,
+                  size: 16,
+                  color: Color(0xFFD97706),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'driver_my_leaves_title'.tr(),
+                  style: TextStyle(
+                    fontFamily: 'Rabar',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.getTextTitle(context),
+                  ),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: _openRequestLeaveSheet,
+                icon: const Icon(
+                  Iconsax.calendar_add,
+                  size: 15,
+                  color: Color(0xFFD97706),
+                ),
+                label: Text(
+                  'driver_request_leave_btn'.tr(),
+                  style: const TextStyle(
+                    fontFamily: 'Rabar',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFFD97706),
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: Color(0xFFD97706)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_driverLeaves.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            ..._driverLeaves.take(5).map((l) {
+              final status = (l['status'] ?? 'pending').toString();
+              final leaveType = (l['leave_type'] ?? 'leave').toString();
+              final start = (l['leave_date'] ?? '').toString();
+              final end = (l['end_date'] ?? '').toString();
+              final reason = (l['reason'] ?? '').toString().trim();
+              final dateLabel =
+                  (end.isNotEmpty && end != start) ? '$start → $end' : start;
+              final statusColor = switch (status) {
+                'approved' => const Color(0xFF059669),
+                'rejected' => const Color(0xFFEF4444),
+                _ => const Color(0xFFD97706),
+              };
+              final statusLabel = switch (status) {
+                'approved' => 'admin_staff_schedule_leave_status_approved'.tr(),
+                'rejected' => 'admin_staff_schedule_leave_status_rejected'.tr(),
+                _ => 'admin_staff_schedule_leave_status_pending'.tr(),
+              };
+              final typeLabel = leaveType == 'absent'
+                  ? 'admin_staff_schedule_leave_type_absent'.tr()
+                  : 'admin_staff_schedule_leave_type_leave'.tr();
+
+              return Container(
+                margin: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.getBackground(context),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.getBorder(context)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: statusColor.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '$typeLabel • $statusLabel',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Rabar',
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: statusColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              dateLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.getTextSubtitle(context),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (reason.isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        reason,
+                        style: TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 11.5,
+                          color: AppColors.getTextTitle(context),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openRequestLeaveSheet() async {
+    var fromDate = DateTime.now();
+    var toDate = DateTime.now();
+    final reasonCtrl = TextEditingController();
+    var submitting = false;
+
+    String fmtDate(DateTime dt) => intl.DateFormat('yyyy-MM-dd', 'en').format(dt);
+
+    await showAppModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            18,
+            14,
+            18,
+            MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'driver_request_leave_btn'.tr(),
+                  style: TextStyle(
+                    fontFamily: 'Rabar',
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.getTextTitle(ctx),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: fromDate,
+                            firstDate: DateTime.now().subtract(
+                              const Duration(days: 1),
+                            ),
+                            lastDate: DateTime.now().add(
+                              const Duration(days: 365),
+                            ),
+                          );
+                          if (picked != null) {
+                            setModalState(() {
+                              fromDate = picked;
+                              if (toDate.isBefore(fromDate)) toDate = fromDate;
+                            });
+                          }
+                        },
+                        icon: const Icon(Iconsax.calendar_1, size: 15),
+                        label: Text(
+                          '${'admin_staff_schedule_leave_from'.tr()}: ${fmtDate(fromDate)}',
+                          style: const TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: toDate,
+                            firstDate: fromDate,
+                            lastDate: DateTime.now().add(
+                              const Duration(days: 365),
+                            ),
+                          );
+                          if (picked != null) {
+                            setModalState(() => toDate = picked);
+                          }
+                        },
+                        icon: const Icon(Iconsax.calendar_1, size: 15),
+                        label: Text(
+                          '${'admin_staff_schedule_leave_to'.tr()}: ${fmtDate(toDate)}',
+                          style: const TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reasonCtrl,
+                  maxLines: 3,
+                  style: TextStyle(
+                    fontFamily: 'Rabar',
+                    color: AppColors.getTextTitle(ctx),
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'admin_staff_schedule_leave_reason'.tr(),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ElevatedButton(
+                  onPressed: submitting
+                      ? null
+                      : () async {
+                          final reason = reasonCtrl.text.trim();
+                          if (reason.isEmpty) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'driver_leave_reason_required'.tr(),
+                                  style: const TextStyle(fontFamily: 'Rabar'),
+                                ),
+                                backgroundColor: const Color(0xFFEF4444),
+                              ),
+                            );
+                            return;
+                          }
+                          setModalState(() => submitting = true);
+                          try {
+                            final res = await ApiClient.post(
+                              '/driver/leaves',
+                              body: {
+                                'leave_date': fmtDate(fromDate),
+                                'end_date': fmtDate(toDate),
+                                'reason': reason,
+                              },
+                            );
+                            if (!ctx.mounted) return;
+                            if (res.statusCode == 201 || res.statusCode == 200) {
+                              Navigator.pop(ctx);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'driver_leave_submitted_ok'.tr(),
+                                      style: const TextStyle(fontFamily: 'Rabar'),
+                                    ),
+                                    backgroundColor: const Color(0xFF059669),
+                                  ),
+                                );
+                                await _loadDriverSchedule();
+                              }
+                            } else {
+                              setModalState(() => submitting = false);
+                              final msg = jsonDecode(res.body)['message']?.toString() ?? 'Error';
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    msg,
+                                    style: const TextStyle(fontFamily: 'Rabar'),
+                                  ),
+                                  backgroundColor: const Color(0xFFEF4444),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              setModalState(() => submitting = false);
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                SnackBar(content: Text('$e')),
+                              );
+                            }
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFD97706),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: submitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          'driver_request_leave_btn'.tr(),
+                          style: const TextStyle(
+                            fontFamily: 'Rabar',
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    reasonCtrl.dispose();
   }
 
   Future<void> _editDriverScheduleDay(
