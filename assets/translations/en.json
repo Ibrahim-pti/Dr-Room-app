@@ -1867,5 +1867,16 @@
   "admin_notifications_delete_title": "Delete Notification",
   "admin_notifications_delete_msg": "Are you sure you want to delete this notification?",
   "admin_notifications_pdf_title": "Notifications Report",
-  "admin_notifications_pdf_sub": "Active and archived notifications log with date and day"
+  "admin_notifications_pdf_sub": "Active and archived notifications log with date and day",
+  "admin_account_title": "Account & Password",
+  "admin_account_subtitle": "Update your name, phone number, email, and password",
+  "admin_account_email": "Email Address (optional)",
+  "admin_account_password_section": "Change Password (optional)",
+  "admin_account_current_password": "Current Password",
+  "admin_account_new_password": "New Password",
+  "admin_account_confirm_password": "Confirm New Password",
+  "admin_account_password_mismatch": "New password and confirmation do not match",
+  "admin_account_password_short": "Password must be at least 6 characters",
+  "admin_account_current_required": "Please enter your current password",
+  "admin_account_updated_ok": "Account details and password updated successfully"
 }

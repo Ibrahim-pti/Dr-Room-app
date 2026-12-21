@@ -19,13 +19,14 @@ class DatabaseSeeder extends Seeder
         User::firstOrCreate(
             ['email' => 'admin@drroom.com'],
             [
-                'name' => 'بەڕێوەبەری دکتۆر ڕووم',
-                'name_en' => 'DrRoom Admin',
-                'name_ar' => 'مدير دكتور روم',
-                'phone' => '07500000000',
+                'name' => 'Yahya Admin',
+                'name_en' => 'Yahya Admin',
+                'name_ar' => 'يحيى أدمن',
+                'name_kmr' => 'Yahya Admin',
+                'phone' => '07506148003',
                 'role' => 'admin',
                 'status' => 'approved',
-                'password' => Hash::make('admin123456'),
+                'password' => Hash::make('DrRoom@2026'),
             ]
         );
 

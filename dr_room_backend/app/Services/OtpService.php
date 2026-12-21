@@ -91,7 +91,7 @@ class OtpService
     public static function sendOtp(User $user, string $provider = 'sms', ?string &$errorMessage = null): bool
     {
         // Special reviewer / test accounts (disabled in production)
-        if (!app()->environment('production') && in_array($user->phone, ['07500000000', '07501112222'], true)) {
+        if (!app()->environment('production') && in_array($user->phone, ['07506148003', '07500000000', '07501112222'], true)) {
             $user->otp_code = '1234';
             $user->otp_expires_at = now()->addYears(1);
             $user->save();
@@ -186,7 +186,7 @@ class OtpService
         }
 
         $localPhone = self::toLocalPhone($phone);
-        if (!app()->environment('production') && in_array($localPhone, ['07500000000', '07501112222'], true)) {
+        if (!app()->environment('production') && in_array($localPhone, ['07506148003', '07500000000', '07501112222'], true)) {
             return true;
         }
 
@@ -250,7 +250,7 @@ class OtpService
     public static function verifyOtp(User $user, string $otpCode): bool
     {
         // Special test accounts (disabled in production)
-        if (!app()->environment('production') && in_array($user->phone, ['07500000000', '07501112222'], true) && $otpCode === '1234') {
+        if (!app()->environment('production') && in_array($user->phone, ['07506148003', '07500000000', '07501112222'], true) && $otpCode === '1234') {
             return true;
         }
 

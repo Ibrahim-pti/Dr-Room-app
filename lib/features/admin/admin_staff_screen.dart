@@ -6,6 +6,7 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 
 import '../../core/utils/api_client.dart';
 import 'admin_app_bar.dart';
+import 'admin_account_screen.dart';
 import 'admin_ui.dart';
 import 'services/admin_report_pdf_service.dart';
 import 'widgets/admin_pdf_actions.dart';
@@ -22,6 +23,7 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
   List<dynamic> _staff = [];
   List<dynamic> _roles = [];
   List<dynamic> _permissions = [];
+  int? _selfId;
   bool _isLoading = true;
   String? _error;
 
@@ -41,16 +43,25 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
       final results = await Future.wait([
         ApiClient.get('/admin/staff'),
         ApiClient.get('/admin/staff/meta'),
+        ApiClient.get('/admin/me'),
       ]);
 
       if (!mounted) return;
 
       if (results[0].statusCode == 200 && results[1].statusCode == 200) {
         final meta = jsonDecode(results[1].body);
+        int? meId;
+        if (results[2].statusCode == 200) {
+          final me = jsonDecode(results[2].body);
+          if (me is Map && me['id'] != null) {
+            meId = int.tryParse('${me['id']}');
+          }
+        }
         setState(() {
           _staff = jsonDecode(results[0].body);
           _roles = meta['roles'] ?? [];
           _permissions = meta['permissions'] ?? [];
+          _selfId = meId;
           _isLoading = false;
         });
       } else {
@@ -207,7 +218,19 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
                   label: 'دەستکاری',
                   icon: Iconsax.edit_2,
                   color: const Color(0xFF2563EB),
-                  onTap: () => _openForm(existing: staff),
+                  onTap: () {
+                    final staffId = int.tryParse('${staff['id']}');
+                    if (_selfId != null && staffId == _selfId) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const AdminAccountScreen(),
+                        ),
+                      ).then((_) => _load());
+                      return;
+                    }
+                    _openForm(existing: staff);
+                  },
                 ),
               ),
               const SizedBox(width: 8),

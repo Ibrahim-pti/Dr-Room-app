@@ -22,9 +22,13 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _dobController = TextEditingController();
+  final TextEditingController _currentPasswordController = TextEditingController();
+  final TextEditingController _newPasswordController = TextEditingController();
+  final TextEditingController _confirmPasswordController = TextEditingController();
 
   String _selectedGender = 'Female';
   bool _isLoading = false;
+  bool _showPasswordFields = false;
   File? _selectedImage;
   String? _profileImageUrl;
 
@@ -137,13 +141,63 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
   }
 
   Future<void> _saveChanges() async {
-    setState(() => _isLoading = true);
     final name = _nameController.text.trim();
+    final phone = _phoneController.text.trim();
     final dob = _dobController.text.trim();
+    final currentPass = _currentPasswordController.text;
+    final newPass = _newPasswordController.text;
+    final confirmPass = _confirmPasswordController.text;
+
+    if (newPass.isNotEmpty || confirmPass.isNotEmpty) {
+      if (currentPass.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'admin_account_current_required'.tr(),
+              style: const TextStyle(fontFamily: 'Rabar', color: Colors.white),
+            ),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+      if (newPass.length < 6) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'admin_account_password_short'.tr(),
+              style: const TextStyle(fontFamily: 'Rabar', color: Colors.white),
+            ),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+      if (newPass != confirmPass) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'admin_account_password_mismatch'.tr(),
+              style: const TextStyle(fontFamily: 'Rabar', color: Colors.white),
+            ),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+    }
+
+    setState(() => _isLoading = true);
 
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('user_name', name);
+      if (phone.isNotEmpty) {
+        await prefs.setString('user_phone', phone);
+      }
       await prefs.setString('user_dob', dob);
 
       final existingProfile = await HealthProfileService.loadHealthProfile();
@@ -156,16 +210,24 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
 
       final apiBodyMultipart = <String, String>{
         'name': name,
+        if (phone.isNotEmpty) 'phone': phone,
         'dob': dob,
         'gender': _selectedGender,
+        if (newPass.isNotEmpty) 'current_password': currentPass,
+        if (newPass.isNotEmpty) 'password': newPass,
+        if (newPass.isNotEmpty) 'password_confirmation': confirmPass,
         if (existingProfile.bloodType != null) 'blood_type': existingProfile.bloodType!,
         if (existingProfile.age != null) 'age': existingProfile.age!.toString(),
       };
 
       final apiBodyJson = {
         'name': name,
+        if (phone.isNotEmpty) 'phone': phone,
         'dob': dob,
         'gender': _selectedGender,
+        if (newPass.isNotEmpty) 'current_password': currentPass,
+        if (newPass.isNotEmpty) 'password': newPass,
+        if (newPass.isNotEmpty) 'password_confirmation': confirmPass,
         if (existingProfile.bloodType != null) 'blood_type': existingProfile.bloodType,
         if (existingProfile.age != null) 'age': existingProfile.age,
       };
@@ -265,6 +327,9 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     _nameController.dispose();
     _phoneController.dispose();
     _dobController.dispose();
+    _currentPasswordController.dispose();
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -362,7 +427,6 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
               label: 'phone_number'.tr(),
               controller: _phoneController,
               icon: Iconsax.call,
-              readOnly: true,
               keyboardType: TextInputType.phone,
             ),
             const SizedBox(height: 16),
@@ -423,7 +487,75 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 40),
+            const SizedBox(height: 16),
+
+            // Optional Password Update Section
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.getSurface(context),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.getBorder(context)),
+              ),
+              child: Column(
+                children: [
+                  Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      onTap: () => setState(
+                        () => _showPasswordFields = !_showPasswordFields,
+                      ),
+                      leading: const Icon(Iconsax.lock_1, color: Color(0xFF3B82F6), size: 20),
+                      title: Text(
+                        'admin_account_password_section'.tr(),
+                        style: TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.getTextTitle(context),
+                        ),
+                      ),
+                      trailing: Icon(
+                        _showPasswordFields
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        color: AppColors.getTextSubtitle(context),
+                      ),
+                    ),
+                  ),
+                  if (_showPasswordFields)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: Column(
+                        children: [
+                          _buildInputField(
+                            label: 'admin_account_current_password'.tr(),
+                            controller: _currentPasswordController,
+                            icon: Iconsax.key,
+                            obscureText: true,
+                          ),
+                          const SizedBox(height: 12),
+                          _buildInputField(
+                            label: 'admin_account_new_password'.tr(),
+                            controller: _newPasswordController,
+                            icon: Iconsax.lock,
+                            obscureText: true,
+                          ),
+                          const SizedBox(height: 12),
+                          _buildInputField(
+                            label: 'admin_account_confirm_password'.tr(),
+                            controller: _confirmPasswordController,
+                            icon: Iconsax.lock_circle,
+                            obscureText: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 32),
 
             // Save Button
             SizedBox(
@@ -469,6 +601,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     required TextEditingController controller,
     required IconData icon,
     bool readOnly = false,
+    bool obscureText = false,
     TextInputType? keyboardType,
     VoidCallback? onTap,
   }) {
@@ -494,6 +627,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
           child: TextField(
             controller: controller,
             readOnly: readOnly,
+            obscureText: obscureText,
             keyboardType: keyboardType,
             onTap: onTap,
             style: TextStyle(

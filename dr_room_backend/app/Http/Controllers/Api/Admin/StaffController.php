@@ -133,6 +133,73 @@ class StaffController extends Controller
         }
     }
 
+    public function showSelf(Request $request)
+    {
+        return response()->json($this->present($request->user()));
+    }
+
+    public function updateSelf(Request $request)
+    {
+        $user = $request->user();
+
+        $rawPhone = $request->filled('phone')
+            ? \App\Services\OtpService::toLocalPhone((string) $request->input('phone'))
+            : null;
+        if ($rawPhone !== null) {
+            $request->merge(['phone' => $rawPhone]);
+        }
+
+        $data = $request->validate([
+            'name' => 'nullable|string|max:255',
+            'email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'phone' => ['nullable', 'string', 'max:30', Rule::unique('users', 'phone')->ignore($user->id)],
+            'current_password' => 'required_with:password|nullable|string',
+            'password' => 'nullable|string|min:6|confirmed',
+            'profile_image' => 'nullable|image|max:5120',
+        ]);
+
+        if (!empty($data['password'])) {
+            if (empty($data['current_password']) || !Hash::check((string) $data['current_password'], (string) $user->password)) {
+                return response()->json([
+                    'message' => match (\App\Support\ApiLocale::current($request)) {
+                        'en' => 'Current password is incorrect.',
+                        'ar' => 'كلمة المرور الحالية غير صحيحة.',
+                        'kmr' => 'پەیڤا نهێنی یا نها شاشە.',
+                        default => 'وشەی تێپەڕی ئێستا هەڵەیە.',
+                    },
+                ], 422);
+            }
+            $user->password = Hash::make($data['password']);
+        }
+
+        if ($request->filled('name')) {
+            $user->name = trim((string) $data['name']);
+        }
+        if ($request->has('email')) {
+            $user->email = $data['email'] ?: null;
+        }
+        if ($request->filled('phone')) {
+            $user->phone = $data['phone'];
+        }
+        if ($request->hasFile('profile_image')) {
+            $user->profile_image = $request->file('profile_image')->store('profiles', 'public');
+        }
+
+        $user->save();
+
+        ActivityLog::record('updated', $user, "نوێکردنەوەی هەژماری تایبەت: {$user->name}");
+
+        return response()->json([
+            'message' => match (\App\Support\ApiLocale::current($request)) {
+                'en' => 'Account and password updated successfully.',
+                'ar' => 'تم تحديث الحساب وكلمة المرور بنجاح.',
+                'kmr' => 'هەژمار و پەیڤا نهێنی ب سەرکەفتی هاتنە نووکرن.',
+                default => 'زانیارییەکانی هەژمار و وشەی تێپەڕ بە سەرکەوتوویی نوێکرانەوە.',
+            },
+            'user' => $this->present($user->fresh()),
+        ]);
+    }
+
     private function present(User $u): array
     {
         return [
@@ -140,6 +207,8 @@ class StaffController extends Controller
             'name'          => $u->name,
             'email'         => $u->email,
             'phone'         => $u->phone,
+            'profile_image' => $u->profile_image,
+            'profile_image_url' => \App\Models\Order::resolveStorageUrl($u->profile_image),
             'role'          => $u->role,
             'role_label'    => Permissions::ROLE_LABELS[$u->role] ?? $u->role,
             'status'        => $u->status,

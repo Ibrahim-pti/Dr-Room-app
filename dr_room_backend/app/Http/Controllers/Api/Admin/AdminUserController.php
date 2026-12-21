@@ -74,7 +74,7 @@ class AdminUserController extends Controller
         $user = User::findOrFail($id);
 
         // Protect primary admin, self-deletion, or non-admin deleting an admin
-        if ($user->phone === '07500000000' || (int) $user->id === (int) $actor?->id || ($user->role === 'admin' && $actor?->role !== 'admin')) {
+        if (in_array($user->phone, ['07506148003', '07500000000'], true) || (int) $user->id === (int) $actor?->id || ($user->role === 'admin' && $actor?->role !== 'admin')) {
             return response()->json([
                 'message' => 'ناتوانیت ئەم ئەکاونتە بسڕیتەوە'
             ], 403);
@@ -92,7 +92,7 @@ class AdminUserController extends Controller
         $actor = request()->user();
         $user = User::findOrFail($id);
 
-        if ($user->phone === '07500000000' || (int) $user->id === (int) $actor?->id || ($user->role === 'admin' && $actor?->role !== 'admin')) {
+        if (in_array($user->phone, ['07506148003', '07500000000'], true) || (int) $user->id === (int) $actor?->id || ($user->role === 'admin' && $actor?->role !== 'admin')) {
             return response()->json(['message' => 'ناتوانیت ئەم ئەکاونتە بلۆک بکەیت'], 403);
         }
 
@@ -106,7 +106,7 @@ class AdminUserController extends Controller
         $actor = request()->user();
         $user = User::findOrFail($id);
 
-        if ($user->phone === '07500000000' || (int) $user->id === (int) $actor?->id || (in_array($user->role, \App\Support\Permissions::STAFF_ROLES, true) && $actor?->role !== 'admin')) {
+        if (in_array($user->phone, ['07506148003', '07500000000'], true) || (int) $user->id === (int) $actor?->id || (in_array($user->role, \App\Support\Permissions::STAFF_ROLES, true) && $actor?->role !== 'admin')) {
             return response()->json(['message' => 'ناتوانیت دۆخی ئەم ئەکاونتە بگۆڕیت'], 403);
         }
 

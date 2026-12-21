@@ -252,12 +252,16 @@ Route::middleware('auth:sanctum')->group(function () {
             return response()->json([
                 'id'          => $user->id,
                 'name'        => $user->name,
+                'phone'       => $user->phone,
                 'email'       => $user->email,
                 'role'        => $user->role,
                 'role_label'  => $roleLabels[$user->role] ?? (\App\Support\Permissions::ROLE_LABELS[$user->role] ?? $user->role),
                 'permissions' => $user->permission_list,
             ]);
         });
+
+        Route::get('/me/profile', [\App\Http\Controllers\Api\Admin\StaffController::class, 'showSelf']);
+        Route::match(['put', 'post'], '/me/profile', [\App\Http\Controllers\Api\Admin\StaffController::class, 'updateSelf']);
 
         // ── Staff accounts, roles and the audit trail ──────────────────────
         Route::middleware('permission:manage_staff')->group(function () {

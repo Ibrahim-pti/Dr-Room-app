@@ -1867,5 +1867,16 @@
   "admin_notifications_delete_title": "سڕینەوەی ئاگادارکردنەوە",
   "admin_notifications_delete_msg": "ئایا دڵنیایت لە سڕینەوەی ئەم ئاگادارکردنەوەیە؟",
   "admin_notifications_pdf_title": "ڕاپۆرتی ئاگادارکردنەوەکان",
-  "admin_notifications_pdf_sub": "تۆماری ئاگادارکردنەوە چالاک و ئەرشیفکراوەکان بە بەروار و ڕۆژ"
+  "admin_notifications_pdf_sub": "تۆماری ئاگادارکردنەوە چالاک و ئەرشیفکراوەکان بە بەروار و ڕۆژ",
+  "admin_account_title": "هەژمار و وشەی تێپەڕ",
+  "admin_account_subtitle": "گۆڕینی ناو، ژمارەی مۆبایل، ئیمەیڵ و وشەی تێپەڕ",
+  "admin_account_email": "ئیمەیڵ (ئارەزوومەندانە)",
+  "admin_account_password_section": "گۆڕینی وشەی تێپەڕ (ئارەزوومەندانە)",
+  "admin_account_current_password": "وشەی تێپەڕی ئێستا",
+  "admin_account_new_password": "وشەی تێپەڕی نوێ",
+  "admin_account_confirm_password": "دووبارەکردنەوەی وشەی تێپەڕی نوێ",
+  "admin_account_password_mismatch": "وشەی تێپەڕی نوێ و دووبارەکراوە وەک یەک نین",
+  "admin_account_password_short": "وشەی تێپەڕ دەبێت لانیکەم ٦ پیت بێت",
+  "admin_account_current_required": "بۆ گۆڕینی وشەی تێپەڕ، وشەی تێپەڕی ئێستا بنووسە",
+  "admin_account_updated_ok": "زانیارییەکانی هەژمار و وشەی تێپەڕ بە سەرکەوتوویی نوێکرانەوە"
 }

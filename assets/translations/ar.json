@@ -1867,5 +1867,16 @@
   "admin_notifications_delete_title": "حذف الإشعار",
   "admin_notifications_delete_msg": "هل أنت متأكد من حذف هذا الإشعار؟",
   "admin_notifications_pdf_title": "تقرير الإشعارات",
-  "admin_notifications_pdf_sub": "سجل الإشعارات النشطة والمؤرشفة بالتاريخ واليوم"
+  "admin_notifications_pdf_sub": "سجل الإشعارات النشطة والمؤرشفة بالتاريخ واليوم",
+  "admin_account_title": "الحساب وكلمة المرور",
+  "admin_account_subtitle": "تعديل الاسم، رقم الهاتف، البريد وكلمة المرور",
+  "admin_account_email": "البريد الإلكتروني (اختياري)",
+  "admin_account_password_section": "تغيير كلمة المرور (اختياري)",
+  "admin_account_current_password": "كلمة المرور الحالية",
+  "admin_account_new_password": "كلمة المرور الجديدة",
+  "admin_account_confirm_password": "تأكيد كلمة المرور الجديدة",
+  "admin_account_password_mismatch": "كلمة المرور الجديدة وتأكيدها غير متطابقتين",
+  "admin_account_password_short": "يجب أن لا تقل كلمة المرور عن ٦ أحرف",
+  "admin_account_current_required": "يرجى إدخال كلمة المرور الحالية لتغييرها",
+  "admin_account_updated_ok": "تم تحديث بيانات الحساب وكلمة المرور بنجاح"
 }

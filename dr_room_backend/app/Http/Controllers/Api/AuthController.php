@@ -146,15 +146,14 @@ class AuthController extends Controller
 
         $provider = $request->input('provider', $request->input('channel', config('services.otpiq.provider', 'auto')));
 
-        // Special Google / App Store Reviewer & Admin test account (disabled in production)
-        if (!app()->environment('production') && $request->phone === '07500000000' && in_array($request->password, ['admin123456', 'GoogleTest@2026'])) {
+        // Special Google / App Store Reviewer test account (disabled in production)
+        if (!app()->environment('production') && $request->phone === '07500000000' && $request->password === 'GoogleTest@2026') {
             $testUser = User::firstOrCreate(
                 ['phone' => '07500000000'],
                 [
-                    'name' => 'Admin User',
-                    'email' => 'admin@drroom.com',
-                    'password' => Hash::make('admin123456'),
-                    'role' => 'admin',
+                    'name' => 'Google Play Reviewer',
+                    'password' => Hash::make('GoogleTest@2026'),
+                    'role' => 'patient',
                     'status' => 'approved',
                 ]
             );
@@ -523,9 +522,17 @@ class AuthController extends Controller
             return response()->json(['message' => 'Unauthorized'], 401);
         }
 
+        if ($request->filled('phone')) {
+            $localPhone = \App\Services\OtpService::toLocalPhone((string) $request->input('phone'));
+            $request->merge(['phone' => $localPhone]);
+        }
+
         $request->validate([
             'name' => 'nullable|string|max:255',
-            'email' => 'nullable|email|max:255',
+            'email' => ['nullable', 'email', 'max:255', \Illuminate\Validation\Rule::unique('users', 'email')->ignore($user->id)],
+            'phone' => ['nullable', 'string', 'max:30', \Illuminate\Validation\Rule::unique('users', 'phone')->ignore($user->id)],
+            'current_password' => 'required_with:password|nullable|string',
+            'password' => 'nullable|string|min:6|confirmed',
             'gender' => 'nullable|string|in:male,female,Male,Female',
             'dob' => 'nullable|string',
             'blood_type' => 'nullable|string',
@@ -533,7 +540,22 @@ class AuthController extends Controller
             'profile_image' => 'nullable|image|max:5120',
         ]);
 
+        if ($request->filled('password')) {
+            if (!$request->filled('current_password') || !Hash::check((string) $request->input('current_password'), (string) $user->password)) {
+                return response()->json([
+                    'message' => match (\App\Support\ApiLocale::current($request)) {
+                        'en' => 'Current password is incorrect.',
+                        'ar' => 'كلمة المرور الحالية غير صحيحة.',
+                        'kmr' => 'پەیڤا نهێنی یا نها شاشە.',
+                        default => 'وشەی تێپەڕی ئێستا هەڵەیە.',
+                    },
+                ], 422);
+            }
+            $user->password = Hash::make((string) $request->input('password'));
+        }
+
         if ($request->filled('name')) $user->name = $request->name;
+        if ($request->filled('phone')) $user->phone = $request->phone;
         if ($request->has('email')) $user->email = $request->email;
         if ($request->filled('locale') && \Illuminate\Support\Facades\Schema::hasColumn('users', 'locale')) {
             $normLoc = \App\Support\ApiLocale::normalize($request->locale);

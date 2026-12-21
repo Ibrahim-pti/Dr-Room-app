@@ -18,6 +18,7 @@ import 'admin_lab_results_screen.dart';
 import 'admin_report_settings_screen.dart';
 import 'admin_patients_screen.dart';
 import 'admin_staff_screen.dart';
+import 'admin_account_screen.dart';
 import 'admin_activity_log_screen.dart';
 import 'admin_ui.dart';
 
@@ -153,6 +154,14 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
       {
         'sectionTitle': 'admin_menu_sec_admin_staff'.tr(),
         'items': [
+          {
+            'title': 'admin_account_title'.tr(),
+            'permission': null,
+            'subtitle': 'admin_account_subtitle'.tr(),
+            'icon': Iconsax.user_edit,
+            'color': const Color(0xFF2563EB),
+            'screen': const AdminAccountScreen(),
+          },
           {
             'title': 'admin_menu_patients'.tr(),
             'permission': AdminPermissions.manageUsers,

@@ -21,6 +21,13 @@
             'coupons' => 'کۆدەکانی داشکاندن',
             'finance' => 'دارایی و خەرجی',
             'system' => 'ستاف و ڕێکخستن',
+            'account' => 'هەژمار و وشەی تێپەڕ',
+            'full_name' => 'ناوی تەواو',
+            'phone' => 'ژمارەی مۆبایل',
+            'email' => 'ئیمەیڵ',
+            'cur_pass' => 'وشەی تێپەڕی ئێستا',
+            'new_pass' => 'وشەی تێپەڕی نوێ',
+            'conf_pass' => 'دووبارەکردنەوەی وشەی تێپەڕی نوێ',
             'pending_alert' => 'داواکاری چاوەڕوانکراو هەیە بۆ پەسەندکردن',
             'approve' => 'پەسەندکردن',
             'reject' => 'ڕەتکردنەوە',
@@ -59,6 +66,13 @@
             'coupons' => 'کۆدێن داشکاندنێ',
             'finance' => 'دارایی و خەرجی',
             'system' => 'ستاف و ڕێکخستن',
+            'account' => 'هەژمار و پەیڤا نهێنی',
+            'full_name' => 'ناڤێ تەمام',
+            'phone' => 'ژمارا مۆبایلێ',
+            'email' => 'ئیمەیڵ',
+            'cur_pass' => 'پەیڤا نهێنی یا نها',
+            'new_pass' => 'پەیڤا نهێنی یا نوو',
+            'conf_pass' => 'دووپاتکرنا پەیڤا نهێنی یا نوو',
             'pending_alert' => 'داخوازیێن چاڤەڕێکری یێن هەین',
             'approve' => 'پەسەندکرن',
             'reject' => 'ڕەتکرن',
@@ -97,6 +111,13 @@
             'coupons' => 'أكواد الخصم',
             'finance' => 'المالية والمصاريف',
             'system' => 'الكادر والإعدادات',
+            'account' => 'الحساب وكلمة المرور',
+            'full_name' => 'الاسم الكامل',
+            'phone' => 'رقم الهاتف',
+            'email' => 'البريد الإلكتروني',
+            'cur_pass' => 'كلمة المرور الحالية',
+            'new_pass' => 'كلمة المرور الجديدة',
+            'conf_pass' => 'تأكيد كلمة المرور الجديدة',
             'pending_alert' => 'توجد طلبات بانتظار المراجعة والاعتماد',
             'approve' => 'اعتماد',
             'reject' => 'رفض',
@@ -135,6 +156,13 @@
             'coupons' => 'Promo Coupons',
             'finance' => 'Finance & Expenses',
             'system' => 'Staff & System',
+            'account' => 'Account & Password',
+            'full_name' => 'Full Name',
+            'phone' => 'Mobile Number',
+            'email' => 'Email Address',
+            'cur_pass' => 'Current Password',
+            'new_pass' => 'New Password',
+            'conf_pass' => 'Confirm New Password',
             'pending_alert' => 'Pending items awaiting review and approval',
             'approve' => 'Approve',
             'reject' => 'Reject',
@@ -733,6 +761,40 @@
                         </div>
                     </div>
                 </section>
+                <!-- 14. MY ACCOUNT & PASSWORD -->
+                <section x-show="tab === 'account'" x-cloak class="space-y-4">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 max-w-xl space-y-4">
+                        <h3 class="text-sm font-black text-slate-900">{{ $tr['account'] }}</h3>
+                        <div class="space-y-3 text-xs">
+                            <div>
+                                <label class="block font-bold text-slate-600 mb-1">{{ $tr['full_name'] }}</label>
+                                <input x-model="forms.account.name" type="text" class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-600 mb-1">{{ $tr['phone'] }}</label>
+                                <input x-model="forms.account.phone" type="text" class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-600 mb-1">{{ $tr['email'] }}</label>
+                                <input x-model="forms.account.email" type="email" class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 font-semibold">
+                            </div>
+                            <hr class="border-slate-100 my-2">
+                            <div>
+                                <label class="block font-bold text-slate-600 mb-1">{{ $tr['cur_pass'] }}</label>
+                                <input x-model="forms.account.current_password" type="password" placeholder="••••••••" class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-600 mb-1">{{ $tr['new_pass'] }}</label>
+                                <input x-model="forms.account.password" type="password" placeholder="••••••••" class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-600 mb-1">{{ $tr['conf_pass'] }}</label>
+                                <input x-model="forms.account.password_confirmation" type="password" placeholder="••••••••" class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 font-semibold">
+                            </div>
+                        </div>
+                        <button @click="submitAccount()" class="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer">{{ $tr['save'] }}</button>
+                    </div>
+                </section>
             </main>
         </div>
     </div>
@@ -756,6 +818,7 @@
                 forms: {
                     banner: { title: '', advertiser_name: '', price: '', ad_date: new Date().toISOString().slice(0, 10), end_date: '', payment_method: 'cash', image: null },
                     notif: { notification_date: new Date().toISOString().slice(0, 10), end_date: '', type: 'general', title: '', message: '' },
+                    account: { name: @js($adminUser->name), phone: @js($adminUser->phone ?? ''), email: @js($adminUser->email ?? ''), current_password: '', password: '', password_confirmation: '' },
                 },
 
                 can(p) {
@@ -777,6 +840,7 @@
                         { id: 'coupons', icon: '🏷️', label: labels.coupons, show: this.can('manage_content') },
                         { id: 'finance', icon: '💰', label: labels.finance, show: this.can('view_payments') },
                         { id: 'system', icon: '⚙️', label: labels.system, show: this.can('manage_staff') },
+                        { id: 'account', icon: '🔐', label: labels.account, show: true },
                     ];
                     return all.filter(i => i.show);
                 },
@@ -853,6 +917,12 @@
                         if (this.tab === 'coupons') { this.lists.coupons = this.unwrap(await this.api('/admin/coupons')); }
                         if (this.tab === 'finance') { this.lists.transactions = this.unwrap(await this.api('/admin/transactions')); }
                         if (this.tab === 'system') { this.lists.staff = this.unwrap(await this.api('/admin/staff')); }
+                        if (this.tab === 'account') {
+                            const me = await this.api('/admin/me/profile');
+                            this.forms.account.name = me.name || '';
+                            this.forms.account.phone = me.phone || '';
+                            this.forms.account.email = me.email || '';
+                        }
                     } catch (e) { this.notify(e.message, true); }
                 },
 
@@ -974,6 +1044,26 @@
                     const message = prompt('Reply:');
                     if (!message) return;
                     try { await this.api('/admin/tickets/' + t.id + '/reply', { method: 'POST', body: JSON.stringify({ message }) }); this.notify('OK'); await this.refreshActive(); } catch (e) { this.notify(e.message, true); }
+                },
+
+                async submitAccount() {
+                    const payload = {
+                        name: this.forms.account.name,
+                        phone: this.forms.account.phone,
+                        email: this.forms.account.email || null,
+                    };
+                    if (this.forms.account.password) {
+                        payload.current_password = this.forms.account.current_password;
+                        payload.password = this.forms.account.password;
+                        payload.password_confirmation = this.forms.account.password_confirmation;
+                    }
+                    try {
+                        const res = await this.api('/admin/me/profile', { method: 'PUT', body: JSON.stringify(payload) });
+                        this.forms.account.current_password = '';
+                        this.forms.account.password = '';
+                        this.forms.account.password_confirmation = '';
+                        this.notify(res.message || 'OK');
+                    } catch (e) { this.notify(e.message, true); }
                 },
 
                 formatMoney(v) { return Number(v || 0).toLocaleString('en-US'); },
