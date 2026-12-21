@@ -305,6 +305,8 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('/banners/{id}/restore', [BannerController::class, 'restore']);
             Route::apiResource('banners', BannerController::class);
             Route::apiResource('articles', ArticleController::class);
+            Route::post('/notifications/{id}/archive', [NotificationController::class, 'archive']);
+            Route::post('/notifications/{id}/restore', [NotificationController::class, 'restore']);
             Route::apiResource('notifications', NotificationController::class);
 
             // Emergency Contacts (SOS)

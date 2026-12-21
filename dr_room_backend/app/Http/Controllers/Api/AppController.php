@@ -255,14 +255,15 @@ class AppController extends Controller
         $userId = $user ? $user->id : null;
         $userRole = $user ? strtolower((string) $user->role) : 'patient';
 
-        $items = AppNotification::where(function ($q) use ($userId) {
-            $q->whereNull('user_id');
-            if ($userId) {
-                $q->orWhere('user_id', $userId);
-            }
-        })
-        ->latest()
-        ->get();
+        $items = AppNotification::activeVisible()
+            ->where(function ($q) use ($userId) {
+                $q->whereNull('user_id');
+                if ($userId) {
+                    $q->orWhere('user_id', $userId);
+                }
+            })
+            ->latest()
+            ->get();
 
         foreach ($items as $item) {
             $existing = is_array($item->data) ? $item->data : [];
