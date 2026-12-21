@@ -105,6 +105,9 @@ class Transaction extends Model
         if ($val === '') {
             return $default;
         }
+        if (str_contains($val, 'cash on') || $val === 'cash' || $val === 'cod' || str_contains($val, 'کاش') || str_contains($val, 'كاش') || str_contains($val, 'نقد')) {
+            return 'cash';
+        }
         if (str_contains($val, 'fib')) {
             return 'fib';
         }

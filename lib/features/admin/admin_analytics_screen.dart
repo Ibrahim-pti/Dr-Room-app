@@ -2395,8 +2395,14 @@ class _AdminAnalyticsScreenState extends State<AdminAnalyticsScreen> {
                 'pending' => 'چاوەڕوان',
                 _ => 'لە کاردایە',
               };
-              final payLabel =
-                  (o['payment_method'] ?? 'cash') == 'cash' ? 'کاش' : 'ئۆنلاین';
+              final rawPay = (o['payment_method'] ?? 'cash').toString().toLowerCase().trim();
+              final isCashPay = rawPay.isEmpty ||
+                  rawPay == 'cash' ||
+                  rawPay == 'cod' ||
+                  rawPay.contains('کاش') ||
+                  rawPay.contains('كاش') ||
+                  rawPay.contains('نقد');
+              final payLabel = isCashPay ? 'کاش' : 'ئۆنلاین';
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 8),

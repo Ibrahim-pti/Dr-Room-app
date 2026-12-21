@@ -12,6 +12,7 @@ use App\Models\LabResult;
 use App\Models\Nurse;
 use App\Models\Order;
 use App\Models\SupportTicket;
+use App\Models\Transaction;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -429,7 +430,7 @@ class AdminAnalyticsController extends Controller
                 'service_type' => $svc,
                 'items_summary' => $itemsSummary,
                 'status' => (string) ($order->status ?? 'pending'),
-                'payment_method' => strtolower((string) ($order->payment_method ?? 'cash')),
+                'payment_method' => Transaction::normalizeMethod($order->payment_method, 'cash'),
                 'total_price' => (float) ($order->total_price ?? 0),
                 'commission_amount' => (float) ($order->commission_amount ?? 0),
                 'delivery_fee' => $this->effectiveDeliveryFee($order),
@@ -500,11 +501,11 @@ class AdminAnalyticsController extends Controller
         )->count();
 
         $cashRevenue = (float) $completed
-            ->filter(fn (Order $o) => strtolower((string) ($o->payment_method ?? 'cash')) === 'cash')
+            ->filter(fn (Order $o) => Transaction::normalizeMethod($o->payment_method, 'cash') === 'cash')
             ->sum('total_price');
         $onlineRevenue = max(0.0, $ordersGrossRevenue - $cashRevenue);
         $bannerCashRevenue = (float) $paidBanners
-            ->filter(fn (Banner $b) => strtolower((string) ($b->payment_method ?? 'cash')) === 'cash')
+            ->filter(fn (Banner $b) => Transaction::normalizeMethod($b->payment_method, 'cash') === 'cash')
             ->sum('price');
         $cashRevenue += $bannerCashRevenue;
         $onlineRevenue += max(0.0, $bannerRevenue - $bannerCashRevenue);

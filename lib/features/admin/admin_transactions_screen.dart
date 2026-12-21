@@ -169,8 +169,7 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
           mappedStatus = 'pending';
         }
 
-        final method =
-            (o['payment_method'] ?? 'cash').toString().toLowerCase().trim();
+        final method = _normalizeMethod(o['payment_method']?.toString());
         final orderNo =
             (o['order_number'] ?? '#${o['id']}').toString();
         unified.add({
@@ -525,7 +524,7 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
 
     for (final tx in periodRecords) {
       final status = (tx['status'] ?? 'pending').toString().toLowerCase();
-      final method = (tx['method'] ?? 'cash').toString().toLowerCase();
+      final method = _normalizeMethod(tx['method']?.toString());
       final amount = _toDouble(tx['amount']);
       final order = _matchedOrder(tx);
       final disc = _extractDiscount(tx, order);
@@ -957,7 +956,7 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
   }
 
   String _methodLabel(String method) {
-    return switch (method.toLowerCase()) {
+    return switch (_normalizeMethod(method)) {
       'cash' => 'کاش',
       'fib' => 'FIB',
       'fastpay' => 'FastPay',
@@ -984,6 +983,29 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
     if (d >= 1000000) return '${(d / 1000000).toStringAsFixed(1)}M';
     if (d >= 1000) return '${(d / 1000).toStringAsFixed(0)}K';
     return d.toStringAsFixed(0);
+  }
+
+  static String _normalizeMethod(String? raw) {
+    final val = (raw ?? '').toLowerCase().trim();
+    if (val.isEmpty) return 'cash';
+    if (val.contains('fib')) return 'fib';
+    if (val.contains('fastpay')) return 'fastpay';
+    if (val.contains('zain')) return 'zaincash';
+    if (val.contains('qi')) return 'qi_card';
+    if (val.contains('wayl') || val.contains('online')) return 'wayl';
+    if (val.contains('card') || val.contains('visa') || val.contains('master')) {
+      return 'card';
+    }
+    if (val.contains('wallet')) return 'wallet';
+    if (val == 'cash' ||
+        val == 'cod' ||
+        val.contains('cash on') ||
+        val.contains('کاش') ||
+        val.contains('كاش') ||
+        val.contains('نقد')) {
+      return 'cash';
+    }
+    return 'cash';
   }
 
   double _toDouble(dynamic val) {
