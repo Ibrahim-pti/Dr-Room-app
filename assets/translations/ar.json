@@ -262,8 +262,8 @@
   "end_call": "إنهاء المكالمة",
   "camera": "الكاميرا",
   "favorite_doctors": "المفضلة",
-  "no_favorites": "لا يوجد أطباء مفضلون",
-  "add_favorites_subtitle": "أضف أطباءك المفضلين للوصول السريع",
+  "no_favorites": "لا يوجد ممرضون أو مختبرات مفضلة",
+  "add_favorites_subtitle": "أضف الممرضين والمختبرات المفضلة للوصول السريع",
   "write_review": "كتابة تقييم",
   "submit_review": "إرسال التقييم",
   "your_review": "تقييمك",
@@ -608,7 +608,7 @@
   "est_wait": "وقت الانتظار",
   "live_queue": "الطابور المباشر",
   "no_favorites_yet": "لا توجد مفضلات بعد",
-  "favorite_doctors_desc": "سيظهر هنا الأطباء الذين تضيفهم إلى المفضلة",
+  "favorite_doctors_desc": "سيظهر هنا الممرضون والمختبرات التي تضيفها إلى المفضلة",
   "filter_labs": "تصفية المختبرات",
   "filter_by_city": "حسب المدينة",
   "filter_by_rating": "حسب التقييم",
@@ -1787,5 +1787,10 @@
   "admin_orders_print_pdf": "طباعة / PDF",
   "admin_orders_clear_filter": "مسح الفلتر",
   "admin_orders_filter_date_note": "التاريخ: {}",
-  "admin_orders_filter_day_note": "اليوم: {}"
+  "admin_orders_filter_day_note": "اليوم: {}",
+  "favorites_filter_all": "الكل",
+  "favorites_filter_nurses": "الممرضون",
+  "favorites_filter_labs": "المختبرات",
+  "favorites_badge_nurse": "ممرض",
+  "favorites_badge_lab": "مختبر"
 }

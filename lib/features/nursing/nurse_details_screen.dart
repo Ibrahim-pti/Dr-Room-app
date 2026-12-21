@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/providers/cart_provider.dart';
+import '../../core/providers/favorite_provider.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/localization_extensions.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
@@ -25,7 +26,6 @@ class NurseDetailsScreen extends StatefulWidget {
 }
 
 class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
-  bool _isFavorite = false;
   int _selectedTabIndex = 0; // 0: ناساندن, 1: خزمەتگوزاری و پسپۆڕی
   final Set<int> _selectedServiceIndices = {};
   Map<String, dynamic> _nurseData = {};
@@ -540,30 +540,37 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
       actions: [
         Padding(
           padding: const EdgeInsetsDirectional.only(end: 16),
-          child: GestureDetector(
-            onTap: () {
-              setState(() => _isFavorite = !_isFavorite);
-            },
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isDark
-                      ? const Color(0xFF334155)
-                      : const Color(0xFFE2E8F0),
+          child: Builder(
+            builder: (context) {
+              final favProvider = FavoriteProvider.maybeOf(context);
+              final nurseId = _nurseData['id'] ?? widget.nurse['id'];
+              final isFav = favProvider?.isFavorite(nurseId, type: 'nurse') ?? false;
+              return GestureDetector(
+                onTap: () {
+                  favProvider?.toggleFavorite(_nurseData, type: 'nurse');
+                },
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
+                    ),
+                  ),
+                  child: Icon(
+                    isFav ? Icons.favorite_rounded : Iconsax.heart,
+                    color: isFav
+                        ? const Color(0xFFEF4444)
+                        : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                    size: 19,
+                  ),
                 ),
-              ),
-              child: Icon(
-                _isFavorite ? Icons.favorite_rounded : Iconsax.heart,
-                color: _isFavorite
-                    ? const Color(0xFFEF4444)
-                    : (isDark ? Colors.white : const Color(0xFF0F172A)),
-                size: 19,
-              ),
-            ),
+              );
+            },
           ),
         ),
       ],

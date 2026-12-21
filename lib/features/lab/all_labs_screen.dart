@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'lab_details_screen.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
+import '../../core/providers/favorite_provider.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/localization_extensions.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
@@ -829,19 +830,16 @@ class _AllLabsScreenState extends State<AllLabsScreen> {
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white),
+          color: (Theme.of(context).brightness == Brightness.dark
+              ? const Color(0xFF1E293B)
+              : Colors.white),
           borderRadius: BorderRadius.circular(22),
           border: Border.all(
-            color: const Color(0xFFE2E8F0).withValues(alpha: 0.8),
+            color: (Theme.of(context).brightness == Brightness.dark
+                ? const Color(0xFF334155)
+                : const Color(0xFFE2E8F0)),
             width: 1,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -926,16 +924,64 @@ class _AllLabsScreenState extends State<AllLabsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 1. Lab Name
-                  Text(
-                    context.localizedField(lab, 'name', fallback: 'cat_lab'.tr()),
-                    style: _kurdishStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.bold,
-                      color: (Theme.of(context).brightness == Brightness.dark ? Colors.white : const Color(0xFF0F172A)),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  // 1. Lab Name + Favorite toggle
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          context.localizedField(
+                            lab,
+                            'name',
+                            fallback: 'cat_lab'.tr(),
+                          ),
+                          style: _kurdishStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.bold,
+                            color: (Theme.of(context).brightness ==
+                                    Brightness.dark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Builder(
+                        builder: (context) {
+                          final favProvider = FavoriteProvider.maybeOf(context);
+                          final isFav = favProvider?.isFavorite(
+                                lab['id'],
+                                type: 'lab',
+                              ) ??
+                              false;
+                          return InkWell(
+                            onTap: () {
+                              favProvider?.toggleFavorite(
+                                Map<String, dynamic>.from(lab as Map),
+                                type: 'lab',
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Icon(
+                                isFav
+                                    ? Icons.favorite_rounded
+                                    : Iconsax.heart,
+                                size: 18,
+                                color: isFav
+                                    ? const Color(0xFFEF4444)
+                                    : (Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B)),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
 
                   const SizedBox(height: 7),

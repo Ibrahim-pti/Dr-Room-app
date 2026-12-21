@@ -12,6 +12,7 @@ import '../../core/widgets/app_bottom_sheet.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/providers/cart_provider.dart';
+import '../../core/providers/favorite_provider.dart';
 import '../pharmacy/screens/cart_screen.dart';
 
 class LabDetailsScreen extends StatefulWidget {
@@ -25,7 +26,6 @@ class LabDetailsScreen extends StatefulWidget {
 
 class _LabDetailsScreenState extends State<LabDetailsScreen> {
   late Map<String, dynamic> _labData;
-  bool _isFavorite = false;
   List<Map<String, dynamic>> _tests = [];
   final Set<int> _selectedTestIds = {};
   int _currentImageIndex = 0;
@@ -59,33 +59,38 @@ class _LabDetailsScreenState extends State<LabDetailsScreen> {
   }
 
   void _initYoutubeVideo() {
-    final rawUrl =
-        _labData['youtube_url']?.toString() ??
-        'https://www.youtube.com/watch?v=ScMzIvxBSi4';
-    final videoId = _extractYoutubeId(rawUrl);
-    final validId = videoId.isNotEmpty ? videoId : 'ScMzIvxBSi4';
+    try {
+      final rawUrl =
+          _labData['youtube_url']?.toString() ??
+          'https://www.youtube.com/watch?v=ScMzIvxBSi4';
+      final videoId = _extractYoutubeId(rawUrl);
+      final validId = videoId.isNotEmpty ? videoId : 'ScMzIvxBSi4';
 
-    _youtubeController = YoutubePlayerController.fromVideoId(
-      videoId: validId,
-      autoPlay: true,
-      params: const YoutubePlayerParams(
-        showFullscreenButton: true,
-        showControls: true,
-        showVideoAnnotations: false,
-        strictRelatedVideos: true,
-        mute: false,
-        loop: true,
-      ),
-    );
+      _youtubeController = YoutubePlayerController.fromVideoId(
+        videoId: validId,
+        autoPlay: true,
+        params: const YoutubePlayerParams(
+          showFullscreenButton: true,
+          showControls: true,
+          showVideoAnnotations: false,
+          strictRelatedVideos: true,
+          mute: false,
+          loop: true,
+        ),
+      );
 
-    _youtubeController?.listen((state) {
-      if (state.playerState == PlayerState.ended) {
-        _youtubeController?.seekTo(seconds: 0);
-        _youtubeController?.playVideo();
-      }
-    });
+      _youtubeController?.listen((state) {
+        if (state.playerState == PlayerState.ended) {
+          _youtubeController?.seekTo(seconds: 0);
+          _youtubeController?.playVideo();
+        }
+      });
 
-    _isVideoPlaying = true;
+      _isVideoPlaying = true;
+    } catch (_) {
+      _youtubeController = null;
+      _isVideoPlaying = false;
+    }
   }
 
   void _startAutoPlay() {
@@ -450,8 +455,9 @@ class _LabDetailsScreenState extends State<LabDetailsScreen> {
   }
 
   PreferredSizeWidget _buildAppBar(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return AppBar(
-      backgroundColor: Theme.of(context).brightness == Brightness.dark
+      backgroundColor: isDark
           ? const Color(0xFF0F172A)
           : const Color(0xFFF8FAFC),
       elevation: 0,
@@ -467,26 +473,17 @@ class _LabDetailsScreenState extends State<LabDetailsScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF1E293B)
-                    : Colors.white,
+                color: isDark ? const Color(0xFF1E293B) : Colors.white,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: Theme.of(context).brightness == Brightness.dark
+                  color: isDark
                       ? const Color(0xFF334155)
                       : const Color(0xFFE2E8F0),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.arrow_back_ios_new,
-                color: Color(0xFF0F172A),
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
                 size: 16,
               ),
             ),
@@ -498,49 +495,43 @@ class _LabDetailsScreenState extends State<LabDetailsScreen> {
         style: _kStyle(
           fontSize: 17,
           fontWeight: FontWeight.bold,
-          color: Theme.of(context).brightness == Brightness.dark
-              ? Colors.white
-              : const Color(0xFF0F172A),
+          color: isDark ? Colors.white : const Color(0xFF0F172A),
         ),
       ),
       actions: [
         Padding(
           padding: const EdgeInsetsDirectional.only(end: 16),
-          child: GestureDetector(
-            onTap: () {
-              setState(() => _isFavorite = !_isFavorite);
-            },
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF1E293B)
-                    : Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF334155)
-                      : const Color(0xFFE2E8F0),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
+          child: Builder(
+            builder: (context) {
+              final favProvider = FavoriteProvider.maybeOf(context);
+              final labId = _labData['id'] ?? widget.lab['id'];
+              final isFav = favProvider?.isFavorite(labId, type: 'lab') ?? false;
+              return GestureDetector(
+                onTap: () {
+                  favProvider?.toggleFavorite(_labData, type: 'lab');
+                },
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
+                    ),
                   ),
-                ],
-              ),
-              child: Icon(
-                _isFavorite ? Icons.favorite_rounded : Iconsax.heart,
-                color: _isFavorite
-                    ? const Color(0xFFEF4444)
-                    : (Theme.of(context).brightness == Brightness.dark
-                          ? Colors.white
-                          : const Color(0xFF0F172A)),
-                size: 19,
-              ),
-            ),
+                  child: Icon(
+                    isFav ? Icons.favorite_rounded : Iconsax.heart,
+                    color: isFav
+                        ? const Color(0xFFEF4444)
+                        : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                    size: 19,
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ],

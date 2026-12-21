@@ -261,8 +261,8 @@
   "end_call": "کۆتاییهێنانی پەیوەندی",
   "camera": "کامێرا",
   "favorite_doctors": "دڵخوازەکان",
-  "no_favorites": "هیچ پزیشکێکی دڵخوازت نییە",
-  "add_favorites_subtitle": "پزیشکە دڵخوازەکانت زیاد بکە بۆ دەسگەیشتنی خێرا",
+  "no_favorites": "هیچ پەرستار یان تاقیگەیەکی دڵخوازت نییە",
+  "add_favorites_subtitle": "پەرستار و تاقیگە دڵخوازەکانت زیاد بکە بۆ دەسگەیشتنی خێرا",
   "write_review": "بۆچوونێک بنووسە",
   "submit_review": "ناردنی بۆچوون",
   "your_review": "بۆچوونی تۆ",
@@ -608,7 +608,7 @@
   "est_wait": "کاتی چاوەڕوانی",
   "live_queue": "ڕیزی زیندوو",
   "no_favorites_yet": "هێشتا هیچ دڵخوازێکت نییە",
-  "favorite_doctors_desc": "ئەو پزیشکانەی دڵخوازت دەکەیت لێرە دەردەکەون",
+  "favorite_doctors_desc": "ئەو پەرستار و تاقیگانەی دڵخوازت دەکەیت لێرە دەردەکەون",
   "filter_labs": "فلتەرکردنی تاقیگەکان",
   "filter_by_city": "بەپێی شار",
   "filter_by_rating": "بەپێی هەڵسەنگاندن",
@@ -1787,5 +1787,10 @@
   "admin_orders_print_pdf": "پرێنت / PDF",
   "admin_orders_clear_filter": "سڕینەوەی فلتەر",
   "admin_orders_filter_date_note": "بەروار: {}",
-  "admin_orders_filter_day_note": "ڕۆژ: {}"
+  "admin_orders_filter_day_note": "ڕۆژ: {}",
+  "favorites_filter_all": "هەمووی",
+  "favorites_filter_nurses": "پەرستاران",
+  "favorites_filter_labs": "تاقیگەکان",
+  "favorites_badge_nurse": "پەرستار",
+  "favorites_badge_lab": "تاقیگە"
 }

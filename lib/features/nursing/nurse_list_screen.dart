@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
+import '../../core/providers/favorite_provider.dart';
 import '../../core/utils/api_client.dart';
 import '../../core/utils/localization_extensions.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
@@ -1027,6 +1028,40 @@ class _NurseListScreenState extends State<NurseListScreen> {
                             ),
                           ],
                         ),
+                      ),
+                      const SizedBox(width: 4),
+                      Builder(
+                        builder: (context) {
+                          final favProvider = FavoriteProvider.maybeOf(context);
+                          final isFav = favProvider?.isFavorite(
+                                nurse['id'],
+                                type: 'nurse',
+                              ) ??
+                              false;
+                          return InkWell(
+                            onTap: () {
+                              favProvider?.toggleFavorite(
+                                nurse,
+                                type: 'nurse',
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Icon(
+                                isFav
+                                    ? Icons.favorite_rounded
+                                    : Iconsax.heart,
+                                size: 18,
+                                color: isFav
+                                    ? const Color(0xFFEF4444)
+                                    : (isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B)),
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),

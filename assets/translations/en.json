@@ -262,8 +262,8 @@
   "end_call": "End Call",
   "camera": "Camera",
   "favorite_doctors": "Favorites",
-  "no_favorites": "No favorite doctors yet",
-  "add_favorites_subtitle": "Add your favorite doctors for quick access",
+  "no_favorites": "No favorite nurses or labs yet",
+  "add_favorites_subtitle": "Add your favorite nurses and labs for quick access",
   "write_review": "Write a Review",
   "submit_review": "Submit Review",
   "your_review": "Your Review",
@@ -608,7 +608,7 @@
   "est_wait": "Est. wait",
   "live_queue": "Live queue",
   "no_favorites_yet": "No favourites yet",
-  "favorite_doctors_desc": "Doctors you mark as favourite will appear here",
+  "favorite_doctors_desc": "Nurses and labs you mark as favourite will appear here",
   "top_labs": "Top Labs",
   "filter_labs": "Filter Laboratories",
   "filter_by_city": "By City",
@@ -1787,5 +1787,10 @@
   "admin_orders_print_pdf": "Print / PDF",
   "admin_orders_clear_filter": "Clear Filter",
   "admin_orders_filter_date_note": "Date: {}",
-  "admin_orders_filter_day_note": "Day: {}"
+  "admin_orders_filter_day_note": "Day: {}",
+  "favorites_filter_all": "All",
+  "favorites_filter_nurses": "Nurses",
+  "favorites_filter_labs": "Labs",
+  "favorites_badge_nurse": "Nurse",
+  "favorites_badge_lab": "Lab"
 }
