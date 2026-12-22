@@ -204,17 +204,17 @@
             100% { transform: translateX(-50%); }
         }
         .marquee-viewport {
-            -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 3.5%, #000 96.5%, transparent 100%);
-            mask-image: linear-gradient(to right, transparent 0%, #000 3.5%, #000 96.5%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 3%, #000 97%, transparent 100%);
+            mask-image: linear-gradient(to right, transparent 0%, #000 3%, #000 97%, transparent 100%);
         }
         .marquee-track {
             display: flex;
             width: max-content;
-            animation: marquee-scroll 110s linear infinite;
+            animation: marquee-scroll 115s linear infinite;
             will-change: transform;
         }
         .marquee-track--slow {
-            animation-duration: 125s;
+            animation-duration: 130s;
         }
         .marquee-track:hover {
             animation-play-state: paused;
@@ -223,55 +223,52 @@
 </head>
 <body x-data="{ showDownloadModal: false, searchQuery: '' }" class="text-slate-800 antialiased bg-white selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
 
-    <!-- Header Navigation (Flat, Crisp Border, Modern Pill Menu) -->
+    <!-- Header Navigation (Flat, Crisp Border, Zero Overflow Across All Breakpoints) -->
     <nav class="fixed top-0 inset-x-0 bg-white/95 backdrop-blur-md z-50 border-b border-slate-200/80 transition-all duration-200" x-data="{ mobileMenuOpen: false }">
-        <div class="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between items-center h-20 gap-3 xl:gap-6">
-                
+        <div class="max-w-7xl 2xl:max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-[68px] gap-2 lg:gap-4">
+
                 <!-- Brand Logo -->
-                <a href="/" class="flex-shrink-0 flex items-center gap-3 group">
-                    <img src="{{ asset('images/logo.png') }}" alt="DrRoom" class="w-11 h-11 rounded-2xl border border-slate-200 group-hover:scale-105 transition-transform duration-200 object-contain p-1 bg-white">
+                <a href="/" class="flex-shrink-0 flex items-center gap-2.5 group">
+                    <img src="{{ asset('images/logo.png') }}" alt="DrRoom" class="w-10 h-10 rounded-xl border border-slate-200 group-hover:scale-105 transition-transform duration-200 object-contain p-1 bg-white">
                     <div class="flex flex-col">
-                        <span class="text-xl font-black text-slate-900 leading-tight">Dr<span class="text-[#1e60eb]">Room</span></span>
-                        <span class="text-[10px] text-slate-400 font-semibold mt-1 leading-normal hidden sm:block">{{ __('landing.subtitle') }}</span>
+                        <span class="text-lg sm:text-xl font-black text-slate-900 leading-tight">Dr<span class="text-[#1e60eb]">Room</span></span>
+                        <span class="text-[10px] text-slate-400 font-semibold mt-0.5 leading-normal hidden 2xl:block">{{ __('landing.subtitle') }}</span>
                     </div>
                 </a>
 
                 <!-- Desktop Menu (Center Floating Flat Pill Bar) -->
-                <div class="hidden xl:flex items-center gap-1 bg-slate-100/90 p-1.5 rounded-full border border-slate-200/80">
-                    <a href="#" class="text-white bg-[#1e60eb] font-bold px-4 py-1.5 rounded-full text-xs transition whitespace-nowrap">{{ __('landing.home') }}</a>
+                <div class="hidden xl:flex items-center gap-1 bg-slate-100/90 p-1 rounded-full border border-slate-200/80">
+                    <a href="#" class="text-white bg-[#1e60eb] font-bold px-3.5 py-1.5 rounded-full text-xs transition whitespace-nowrap">{{ __('landing.home') }}</a>
                     <a href="#services" class="text-slate-600 hover:text-blue-600 hover:bg-white font-semibold px-3 py-1.5 rounded-full text-xs transition whitespace-nowrap">{{ __('landing.services') }}</a>
                     <a href="#app-screens" class="text-slate-600 hover:text-blue-600 hover:bg-white font-semibold px-3 py-1.5 rounded-full text-xs transition whitespace-nowrap">{{ __('landing.features') }}</a>
                     <a href="#why-us" class="text-slate-600 hover:text-blue-600 hover:bg-white font-semibold px-3 py-1.5 rounded-full text-xs transition whitespace-nowrap">{{ __('landing.about_tag') }}</a>
                     <a href="#faq" class="text-slate-600 hover:text-blue-600 hover:bg-white font-semibold px-3 py-1.5 rounded-full text-xs transition whitespace-nowrap">{{ __('landing.faq') }}</a>
                 </div>
 
-                <!-- Right Actions -->
-                <div class="hidden sm:flex items-center gap-2 lg:gap-2.5 flex-shrink-0">
+                <!-- Right Actions (1024px+ Desktop, Zero Clipping) -->
+                <div class="hidden lg:flex items-center gap-2 flex-shrink-0">
                     <!-- Centers Portal Button -->
-                    <a href="/staff" class="inline-flex items-center gap-2 text-slate-700 hover:text-blue-600 font-bold text-xs px-3 py-2 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 transition whitespace-nowrap group">
-                        <span class="relative flex h-2 w-2">
-                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                        </span>
+                    <a href="/staff" class="inline-flex items-center gap-1.5 text-slate-700 hover:text-blue-600 font-bold text-xs px-3 py-2 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 transition whitespace-nowrap group">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                         <span>{{ __('landing.staff_short') }}</span>
                         <svg class="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
                     </a>
 
                     <!-- Mobile Medical Staff Button -->
-                    <a href="/delivery/{{ app()->getLocale() }}" class="inline-flex items-center gap-1.5 text-emerald-700 hover:text-emerald-800 font-bold text-xs px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200 hover:border-emerald-300 transition whitespace-nowrap group">
+                    <a href="/delivery/{{ app()->getLocale() }}" class="inline-flex items-center gap-1.5 text-emerald-700 hover:text-emerald-800 font-bold text-xs px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200 hover:border-emerald-300 transition whitespace-nowrap">
                         <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"></path></svg>
                         <span>{{ __('landing.delivery_short') }}</span>
                     </a>
 
                     <!-- Language Switcher -->
                     <div class="relative" x-data="{ langOpen: false }">
-                        <button @click="langOpen = !langOpen" @click.away="langOpen = false" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs transition border border-slate-200 focus:outline-none">
+                        <button @click="langOpen = !langOpen" @click.away="langOpen = false" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs transition border border-slate-200 focus:outline-none">
                             <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"></path></svg>
                             <span>{{ strtoupper(app()->getLocale() == "ckb" ? "KU" : app()->getLocale()) }}</span>
                             <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                         </button>
-                        
+
                         <div x-show="langOpen" x-transition class="absolute end-0 mt-2 w-44 bg-white rounded-2xl border border-slate-200 py-1.5 z-50" style="display: none;">
                             <a href="/ckb" class="flex items-center justify-between px-4 py-2 text-xs font-bold {{ app()->getLocale() == 'ckb' ? 'text-blue-600 bg-blue-50' : 'text-slate-700 hover:bg-slate-50' }} transition">
                                 <span>کوردی (سۆرانی)</span>
@@ -292,23 +289,35 @@
                         </div>
                     </div>
 
-                    <!-- Download App Button (Flat, Clean) -->
-                    <a href="#download" @click.prevent="showDownloadModal = true" class="bg-[#1e60eb] hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs transition border border-blue-500 flex items-center gap-2 whitespace-nowrap active:scale-95">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    <!-- Download App Button -->
+                    <a href="#download" @click.prevent="showDownloadModal = true" class="bg-[#1e60eb] hover:bg-blue-700 text-white px-3.5 py-2 rounded-xl font-bold text-xs transition border border-blue-500 flex items-center gap-1.5 whitespace-nowrap active:scale-95">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                         <span>{{ __('landing.download_app') }}</span>
                     </a>
                 </div>
 
-                <!-- Mobile Menu Button -->
-                <div class="xl:hidden flex items-center gap-1.5">
-                    <a href="/delivery/{{ app()->getLocale() }}" class="sm:hidden text-[10.5px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-200 flex items-center gap-1 whitespace-nowrap">
-                        <span>{{ __('landing.delivery_short') }}</span>
-                    </a>
-                    <a href="/staff" class="sm:hidden text-[10.5px] font-bold text-blue-600 bg-blue-50 px-2.5 py-1.5 rounded-lg border border-blue-200 flex items-center gap-1 whitespace-nowrap">
+                <!-- Compact / Tablet & Mobile Actions (< 1024px) -->
+                <div class="lg:hidden flex items-center gap-1.5 flex-shrink-0">
+                    <a href="/staff" class="hidden sm:inline-flex items-center gap-1.5 text-slate-700 font-bold text-xs px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 whitespace-nowrap">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                         <span>{{ __('landing.staff_short') }}</span>
                     </a>
-                    <button @click="mobileMenuOpen = !mobileMenuOpen" class="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-700 hover:text-slate-900 focus:outline-none">
+                    <a href="/delivery/{{ app()->getLocale() }}" class="hidden sm:inline-flex items-center gap-1 text-emerald-700 font-bold text-xs px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 whitespace-nowrap">
+                        <span>{{ __('landing.delivery_short') }}</span>
+                    </a>
+                    <div class="relative" x-data="{ langMobileOpen: false }">
+                        <button @click="langMobileOpen = !langMobileOpen" @click.away="langMobileOpen = false" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-50 text-slate-700 font-bold text-xs border border-slate-200 focus:outline-none">
+                            <span>{{ strtoupper(app()->getLocale() == "ckb" ? "KU" : app()->getLocale()) }}</span>
+                            <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </button>
+                        <div x-show="langMobileOpen" x-transition class="absolute end-0 mt-2 w-40 bg-white rounded-2xl border border-slate-200 py-1.5 z-50" style="display: none;">
+                            <a href="/ckb" class="block px-3.5 py-2 text-xs font-bold {{ app()->getLocale() == 'ckb' ? 'text-blue-600 bg-blue-50' : 'text-slate-700' }}">کوردی (سۆرانی)</a>
+                            <a href="/kmr" class="block px-3.5 py-2 text-xs font-bold {{ app()->getLocale() == 'kmr' ? 'text-blue-600 bg-blue-50' : 'text-slate-700' }}">کوردی (بادینی)</a>
+                            <a href="/en" class="block px-3.5 py-2 text-xs font-bold {{ app()->getLocale() == 'en' ? 'text-blue-600 bg-blue-50' : 'text-slate-700' }}">English</a>
+                            <a href="/ar" class="block px-3.5 py-2 text-xs font-bold {{ app()->getLocale() == 'ar' ? 'text-blue-600 bg-blue-50' : 'text-slate-700' }}">العربية</a>
+                        </div>
+                    </div>
+                    <button @click="mobileMenuOpen = !mobileMenuOpen" class="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-700 hover:text-slate-900 focus:outline-none">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path x-show="!mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                             <path x-show="mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -318,8 +327,8 @@
             </div>
         </div>
 
-        <!-- Mobile Menu Drawer -->
-        <div x-show="mobileMenuOpen" x-transition class="xl:hidden bg-white border-t border-slate-200" style="display: none;">
+        <!-- Mobile & Tablet Menu Drawer -->
+        <div x-show="mobileMenuOpen" x-transition class="lg:hidden bg-white border-t border-slate-200" style="display: none;">
             <div class="px-4 pt-3 pb-6 space-y-2">
                 <a href="#" @click="mobileMenuOpen = false" class="block px-4 py-2.5 text-blue-600 font-bold bg-blue-50 rounded-xl text-sm">{{ __('landing.home') }}</a>
                 <a href="#services" @click="mobileMenuOpen = false" class="block px-4 py-2.5 text-slate-700 hover:bg-slate-50 font-bold rounded-xl text-sm">{{ __('landing.services') }}</a>
@@ -350,52 +359,45 @@
     </nav>
 
     @if($showLabsTicker || $showHealthCentersTicker)
-    <div class="mt-20 bg-gradient-to-b from-slate-50/95 via-white to-blue-50/35 border-b border-slate-200/80 relative z-20 overflow-hidden">
+    <div class="mt-[68px] bg-gradient-to-b from-slate-50/90 via-white to-slate-50/50 border-b border-slate-200/80 relative z-20 overflow-hidden">
         @if($showLabsTicker)
         <!-- Top Registered Labs Live Ticker -->
-        <section class="py-4">
-            <div class="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 mb-3">
-                <div class="flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-2.5">
-                        <span class="w-7 h-7 rounded-xl bg-emerald-50 border border-emerald-200/90 flex items-center justify-center text-emerald-600 flex-shrink-0">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
-                        </span>
-                        <h3 class="text-xs sm:text-sm font-black text-slate-800 leading-normal">
-                            {{ __('landing.registered_labs') }}
-                        </h3>
-                        <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200/90">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                            {{ $approvedLabs->count() }} {{ __('landing.labs_count') }}
-                        </span>
-                    </div>
+        <section class="py-2.5 sm:py-3">
+            <div class="max-w-7xl 2xl:max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4">
+                <div class="flex items-center gap-2 flex-shrink-0">
+                    <span class="w-6 h-6 rounded-lg bg-emerald-50 border border-emerald-200/90 flex items-center justify-center text-emerald-600 flex-shrink-0">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                    </span>
+                    <h3 class="text-xs font-black text-slate-800 whitespace-nowrap">
+                        {{ __('landing.registered_labs') }}
+                    </h3>
+                    <span class="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/80 whitespace-nowrap">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        {{ $approvedLabs->count() }} {{ __('landing.labs_count') }}
+                    </span>
                 </div>
-            </div>
 
-            <div class="w-full overflow-hidden select-none marquee-viewport" dir="ltr">
-                <div class="marquee-track py-1">
-                    @for($loopIndex = 0; $loopIndex < 4; $loopIndex++)
-                        <div class="flex items-center gap-3.5 pr-3.5 flex-shrink-0">
-                            @foreach($approvedLabs as $labUser)
-                                <div dir="{{ in_array(app()->getLocale(), ['ar', 'ckb', 'kmr']) ? 'rtl' : 'ltr' }}" class="group inline-flex items-center gap-3 px-4 py-2.5 bg-white rounded-2xl border border-slate-200/90 hover:border-emerald-400 hover:bg-emerald-50/20 transition-all duration-300 whitespace-nowrap flex-shrink-0">
-                                    <div class="relative flex-shrink-0">
+                <div class="flex-1 min-w-0 overflow-hidden select-none marquee-viewport" dir="ltr">
+                    <div class="marquee-track py-0.5">
+                        @for($loopIndex = 0; $loopIndex < 4; $loopIndex++)
+                            <div class="flex items-center gap-2.5 pr-2.5 flex-shrink-0">
+                                @foreach($approvedLabs as $labUser)
+                                    <div dir="{{ in_array(app()->getLocale(), ['ar', 'ckb', 'kmr']) ? 'rtl' : 'ltr' }}" class="inline-flex items-center gap-2 px-3 py-1.5 bg-white rounded-full border border-slate-200/90 hover:border-emerald-400 transition-colors whitespace-nowrap flex-shrink-0">
                                         <img src="{{ $resolveLabIcon($labUser) }}"
                                              alt="{{ $resolveLabName($labUser) }}"
-                                             class="w-10 h-10 rounded-xl object-cover border border-slate-200/80 p-0.5 bg-slate-50"
+                                             class="w-7 h-7 rounded-full object-cover border border-slate-200/80 bg-slate-50 flex-shrink-0"
                                              onerror="this.onerror=null; this.src='{{ asset('images/logo.png') }}';">
-                                        <span class="absolute -bottom-0.5 -end-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white"></span>
-                                    </div>
-                                    <div class="flex flex-col items-start gap-1">
-                                        <span class="text-xs sm:text-[13px] font-black text-slate-900 group-hover:text-emerald-700 transition-colors leading-tight">
+                                        <span class="text-xs font-extrabold text-slate-900">
                                             {{ $resolveLabName($labUser) }}
                                         </span>
-                                        <span class="inline-flex items-center gap-1 text-[10px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-200/80">
+                                        <span class="text-[10px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-200/70">
                                             {{ __('landing.verified_badge') }}
                                         </span>
                                     </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    @endfor
+                                @endforeach
+                            </div>
+                        @endfor
+                    </div>
                 </div>
             </div>
         </section>
@@ -403,54 +405,45 @@
 
         @if($showHealthCentersTicker)
         <!-- Registered Health Centers Live Ticker (Nurses, Clinics & Hospitals) -->
-        <section class="py-4 {{ $showLabsTicker ? 'border-t border-slate-200/70' : '' }}">
-            <div class="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 mb-3">
-                <div class="flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-2.5">
-                        <span class="w-7 h-7 rounded-xl bg-blue-50 border border-blue-200/90 flex items-center justify-center text-[#1e60eb] flex-shrink-0">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
-                        </span>
-                        <h3 class="text-xs sm:text-sm font-black text-slate-800 leading-normal">
-                            {{ __('landing.registered_health_centers') }}
-                        </h3>
-                        <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200/90">
-                            <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-                            {{ $approvedHealthCenters->count() }} {{ __('landing.centers_count') }}
-                        </span>
-                    </div>
+        <section class="py-2.5 sm:py-3 {{ $showLabsTicker ? 'border-t border-slate-200/65 bg-blue-50/25' : '' }}">
+            <div class="max-w-7xl 2xl:max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4">
+                <div class="flex items-center gap-2 flex-shrink-0">
+                    <span class="w-6 h-6 rounded-lg bg-blue-50 border border-blue-200/90 flex items-center justify-center text-[#1e60eb] flex-shrink-0">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+                    </span>
+                    <h3 class="text-xs font-black text-slate-800 whitespace-nowrap">
+                        {{ __('landing.registered_health_centers') }}
+                    </h3>
+                    <span class="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200/80 whitespace-nowrap">
+                        <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+                        {{ $approvedHealthCenters->count() }} {{ __('landing.centers_count') }}
+                    </span>
                 </div>
-            </div>
 
-            <div class="w-full overflow-hidden select-none marquee-viewport" dir="ltr">
-                <div class="marquee-track marquee-track--slow py-1">
-                    @for($loopIndex = 0; $loopIndex < 4; $loopIndex++)
-                        <div class="flex items-center gap-3.5 pr-3.5 flex-shrink-0">
-                            @foreach($approvedHealthCenters as $hcUser)
-                                <div dir="{{ in_array(app()->getLocale(), ['ar', 'ckb', 'kmr']) ? 'rtl' : 'ltr' }}" class="group inline-flex items-center gap-3 px-4 py-2.5 bg-white rounded-2xl border border-slate-200/90 hover:border-blue-400 hover:bg-blue-50/20 transition-all duration-300 whitespace-nowrap flex-shrink-0">
-                                    <div class="relative flex-shrink-0">
+                <div class="flex-1 min-w-0 overflow-hidden select-none marquee-viewport" dir="ltr">
+                    <div class="marquee-track marquee-track--slow py-0.5">
+                        @for($loopIndex = 0; $loopIndex < 4; $loopIndex++)
+                            <div class="flex items-center gap-2.5 pr-2.5 flex-shrink-0">
+                                @foreach($approvedHealthCenters as $hcUser)
+                                    <div dir="{{ in_array(app()->getLocale(), ['ar', 'ckb', 'kmr']) ? 'rtl' : 'ltr' }}" class="inline-flex items-center gap-2 px-3 py-1.5 bg-white rounded-full border border-slate-200/90 hover:border-blue-400 transition-colors whitespace-nowrap flex-shrink-0">
                                         <img src="{{ $resolveHealthCenterIcon($hcUser) }}"
                                              alt="{{ $resolveLabName($hcUser) }}"
-                                             class="w-10 h-10 rounded-xl object-cover border border-slate-200/80 p-0.5 bg-slate-50"
+                                             class="w-7 h-7 rounded-full object-cover border border-slate-200/80 bg-slate-50 flex-shrink-0"
                                              onerror="this.onerror=null; this.src='{{ asset('images/logo.png') }}';">
-                                        <span class="absolute -bottom-0.5 -end-0.5 w-3 h-3 rounded-full bg-blue-600 border-2 border-white"></span>
-                                    </div>
-                                    <div class="flex flex-col items-start gap-1">
-                                        <span class="text-xs sm:text-[13px] font-black text-slate-900 group-hover:text-blue-700 transition-colors leading-tight">
+                                        <span class="text-xs font-extrabold text-slate-900">
                                             {{ $resolveLabName($hcUser) }}
                                         </span>
-                                        <div class="flex items-center gap-1.5">
-                                            <span class="text-[10px] bg-sky-50 text-sky-700 font-bold px-2 py-0.5 rounded-full border border-sky-200/80">
-                                                {{ $resolveHealthCenterType($hcUser) }}
-                                            </span>
-                                            <span class="text-[10px] bg-blue-50 text-blue-600 font-bold px-2 py-0.5 rounded-full border border-blue-200/80">
-                                                {{ __('landing.verified_badge') }}
-                                            </span>
-                                        </div>
+                                        <span class="text-[10px] bg-sky-50 text-sky-700 font-bold px-2 py-0.5 rounded-full border border-sky-200/70">
+                                            {{ $resolveHealthCenterType($hcUser) }}
+                                        </span>
+                                        <span class="text-[10px] bg-blue-50 text-blue-600 font-bold px-2 py-0.5 rounded-full border border-blue-200/70">
+                                            {{ __('landing.verified_badge') }}
+                                        </span>
                                     </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    @endfor
+                                @endforeach
+                            </div>
+                        @endfor
+                    </div>
                 </div>
             </div>
         </section>
@@ -459,7 +452,7 @@
     @endif
 
     <!-- Hero Section (Matches App's Crisp Aesthetic, Live Mobile Mockup, Zero Shadows) -->
-    <section class="{{ ($showLabsTicker || $showHealthCentersTicker) ? 'pt-10 md:pt-14' : 'pt-28 md:pt-32' }} pb-16 md:pb-24 bg-white relative overflow-hidden border-b border-slate-100">
+    <section class="{{ ($showLabsTicker || $showHealthCentersTicker) ? 'pt-8 md:pt-12' : 'pt-24 md:pt-28' }} pb-14 md:pb-20 bg-white relative overflow-hidden border-b border-slate-100">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
             <div class="flex flex-col lg:flex-row items-center justify-between gap-12 lg:gap-16 xl:gap-20">
                 
@@ -1136,14 +1129,14 @@
     <a href="https://wa.me/9647506148003?text={{ rawurlencode('سڵاو، دەربارەی خزمەتگوزارییەکانی دکتۆر رووم پرسیارم هەیە') }}" 
        target="_blank" 
        rel="noopener noreferrer"
-       class="fixed bottom-6 start-6 z-50 flex items-center gap-2.5 bg-[#25D366] hover:bg-[#20bd5a] text-white px-4 py-3 rounded-full border border-white hover:scale-105 active:scale-95 transition-all duration-200 group"
+       class="fixed bottom-4 start-4 lg:bottom-6 lg:start-6 z-40 flex items-center gap-2 bg-[#25D366] hover:bg-[#20bd5a] text-white p-3 lg:px-4 lg:py-2.5 rounded-full border border-white hover:scale-105 active:scale-95 transition-all duration-200 group"
        aria-label="WhatsApp Contact">
-        <span class="relative flex h-2.5 w-2.5">
+        <span class="hidden lg:inline-flex relative h-2 w-2">
             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-white"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
         </span>
         <svg class="w-5 h-5 fill-current flex-shrink-0" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
-        <span class="text-xs sm:text-sm font-extrabold hidden sm:inline-block">{{ __('landing.whatsapp_contact') }}</span>
+        <span class="text-xs font-extrabold hidden lg:inline-block">{{ __('landing.whatsapp_contact') }}</span>
     </a>
 
     <!-- Download Modal (Flat, Clean, Zero Shadow) -->
