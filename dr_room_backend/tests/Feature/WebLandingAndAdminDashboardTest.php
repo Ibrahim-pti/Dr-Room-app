@@ -82,7 +82,6 @@ class WebLandingAndAdminDashboardTest extends TestCase
             'ckb' => [
                 'ستافی گەڕۆک',
                 'دەروازەی ناوەندەکان',
-                'داشبۆردی بەڕێوەبەران',
                 'ناوەندە تەندروستییەکان',
                 '3 ناوەند',
                 'پەرستار کاروان',
@@ -92,7 +91,6 @@ class WebLandingAndAdminDashboardTest extends TestCase
             'kmr' => [
                 'ستافێ گەڕۆک',
                 'دەروازەیێ ناڤەندان',
-                'داشبۆردێ ڕێڤەبەران',
                 'ناڤەندێن تەندروستی',
                 '3 ناڤەند',
                 'کلینیکا ڕووناکی',
@@ -100,7 +98,6 @@ class WebLandingAndAdminDashboardTest extends TestCase
             'ar' => [
                 'الكادر الجوال',
                 'بوابة المراكز',
-                'لوحة الإدارة',
                 'المراكز الصحية',
                 '3 مركز',
                 'الممرض كاروان',
@@ -110,7 +107,6 @@ class WebLandingAndAdminDashboardTest extends TestCase
             'en' => [
                 'Mobile Medical Staff',
                 'Centers Portal',
-                'Management Dashboard',
                 'Health Centers',
                 '3 Centers',
                 'Nurse Karwan',
@@ -119,10 +115,18 @@ class WebLandingAndAdminDashboardTest extends TestCase
             ],
         ];
 
+        $hiddenAdminLabels = [
+            'ckb' => 'داشبۆردی بەڕێوەبەران',
+            'kmr' => 'داشبۆردێ ڕێڤەبەران',
+            'ar' => 'لوحة الإدارة',
+            'en' => 'Management Dashboard',
+        ];
+
         foreach ($expectations as $locale => $terms) {
             $res = $this->get("/{$locale}");
             $res->assertOk();
-            $res->assertSee('/admin', false);
+            $res->assertDontSee('href="/admin"', false);
+            $res->assertDontSee($hiddenAdminLabels[$locale], false);
             $res->assertDontSee('Pending Clinic Hidden', false);
             foreach ($terms as $term) {
                 $res->assertSee($term, false);

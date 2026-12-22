@@ -203,11 +203,18 @@
             0% { transform: translateX(0); }
             100% { transform: translateX(-50%); }
         }
+        .marquee-viewport {
+            -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 3.5%, #000 96.5%, transparent 100%);
+            mask-image: linear-gradient(to right, transparent 0%, #000 3.5%, #000 96.5%, transparent 100%);
+        }
         .marquee-track {
             display: flex;
             width: max-content;
-            gap: 1rem;
-            animation: marquee-scroll 32s linear infinite;
+            animation: marquee-scroll 110s linear infinite;
+            will-change: transform;
+        }
+        .marquee-track--slow {
+            animation-duration: 125s;
         }
         .marquee-track:hover {
             animation-play-state: paused;
@@ -257,12 +264,6 @@
                         <span>{{ __('landing.delivery_short') }}</span>
                     </a>
 
-                    <!-- Management Dashboard (Admin Panel Mirror) -->
-                    <a href="/admin" class="inline-flex items-center gap-1.5 text-indigo-700 hover:text-indigo-800 font-bold text-xs px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100/80 border border-indigo-200 hover:border-indigo-300 transition whitespace-nowrap group">
-                        <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
-                        <span>{{ __('landing.admin_dashboard_short') }}</span>
-                    </a>
-
                     <!-- Language Switcher -->
                     <div class="relative" x-data="{ langOpen: false }">
                         <button @click="langOpen = !langOpen" @click.away="langOpen = false" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs transition border border-slate-200 focus:outline-none">
@@ -300,13 +301,10 @@
 
                 <!-- Mobile Menu Button -->
                 <div class="xl:hidden flex items-center gap-1.5">
-                    <a href="/admin" class="sm:hidden text-[10.5px] font-bold text-indigo-700 bg-indigo-50 px-2 py-1.5 rounded-lg border border-indigo-200 flex items-center gap-1 whitespace-nowrap">
-                        <span>{{ __('landing.admin_dashboard_short') }}</span>
-                    </a>
-                    <a href="/delivery/{{ app()->getLocale() }}" class="sm:hidden text-[10.5px] font-bold text-emerald-700 bg-emerald-50 px-2 py-1.5 rounded-lg border border-emerald-200 flex items-center gap-1 whitespace-nowrap">
+                    <a href="/delivery/{{ app()->getLocale() }}" class="sm:hidden text-[10.5px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-200 flex items-center gap-1 whitespace-nowrap">
                         <span>{{ __('landing.delivery_short') }}</span>
                     </a>
-                    <a href="/staff" class="sm:hidden text-[10.5px] font-bold text-blue-600 bg-blue-50 px-2 py-1.5 rounded-lg border border-blue-200 flex items-center gap-1 whitespace-nowrap">
+                    <a href="/staff" class="sm:hidden text-[10.5px] font-bold text-blue-600 bg-blue-50 px-2.5 py-1.5 rounded-lg border border-blue-200 flex items-center gap-1 whitespace-nowrap">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                         <span>{{ __('landing.staff_short') }}</span>
                     </a>
@@ -328,10 +326,6 @@
                 <a href="#app-screens" @click="mobileMenuOpen = false" class="block px-4 py-2.5 text-slate-700 hover:bg-slate-50 font-bold rounded-xl text-sm">{{ __('landing.features') }}</a>
                 <a href="#why-us" @click="mobileMenuOpen = false" class="block px-4 py-2.5 text-slate-700 hover:bg-slate-50 font-bold rounded-xl text-sm">{{ __('landing.about_tag') }}</a>
                 <a href="#faq" @click="mobileMenuOpen = false" class="block px-4 py-2.5 text-slate-700 hover:bg-slate-50 font-bold rounded-xl text-sm">{{ __('landing.faq') }}</a>
-                <a href="/admin" class="block px-4 py-2.5 text-indigo-700 font-extrabold bg-indigo-50 rounded-xl text-sm border border-indigo-200 flex items-center justify-between">
-                    <span>{{ __('landing.admin_dashboard_short') }}</span>
-                    <span class="text-xs bg-indigo-600 text-white px-2 py-0.5 rounded-md">{{ __('landing.login') }}</span>
-                </a>
                 <a href="/staff" class="block px-4 py-2.5 text-blue-700 font-extrabold bg-blue-50 rounded-xl text-sm border border-blue-200 flex items-center justify-between">
                     <span>{{ __('landing.staff_portal') }}</span>
                     <span class="text-xs bg-blue-600 text-white px-2 py-0.5 rounded-md">{{ __('landing.login') }}</span>
@@ -355,97 +349,113 @@
         </div>
     </nav>
 
-    @if($showLabsTicker)
-    <!-- Top Registered Labs Live Ticker (Flat, Crisp Border, Seamless Scrolling) -->
-    <section class="mt-20 py-3.5 bg-slate-50 border-b border-slate-200 relative z-20 overflow-hidden">
-        <div class="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 mb-2.5">
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <span class="relative flex h-2.5 w-2.5">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                    </span>
-                    <h3 class="text-xs sm:text-sm font-black text-slate-800 leading-normal">
-                        {{ __('landing.registered_labs') }}
-                    </h3>
-                    <span class="text-[11px] font-extrabold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                        {{ $approvedLabs->count() }} {{ __('landing.labs_count') }}
-                    </span>
+    @if($showLabsTicker || $showHealthCentersTicker)
+    <div class="mt-20 bg-gradient-to-b from-slate-50/95 via-white to-blue-50/35 border-b border-slate-200/80 relative z-20 overflow-hidden">
+        @if($showLabsTicker)
+        <!-- Top Registered Labs Live Ticker -->
+        <section class="py-4">
+            <div class="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 mb-3">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-7 h-7 rounded-xl bg-emerald-50 border border-emerald-200/90 flex items-center justify-center text-emerald-600 flex-shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                        </span>
+                        <h3 class="text-xs sm:text-sm font-black text-slate-800 leading-normal">
+                            {{ __('landing.registered_labs') }}
+                        </h3>
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200/90">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                            {{ $approvedLabs->count() }} {{ __('landing.labs_count') }}
+                        </span>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <div class="w-full overflow-hidden select-none" dir="ltr">
-            <div class="marquee-track py-1">
-                @for($loopIndex = 0; $loopIndex < 4; $loopIndex++)
-                    <div class="flex items-center gap-3.5 flex-shrink-0">
-                        @foreach($approvedLabs as $labUser)
-                            <div dir="{{ in_array(app()->getLocale(), ['ar', 'ckb', 'kmr']) ? 'rtl' : 'ltr' }}" class="inline-flex items-center gap-3 px-3.5 py-2 bg-white rounded-2xl border border-slate-200 hover:border-blue-500 transition-colors whitespace-nowrap flex-shrink-0 cursor-pointer">
-                                <img src="{{ $resolveLabIcon($labUser) }}" 
-                                     alt="{{ $resolveLabName($labUser) }}" 
-                                     class="w-8 h-8 rounded-xl object-cover border border-slate-100 p-0.5 bg-slate-50 flex-shrink-0"
-                                     onerror="this.onerror=null; this.src='{{ asset('images/logo.png') }}';">
-                                <span class="text-xs font-black text-slate-800 hover:text-blue-600 transition-colors">
-                                    {{ $resolveLabName($labUser) }}
-                                </span>
-                                <span class="text-[10px] bg-blue-50 text-blue-600 font-bold px-1.5 py-0.5 rounded-md border border-blue-100">
-                                    {{ __('landing.verified_badge') }}
-                                </span>
-                            </div>
-                        @endforeach
-                    </div>
-                @endfor
-            </div>
-        </div>
-    </section>
-    @endif
-
-    @if($showHealthCentersTicker)
-    <!-- Registered Health Centers Live Ticker (Nurses, Clinics & Hospitals) -->
-    <section class="{{ $showLabsTicker ? 'mt-0' : 'mt-20' }} py-3.5 bg-blue-50/40 border-b border-slate-200 relative z-20 overflow-hidden">
-        <div class="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 mb-2.5">
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <span class="relative flex h-2.5 w-2.5">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-600"></span>
-                    </span>
-                    <h3 class="text-xs sm:text-sm font-black text-slate-800 leading-normal">
-                        {{ __('landing.registered_health_centers') }}
-                    </h3>
-                    <span class="text-[11px] font-extrabold text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-full border border-blue-200">
-                        {{ $approvedHealthCenters->count() }} {{ __('landing.centers_count') }}
-                    </span>
+            <div class="w-full overflow-hidden select-none marquee-viewport" dir="ltr">
+                <div class="marquee-track py-1">
+                    @for($loopIndex = 0; $loopIndex < 4; $loopIndex++)
+                        <div class="flex items-center gap-3.5 pr-3.5 flex-shrink-0">
+                            @foreach($approvedLabs as $labUser)
+                                <div dir="{{ in_array(app()->getLocale(), ['ar', 'ckb', 'kmr']) ? 'rtl' : 'ltr' }}" class="group inline-flex items-center gap-3 px-4 py-2.5 bg-white rounded-2xl border border-slate-200/90 hover:border-emerald-400 hover:bg-emerald-50/20 transition-all duration-300 whitespace-nowrap flex-shrink-0">
+                                    <div class="relative flex-shrink-0">
+                                        <img src="{{ $resolveLabIcon($labUser) }}"
+                                             alt="{{ $resolveLabName($labUser) }}"
+                                             class="w-10 h-10 rounded-xl object-cover border border-slate-200/80 p-0.5 bg-slate-50"
+                                             onerror="this.onerror=null; this.src='{{ asset('images/logo.png') }}';">
+                                        <span class="absolute -bottom-0.5 -end-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white"></span>
+                                    </div>
+                                    <div class="flex flex-col items-start gap-1">
+                                        <span class="text-xs sm:text-[13px] font-black text-slate-900 group-hover:text-emerald-700 transition-colors leading-tight">
+                                            {{ $resolveLabName($labUser) }}
+                                        </span>
+                                        <span class="inline-flex items-center gap-1 text-[10px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-200/80">
+                                            {{ __('landing.verified_badge') }}
+                                        </span>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endfor
                 </div>
             </div>
-        </div>
+        </section>
+        @endif
 
-        <div class="w-full overflow-hidden select-none" dir="ltr">
-            <div class="marquee-track py-1">
-                @for($loopIndex = 0; $loopIndex < 4; $loopIndex++)
-                    <div class="flex items-center gap-3.5 flex-shrink-0">
-                        @foreach($approvedHealthCenters as $hcUser)
-                            <div dir="{{ in_array(app()->getLocale(), ['ar', 'ckb', 'kmr']) ? 'rtl' : 'ltr' }}" class="inline-flex items-center gap-3 px-3.5 py-2 bg-white rounded-2xl border border-slate-200 hover:border-blue-500 transition-colors whitespace-nowrap flex-shrink-0 cursor-pointer">
-                                <img src="{{ $resolveHealthCenterIcon($hcUser) }}" 
-                                     alt="{{ $resolveLabName($hcUser) }}" 
-                                     class="w-8 h-8 rounded-xl object-cover border border-slate-100 p-0.5 bg-slate-50 flex-shrink-0"
-                                     onerror="this.onerror=null; this.src='{{ asset('images/logo.png') }}';">
-                                <span class="text-xs font-black text-slate-800 hover:text-blue-600 transition-colors">
-                                    {{ $resolveLabName($hcUser) }}
-                                </span>
-                                <span class="text-[10px] bg-sky-50 text-sky-700 font-bold px-2 py-0.5 rounded-md border border-sky-200">
-                                    {{ $resolveHealthCenterType($hcUser) }}
-                                </span>
-                                <span class="text-[10px] bg-blue-50 text-blue-600 font-bold px-1.5 py-0.5 rounded-md border border-blue-100">
-                                    {{ __('landing.verified_badge') }}
-                                </span>
-                            </div>
-                        @endforeach
+        @if($showHealthCentersTicker)
+        <!-- Registered Health Centers Live Ticker (Nurses, Clinics & Hospitals) -->
+        <section class="py-4 {{ $showLabsTicker ? 'border-t border-slate-200/70' : '' }}">
+            <div class="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 mb-3">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-7 h-7 rounded-xl bg-blue-50 border border-blue-200/90 flex items-center justify-center text-[#1e60eb] flex-shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+                        </span>
+                        <h3 class="text-xs sm:text-sm font-black text-slate-800 leading-normal">
+                            {{ __('landing.registered_health_centers') }}
+                        </h3>
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200/90">
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+                            {{ $approvedHealthCenters->count() }} {{ __('landing.centers_count') }}
+                        </span>
                     </div>
-                @endfor
+                </div>
             </div>
-        </div>
-    </section>
+
+            <div class="w-full overflow-hidden select-none marquee-viewport" dir="ltr">
+                <div class="marquee-track marquee-track--slow py-1">
+                    @for($loopIndex = 0; $loopIndex < 4; $loopIndex++)
+                        <div class="flex items-center gap-3.5 pr-3.5 flex-shrink-0">
+                            @foreach($approvedHealthCenters as $hcUser)
+                                <div dir="{{ in_array(app()->getLocale(), ['ar', 'ckb', 'kmr']) ? 'rtl' : 'ltr' }}" class="group inline-flex items-center gap-3 px-4 py-2.5 bg-white rounded-2xl border border-slate-200/90 hover:border-blue-400 hover:bg-blue-50/20 transition-all duration-300 whitespace-nowrap flex-shrink-0">
+                                    <div class="relative flex-shrink-0">
+                                        <img src="{{ $resolveHealthCenterIcon($hcUser) }}"
+                                             alt="{{ $resolveLabName($hcUser) }}"
+                                             class="w-10 h-10 rounded-xl object-cover border border-slate-200/80 p-0.5 bg-slate-50"
+                                             onerror="this.onerror=null; this.src='{{ asset('images/logo.png') }}';">
+                                        <span class="absolute -bottom-0.5 -end-0.5 w-3 h-3 rounded-full bg-blue-600 border-2 border-white"></span>
+                                    </div>
+                                    <div class="flex flex-col items-start gap-1">
+                                        <span class="text-xs sm:text-[13px] font-black text-slate-900 group-hover:text-blue-700 transition-colors leading-tight">
+                                            {{ $resolveLabName($hcUser) }}
+                                        </span>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="text-[10px] bg-sky-50 text-sky-700 font-bold px-2 py-0.5 rounded-full border border-sky-200/80">
+                                                {{ $resolveHealthCenterType($hcUser) }}
+                                            </span>
+                                            <span class="text-[10px] bg-blue-50 text-blue-600 font-bold px-2 py-0.5 rounded-full border border-blue-200/80">
+                                                {{ __('landing.verified_badge') }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endfor
+                </div>
+            </div>
+        </section>
+        @endif
+    </div>
     @endif
 
     <!-- Hero Section (Matches App's Crisp Aesthetic, Live Mobile Mockup, Zero Shadows) -->
