@@ -96,6 +96,13 @@ class PatientEmrController extends Controller
                     || \App\Models\LabResult::where('lab_id', $viewer->id)
                         ->where('patient_id', $id)
                         ->exists();
+            } elseif ($viewer->role === 'driver') {
+                $hasCareRelationship = \App\Models\Order::where(function ($q) use ($viewer) {
+                    $q->where('assigned_driver_id', $viewer->id)
+                        ->orWhere('assigned_nurse_id', $viewer->id);
+                })
+                    ->where('patient_id', $id)
+                    ->exists();
             }
         }
 

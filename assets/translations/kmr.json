@@ -2035,5 +2035,14 @@
   "leave_unpaid_badge": "بێ مووچە (بڕین)",
   "admin_hr_absence_deduction_label": "بڕینا غیاب و مۆلەتێ",
   "admin_hr_add_deduction_btn": "- بڕینا غیابێ",
-  "admin_hr_absence_days_unit": "ڕۆژ"
+  "admin_hr_absence_days_unit": "ڕۆژ",
+  "driver_patient_emr_btn": "دۆسیا ساخلەمیا نەخۆشی",
+  "driver_write_visit_report_btn": "نڤیسینا راپۆرتا پشتی سەرەدانێ",
+  "driver_edit_visit_report_btn": "گوهۆرینا راپۆرتێ",
+  "driver_patient_emr_blood_prefix": "گرۆپێ خوینێ",
+  "driver_patient_emr_allergies_prefix": "هەستیاری",
+  "driver_patient_emr_chronic_prefix": "نەخۆشیا درێژخایەن",
+  "visit_report_submit_save_btn": "پاشکەفتکرنا راپۆرتا پشتی سەرەدانێ",
+  "driver_patient_emr_summary_title": "دۆسیا ساخلەمی و پێشینەیا نەخۆشی",
+  "driver_visit_report_inline_title": "راپۆرتا نەخۆشی پشتی سەرەدانێ"
 }

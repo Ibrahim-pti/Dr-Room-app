@@ -5,8 +5,10 @@ import 'package:dr_room/core/providers/order_provider.dart';
 import 'package:dr_room/core/utils/ckb_localizations.dart';
 import 'package:dr_room/core/utils/image_compress_helper.dart';
 import 'package:dr_room/features/admin/admin_visit_reports_screen.dart';
+import 'package:dr_room/features/driver/driver_order_clinical_card.dart';
 import 'package:dr_room/features/driver/visit_report_form_sheet.dart';
 import 'package:dr_room/features/orders/widgets/visit_report_summary_card.dart';
+import 'package:dr_room/features/records/patient_emr_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,7 +53,11 @@ void main() {
       'visit_report_status_partial',
       'visit_report_status_not_completed',
       'visit_report_submit_complete_btn',
+      'visit_report_submit_save_btn',
       'visit_report_badge_ready',
+      'driver_patient_emr_btn',
+      'driver_write_visit_report_btn',
+      'driver_edit_visit_report_btn',
     ]) {
       expect(baseKeys.contains(key), isTrue);
     }
@@ -215,5 +221,130 @@ void main() {
         expect(deco.boxShadow == null || deco.boxShadow!.isEmpty, isTrue);
       }
     }
+  });
+
+  testWidgets(
+      'DriverOrderClinicalActionsCard shows EMR + Write Report on completed order #33 without report, opens read-only EMR, and renders inline report preview',
+      (tester) async {
+    final completedOrderNoReport = <String, dynamic>{
+      'id': 33,
+      'patient_id': 77,
+      'status': 'completed',
+      'delivery_status': 'delivered',
+      'is_nursing': true,
+      'service_type': 'Nursing Services',
+      'patient': {'name': 'aras muhama'},
+      'patient_emr': {
+        'blood_type': 'O+',
+        'allergies': ['Penicillin'],
+        'chronic_diseases': ['Hypertension'],
+        'current_medications': ['Amlodipine 5mg'],
+        'past_surgeries': const [],
+        'emergency_notes': 'Monitor BP before injection',
+      },
+      'visit_report': null,
+      'items': [
+        {'name': 'پاکێجی چاودێری پاش نەشتەرگەری', 'quantity': 1, 'price': 90000},
+      ],
+    };
+
+    await tester.pumpWidget(
+      _wrap(
+        SingleChildScrollView(
+          child: DriverOrderClinicalActionsCard(
+            order: completedOrderNoReport,
+            onReportSaved: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('O+'), findsOneWidget);
+    expect(find.text('driver_patient_emr_btn'), findsOneWidget);
+    expect(find.text('driver_write_visit_report_btn'), findsOneWidget);
+
+    for (final c in tester.widgetList<Container>(find.byType(Container))) {
+      final deco = c.decoration;
+      if (deco is BoxDecoration) {
+        expect(deco.boxShadow == null || deco.boxShadow!.isEmpty, isTrue);
+      }
+    }
+
+    // Tap Patient Health File button -> opens read-only PatientEmrScreen populated from initialEmr
+    await tester.tap(find.text('driver_patient_emr_btn'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PatientEmrScreen), findsOneWidget);
+    expect(find.text('Monitor BP before injection'), findsOneWidget);
+
+    Navigator.of(tester.element(find.byType(PatientEmrScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(PatientEmrScreen), findsNothing);
+
+    // Now verify card state when a visit report already exists
+    final orderWithReport = Map<String, dynamic>.from(completedOrderNoReport)
+      ..['visit_report'] = {
+        'id': 9,
+        'order_id': 33,
+        'order_number': '#33',
+        'staff_name': 'karwan muhamad',
+        'patient_name': 'aras muhama',
+        'blood_pressure': '120/80 mmHg',
+        'heart_rate': 76,
+        'temperature': 36.7,
+        'oxygen_saturation': 98,
+        'service_performed': 'پاکێجی چاودێری پاش نەشتەرگەری',
+        'execution_status': 'success',
+        'status_label': 'بە سەرکەوتوویی و بێ کێشە تەواو بوو',
+        'nurse_notes': 'دۆخی جێگیرە',
+        'attachment_urls': const [],
+      };
+
+    await tester.pumpWidget(
+      _wrap(
+        SingleChildScrollView(
+          child: DriverOrderClinicalActionsCard(
+            order: orderWithReport,
+            onReportSaved: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('BP 120/80 mmHg'), findsOneWidget);
+    expect(find.text('HR 76'), findsOneWidget);
+    expect(find.text('visit_report_view_btn'), findsOneWidget);
+    expect(find.text('driver_edit_visit_report_btn'), findsOneWidget);
+  });
+
+  testWidgets('VisitReportFormSheet pre-fills initialReport when completeOrder is false',
+      (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        VisitReportFormSheet(
+          completeOrder: false,
+          initialReport: const {
+            'blood_pressure': '118/78 mmHg',
+            'heart_rate': 72,
+            'service_performed': 'پاکێجی چاودێری پاش نەشتەرگەری',
+            'execution_status': 'partial',
+            'nurse_notes': 'تێبینی پێشتر',
+          },
+          order: const {
+            'id': 33,
+            'service_type': 'Nursing Services',
+            'patient': {'name': 'aras muhama'},
+            'items': [],
+          },
+          onSubmitted: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('118/78 mmHg'), findsOneWidget);
+    expect(find.text('تێبینی پێشتر'), findsOneWidget);
+    expect(find.text('visit_report_submit_save_btn'), findsOneWidget);
   });
 }

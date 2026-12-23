@@ -137,4 +137,92 @@ class VisitReportTest extends TestCase
             ->assertOk()
             ->assertJsonPath('total_visit_reports', 1);
     }
+
+    public function test_assigned_driver_can_access_patient_emr_and_add_visit_report_on_completed_order(): void
+    {
+        $nurse = $this->createUser('driver', 'Karwan Nurse', '07502332020');
+        $otherDriver = $this->createUser('driver', 'Unassigned Driver', '07509990001');
+        $patient = $this->createUser('patient', 'Aras Muhama', '07508887766');
+
+        $driverProfile = Driver::create([
+            'user_id' => $nurse->id,
+            'city' => 'هەولێر',
+            'vehicle_type' => 'car',
+            'service_scope' => 'nursing',
+            'duty_status' => 'offline',
+            'applicant_role' => 'mobile_nurse',
+            'completed_deliveries' => 1,
+        ]);
+
+        \App\Models\PatientEmrRecord::create([
+            'patient_id' => $patient->id,
+            'blood_type' => 'O+',
+            'height_cm' => 176,
+            'weight_kg' => 78,
+            'chronic_diseases' => ['Hypertension'],
+            'allergies' => ['Penicillin'],
+            'current_medications' => ['Amlodipine 5mg'],
+            'past_surgeries' => ['Appendectomy'],
+            'emergency_notes' => 'Allergic to penicillin antibiotics',
+        ]);
+
+        $completedOrder = Order::create([
+            'patient_id' => $patient->id,
+            'service_type' => 'Nursing Services',
+            'subtotal' => 90000,
+            'extra_fee' => 2500,
+            'total_price' => 90000,
+            'payment_method' => 'cash',
+            'status' => 'completed',
+            'delivery_status' => 'delivered',
+            'assigned_driver_id' => $nurse->id,
+            'assigned_nurse_id' => $nurse->id,
+            'driver_delivered_at' => now(),
+            'patient_details' => ['name' => 'aras muhama', 'phone' => '07508887766'],
+        ]);
+
+        // Dashboard includes patient_id and patient_emr summary on completed orders
+        $this->actingAs($nurse)->getJson('/api/driver/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.completed_orders.0.id', $completedOrder->id)
+            ->assertJsonPath('data.completed_orders.0.patient_id', $patient->id)
+            ->assertJsonPath('data.completed_orders.0.patient_emr.blood_type', 'O+')
+            ->assertJsonPath('data.completed_orders.0.patient_emr.allergies.0', 'Penicillin');
+
+        // Assigned driver can open full Patient EMR endpoint; unrelated driver gets 403
+        $this->actingAs($nurse)->getJson("/api/patients/{$patient->id}/emr")
+            ->assertOk()
+            ->assertJsonPath('data.emr.blood_type', 'O+')
+            ->assertJsonPath('data.emr.emergency_notes', 'Allergic to penicillin antibiotics');
+
+        $this->actingAs($otherDriver)->getJson("/api/patients/{$patient->id}/emr")
+            ->assertForbidden();
+
+        // Driver can write a post-visit report on an already-completed order without re-incrementing deliveries
+        $this->actingAs($nurse)->postJson("/api/driver/orders/{$completedOrder->id}/visit-report", [
+            'blood_pressure' => '118/76 mmHg',
+            'heart_rate' => 74,
+            'service_performed' => 'پاکێجی چاودێری پاش نەشتەرگەری',
+            'execution_status' => 'success',
+            'nurse_notes' => 'نەخۆش هەستیاری بە پێنسیلین هەیە و برینەکە پاککرایەوە.',
+            'complete_order' => 0,
+        ])->assertCreated()
+            ->assertJsonPath('data.order_id', $completedOrder->id)
+            ->assertJsonPath('data.blood_pressure', '118/76 mmHg');
+
+        $driverProfile->refresh();
+        $this->assertSame(1, (int) $driverProfile->completed_deliveries);
+
+        // Editing the same report updates cleanly
+        $this->actingAs($nurse)->postJson("/api/driver/orders/{$completedOrder->id}/visit-report", [
+            'blood_pressure' => '120/80 mmHg',
+            'service_performed' => 'پاکێجی چاودێری پاش نەشتەرگەری',
+            'execution_status' => 'success',
+            'nurse_notes' => 'دواتر چاودێری کرایەوە.',
+            'complete_order' => 0,
+        ])->assertCreated()
+            ->assertJsonPath('data.blood_pressure', '120/80 mmHg');
+
+        $this->assertSame(1, \App\Models\VisitReport::where('order_id', $completedOrder->id)->count());
+    }
 }

@@ -2035,5 +2035,14 @@
   "leave_unpaid_badge": "بێ مووچە (لێبڕین)",
   "admin_hr_absence_deduction_label": "لێبڕینی غیاب و مۆڵەت",
   "admin_hr_add_deduction_btn": "- لێبڕینی غیاب",
-  "admin_hr_absence_days_unit": "ڕۆژ"
+  "admin_hr_absence_days_unit": "ڕۆژ",
+  "driver_patient_emr_btn": "دۆسیەی تەندروستی نەخۆش",
+  "driver_write_visit_report_btn": "نووسینی ڕاپۆرتی دوای سەردان",
+  "driver_edit_visit_report_btn": "دەستکاری ڕاپۆرت",
+  "driver_patient_emr_blood_prefix": "گرووپی خوێن",
+  "driver_patient_emr_allergies_prefix": "هەستیاری",
+  "driver_patient_emr_chronic_prefix": "نەخۆشی درێژخایەن",
+  "visit_report_submit_save_btn": "پاشەکەوتکردنی ڕاپۆرتی دوای سەردان",
+  "driver_patient_emr_summary_title": "دۆسیەی تەندروستی و پاشخانی نەخۆش",
+  "driver_visit_report_inline_title": "ڕاپۆرتی نەخۆش دوای سەردان"
 }

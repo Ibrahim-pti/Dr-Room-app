@@ -24,6 +24,7 @@ import '../../core/utils/time_format_utils.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 import '../../main.dart';
 import '../orders/widgets/visit_report_summary_card.dart';
+import 'driver_order_clinical_card.dart';
 import 'visit_report_form_sheet.dart';
 
 class DriverDashboardShell extends StatefulWidget {
@@ -2244,55 +2245,17 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
             ),
           ],
 
-          if (order['visit_report'] is Map) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  final vr = Map<String, dynamic>.from(
-                    order['visit_report'] as Map,
-                  );
-                  showAppModalBottomSheet<void>(
-                    context: context,
-                    builder: (_) => AppBottomSheetContainer(
-                      backgroundColor: AppColors.getSurface(context),
-                      horizontalPadding: 16,
-                      topPadding: 12,
-                      extraBottomPadding: 20,
-                      topRadius: 24,
-                      showDragHandle: true,
-                      child: SingleChildScrollView(
-                        child: VisitReportSummaryCard(
-                          report: vr,
-                          showStaffHeader: true,
-                          showPatientName: true,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-                icon: const Icon(Iconsax.clipboard_text, size: 17),
-                label: Text(
-                  'visit_report_view_btn'.tr(),
-                  style: const TextStyle(
-                    fontFamily: 'Rabar',
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0EA5E9),
-                  side: BorderSide(
-                    color: const Color(0xFF0EA5E9).withValues(alpha: 0.45),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          DriverOrderClinicalActionsCard(
+            order: Map<String, dynamic>.from(order as Map),
+            isPool: isPool,
+            isBusy: isBusy,
+            onReportSaved: () {
+              if (mounted) {
+                _toast('visit_report_saved_ok'.tr());
+                _loadDashboard(silent: false);
+              }
+            },
+          ),
 
           if (orderStatus != 'completed' && orderStatus != 'cancelled') ...[
             if (isNursing) ...[

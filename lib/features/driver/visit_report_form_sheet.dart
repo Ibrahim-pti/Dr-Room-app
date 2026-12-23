@@ -14,23 +14,31 @@ import '../../core/widgets/app_bottom_sheet.dart';
 class VisitReportFormSheet extends StatefulWidget {
   final Map<String, dynamic> order;
   final VoidCallback onSubmitted;
+  final bool completeOrder;
+  final Map<String, dynamic>? initialReport;
 
   const VisitReportFormSheet({
     super.key,
     required this.order,
     required this.onSubmitted,
+    this.completeOrder = true,
+    this.initialReport,
   });
 
   static Future<bool> show(
     BuildContext context, {
     required Map<String, dynamic> order,
     required VoidCallback onSubmitted,
+    bool completeOrder = true,
+    Map<String, dynamic>? initialReport,
   }) async {
     final result = await showAppModalBottomSheet<bool>(
       context: context,
       builder: (_) => VisitReportFormSheet(
         order: order,
         onSubmitted: onSubmitted,
+        completeOrder: completeOrder,
+        initialReport: initialReport,
       ),
     );
     return result == true;
@@ -64,13 +72,36 @@ class _VisitReportFormSheetState extends State<VisitReportFormSheet> {
         .map((it) => (it['name'] ?? '').toString().trim())
         .where((s) => s.isNotEmpty)
         .toList();
-    final autoService = items.isNotEmpty
-        ? items.join('، ')
-        : (widget.order['service_type_label'] ??
-                widget.order['service_type'] ??
-                '')
-            .toString();
+    final r = widget.initialReport;
+    final initialService = (r?['service_performed'] ?? '').toString().trim();
+    final autoService = initialService.isNotEmpty
+        ? initialService
+        : (items.isNotEmpty
+              ? items.join('، ')
+              : (widget.order['service_type_label'] ??
+                      widget.order['service_type'] ??
+                      '')
+                  .toString());
     _serviceCtrl = TextEditingController(text: autoService);
+    if (r != null) {
+      _bpCtrl.text = (r['blood_pressure'] ?? '').toString();
+      _hrCtrl.text = r['heart_rate'] != null ? r['heart_rate'].toString() : '';
+      _tempCtrl.text =
+          r['temperature'] != null ? r['temperature'].toString() : '';
+      _spo2Ctrl.text = r['oxygen_saturation'] != null
+          ? r['oxygen_saturation'].toString()
+          : '';
+      _glucoseCtrl.text =
+          r['blood_glucose'] != null ? r['blood_glucose'].toString() : '';
+      final status = (r['execution_status'] ?? '').toString();
+      if (status == 'success' ||
+          status == 'partial' ||
+          status == 'not_completed') {
+        _executionStatus = status;
+      }
+      _failureReasonCtrl.text = (r['failure_reason'] ?? '').toString();
+      _notesCtrl.text = (r['nurse_notes'] ?? '').toString();
+    }
   }
 
   @override
@@ -120,7 +151,7 @@ class _VisitReportFormSheetState extends State<VisitReportFormSheet> {
     final fields = <String, String>{
       'service_performed': service,
       'execution_status': _executionStatus,
-      'complete_order': '1',
+      'complete_order': widget.completeOrder ? '1' : '0',
       if (_bpCtrl.text.trim().isNotEmpty) 'blood_pressure': _bpCtrl.text.trim(),
       if (_hrCtrl.text.trim().isNotEmpty) 'heart_rate': _hrCtrl.text.trim(),
       if (_tempCtrl.text.trim().isNotEmpty) 'temperature': _tempCtrl.text.trim(),
@@ -552,7 +583,10 @@ class _VisitReportFormSheetState extends State<VisitReportFormSheet> {
                       )
                     : const Icon(Icons.check_circle_rounded, size: 18),
                 label: Text(
-                  'visit_report_submit_complete_btn'.tr(),
+                  (widget.completeOrder
+                          ? 'visit_report_submit_complete_btn'
+                          : 'visit_report_submit_save_btn')
+                      .tr(),
                   style: const TextStyle(
                     fontFamily: 'Rabar',
                     fontSize: 13.5,

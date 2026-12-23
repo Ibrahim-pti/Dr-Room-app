@@ -24,7 +24,7 @@ class DriverController extends Controller
         $user = $request->user() ?: Auth::user();
         $driver = Driver::firstOrCreate(['user_id' => $user->id]);
 
-        $withRelations = ['items', 'patient', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedNurse.nurse', 'staffReplyAuthor', 'visitReport'];
+        $withRelations = ['items', 'patient.emrRecord', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedNurse.nurse', 'staffReplyAuthor', 'visitReport'];
 
         $activeOrders = Order::where('assigned_driver_id', $user->id)
             ->whereNotIn('status', ['completed', 'cancelled'])
@@ -433,7 +433,7 @@ class DriverController extends Controller
 
         return response()->json([
             'message' => 'داواکارییەکە بە سەرکەوتوویی وەرگیرا',
-            'order' => $this->formatDriverOrder($claimed->fresh(['items', 'patient', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedNurse.nurse', 'staffReplyAuthor']), $driver),
+            'order' => $this->formatDriverOrder($claimed->fresh(['items', 'patient.emrRecord', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedNurse.nurse', 'staffReplyAuthor', 'visitReport']), $driver),
         ]);
     }
 
@@ -529,7 +529,7 @@ class DriverController extends Controller
             ], 422);
         }
 
-        $freshOrder = $outcome->fresh(['items', 'patient', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedNurse.nurse', 'staffReplyAuthor']);
+        $freshOrder = $outcome->fresh(['items', 'patient.emrRecord', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedNurse.nurse', 'staffReplyAuthor', 'visitReport']);
         OrderNotificationService::notifyStaffReply($freshOrder, $replyText, $user);
 
         return response()->json([
@@ -635,7 +635,7 @@ class DriverController extends Controller
 
         return response()->json([
             'message' => 'دۆخی گەیاندن نوێکرایەوە',
-            'order' => $this->formatDriverOrder($order->fresh(['items', 'patient', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedNurse.nurse']), $driver),
+            'order' => $this->formatDriverOrder($order->fresh(['items', 'patient.emrRecord', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedNurse.nurse', 'staffReplyAuthor', 'visitReport']), $driver),
         ]);
     }
 
@@ -725,6 +725,7 @@ class DriverController extends Controller
             'delivered_month' => $effectiveDt?->format('Y-m'),
             'is_settled' => $viewerDriver ? $viewerDriver->isOrderSettled($order) : false,
             'created_at' => $order->created_at?->toIso8601String(),
+            'patient_id' => $order->patient_id,
             'pickup' => [
                 'name' => $pickupName,
                 'phone' => $pickupPhone,
@@ -745,6 +746,17 @@ class DriverController extends Controller
                 'lng' => $loc['lng'],
                 'notes' => $loc['notes'],
             ],
+            'patient_emr' => ($emr = $order->patient?->emrRecord) ? [
+                'blood_type' => $emr->blood_type,
+                'height_cm' => $emr->height_cm,
+                'weight_kg' => $emr->weight_kg,
+                'chronic_diseases' => $emr->chronic_diseases ?? [],
+                'allergies' => $emr->allergies ?? [],
+                'current_medications' => $emr->current_medications ?? [],
+                'past_surgeries' => $emr->past_surgeries ?? [],
+                'emergency_notes' => $emr->emergency_notes,
+                'updated_at' => $emr->updated_at?->toIso8601String(),
+            ] : null,
             'prescription_url' => $order->extractPrescriptionUrl(),
             'staff_reply' => filled($order->staff_reply) ? (string) $order->staff_reply : null,
             'staff_reply_at' => $order->staff_reply_at?->toIso8601String(),

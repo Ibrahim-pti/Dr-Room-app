@@ -273,7 +273,8 @@ class _PatientEmrScreenState extends State<PatientEmrScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final lang = context.locale.languageCode.toLowerCase();
+    final lang = (Localizations.maybeLocaleOf(context)?.languageCode ?? 'ckb')
+        .toLowerCase();
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(

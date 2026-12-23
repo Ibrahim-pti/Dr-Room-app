@@ -2035,5 +2035,14 @@
   "leave_unpaid_badge": "Unpaid Leave (Deducted)",
   "admin_hr_absence_deduction_label": "Absence & Unpaid Deduction",
   "admin_hr_add_deduction_btn": "- Absence Deduction",
-  "admin_hr_absence_days_unit": "days"
+  "admin_hr_absence_days_unit": "days",
+  "driver_patient_emr_btn": "Patient Health File",
+  "driver_write_visit_report_btn": "Write Post-Visit Report",
+  "driver_edit_visit_report_btn": "Edit Report",
+  "driver_patient_emr_blood_prefix": "Blood Type",
+  "driver_patient_emr_allergies_prefix": "Allergies",
+  "driver_patient_emr_chronic_prefix": "Chronic",
+  "visit_report_submit_save_btn": "Save Post-Visit Report",
+  "driver_patient_emr_summary_title": "Patient Health File",
+  "driver_visit_report_inline_title": "Post-Visit Patient Report"
 }
