@@ -2044,5 +2044,10 @@
   "driver_patient_emr_chronic_prefix": "نەخۆشیا درێژخایەن",
   "visit_report_submit_save_btn": "پاشکەفتکرنا راپۆرتا پشتی سەرەدانێ",
   "driver_patient_emr_summary_title": "دۆسیا ساخلەمی و پێشینەیا نەخۆشی",
-  "driver_visit_report_inline_title": "راپۆرتا نەخۆشی پشتی سەرەدانێ"
+  "driver_visit_report_inline_title": "راپۆرتا نەخۆشی پشتی سەرەدانێ",
+  "admin_reviews_type_doctor": "دکتۆر",
+  "admin_reviews_type_pharmacy": "دەرمانخانە",
+  "feedback_menu_title": "هەلسەنگاندن و فیدباک (پێشنیار)",
+  "feedback_no_active_survey": "نها چ فۆرمەکا نوو یا فیدباکێ چالاک نینە یان تە بەرسڤ دایە",
+  "feedback_sign_in_required": "هیڤیدارین ل دەستپێکێ بچۆ ژۆرڤە بۆ فرێکرنا فیدباکێ"
 }

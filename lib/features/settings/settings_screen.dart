@@ -13,6 +13,7 @@ import '../../core/utils/api_client.dart';
 import 'personal_information_screen.dart';
 import 'help_support_screen.dart';
 import 'privacy_policy_screen.dart';
+import '../../core/services/feedback_survey_service.dart';
 import '../../core/services/store_review_service.dart';
 import '../../core/services/push_notification_service.dart';
 import '../admin/services/analytics_report_service.dart';
@@ -627,6 +628,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 builder: (context) => const PrivacyPolicyScreen(),
                               ),
                             );
+                          },
+                        ),
+                        _buildDivider(context),
+                        _buildListItem(
+                          context,
+                          icon: Iconsax.message_favorite,
+                          title: 'feedback_menu_title'.tr(),
+                          onTap: () {
+                            FeedbackSurveyService.openFromMenu(context);
                           },
                         ),
                         _buildDivider(context),

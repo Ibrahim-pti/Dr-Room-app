@@ -236,6 +236,9 @@ Route::prefix('pharmacy')->middleware(['auth', \App\Http\Middleware\IsPharmacy::
     
     // Notifications
     Route::get('/notifications', [\App\Http\Controllers\Web\PharmacyNotificationController::class, 'index'])->name('pharmacy.notifications.index');
+
+    // Reviews & Feedback
+    Route::get('/reviews', [\App\Http\Controllers\Web\PharmacyReviewController::class, 'index'])->name('pharmacy.reviews.index');
     
     // Profile
     Route::get('/profile', [\App\Http\Controllers\Web\PharmacyProfileController::class, 'index'])->name('pharmacy.profile.index');

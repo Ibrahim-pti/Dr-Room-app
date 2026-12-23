@@ -13,10 +13,21 @@ use Illuminate\Support\Facades\Auth;
 class NurseReviewController extends Controller
 {
     use UpsertsPatientReview;
-    /** Public list of reviews for one nurse, newest first. */
-    public function index($nurseId)
+
+    private function resolveNurse(Request $request, $nurseId): Nurse
     {
-        $nurse = Nurse::findOrFail($nurseId);
+        if ($request->filled('nurse_id')) {
+            return Nurse::findOrFail($request->query('nurse_id'));
+        }
+
+        return Nurse::find($nurseId)
+            ?? Nurse::where('user_id', $nurseId)->firstOrFail();
+    }
+
+    /** Public list of reviews for one nurse, newest first. */
+    public function index(Request $request, $nurseId)
+    {
+        $nurse = $this->resolveNurse($request, $nurseId);
 
         $reviews = $nurse->reviews()
             ->with('patient:id,name')
@@ -50,7 +61,7 @@ class NurseReviewController extends Controller
      */
     public function store(Request $request, $nurseId)
     {
-        $nurse = Nurse::findOrFail($nurseId);
+        $nurse = $this->resolveNurse($request, $nurseId);
 
         $data = $request->validate([
             'rating'  => 'required|integer|min:1|max:5',

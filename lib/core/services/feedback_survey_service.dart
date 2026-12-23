@@ -75,6 +75,80 @@ class FeedbackSurveyService {
       _isDialogOpen = false;
     }
   }
+
+  /// Explicit trigger from Settings / Profile so users can always open and
+  /// answer the currently active admin Feedback Survey even if they dismissed
+  /// the home prompt earlier.
+  static Future<void> openFromMenu(BuildContext context) async {
+    if (_isDialogOpen) return;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('auth_token');
+      if (token == null || token.isEmpty) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('feedback_sign_in_required'.tr())),
+          );
+        }
+        return;
+      }
+
+      final res = await ApiClient.get('/feedback-surveys/active');
+      if (!context.mounted) return;
+
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        final rawSurvey = decoded is Map ? decoded['data'] : null;
+        if (rawSurvey is Map) {
+          final survey = Map<String, dynamic>.from(rawSurvey);
+          final int? surveyId = int.tryParse('${survey['id']}');
+          if (surveyId != null) {
+            _isDialogOpen = true;
+            try {
+              await showDialog<void>(
+                context: context,
+                barrierDismissible: true,
+                builder: (_) => _FeedbackSurveyDialog(
+                  survey: survey,
+                  surveyId: surveyId,
+                  onSubmitted: () async {
+                    final updated = List<String>.from(
+                      prefs.getStringList(_submittedStorageKey) ??
+                          const <String>[],
+                    );
+                    if (!updated.contains('$surveyId')) {
+                      updated.add('$surveyId');
+                      await prefs.setStringList(_submittedStorageKey, updated);
+                    }
+                  },
+                  onDismissedForSession: () {},
+                ),
+              );
+            } finally {
+              _isDialogOpen = false;
+            }
+            return;
+          }
+        }
+      }
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text('feedback_no_active_survey'.tr()),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('error_occurred'.tr())),
+        );
+      }
+    }
+  }
 }
 
 class _FeedbackSurveyDialog extends StatefulWidget {

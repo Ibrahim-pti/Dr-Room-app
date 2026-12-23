@@ -34,6 +34,9 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
 
   List<Medication> _medications = [];
   List<Map<String, dynamic>> _reviews = [];
+  double? _liveRating;
+  int? _liveTotalReviews;
+  Map<String, dynamic> _reviewBreakdown = const {};
   List<Map<String, String>> _categories = [
     {'name': 'هەمووی', 'icon': '💊'},
     {'name': 'ئازارشکێن', 'icon': '⚡'},
@@ -122,10 +125,11 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
       final results = await Future.wait([
         _repository.getMedications(widget.pharmacy.id),
         _repository.getCategories(),
-        _repository.getReviews(widget.pharmacy.id),
+        _repository.getReviewBundle(widget.pharmacy.id),
       ]);
       final meds = results[0] as List<Medication>;
-      final rawReviews = results[2] as List<dynamic>;
+      final reviewBundle = results[2] as Map<String, dynamic>;
+      final rawReviews = (reviewBundle['reviews'] as List?) ?? const [];
 
       final activeMeds = meds;
 
@@ -157,6 +161,14 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
           _reviews = rawReviews.isNotEmpty
               ? rawReviews.map((r) => Map<String, dynamic>.from(r as Map)).toList()
               : [];
+          _liveRating = double.tryParse('${reviewBundle['rating'] ?? ''}');
+          _liveTotalReviews =
+              int.tryParse('${reviewBundle['total_reviews'] ?? ''}');
+          if (reviewBundle['breakdown'] is Map) {
+            _reviewBreakdown = Map<String, dynamic>.from(
+              reviewBundle['breakdown'] as Map,
+            );
+          }
           _isLoading = false;
         });
       }
@@ -1151,7 +1163,8 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
                             });
 
                             final comment = commentController.text.trim();
-                            final ok = await _repository.addReview(
+                            final (ok, errMsg) =
+                                await _repository.addReviewWithResult(
                               widget.pharmacy.id,
                               rating: selectedStars.toDouble(),
                               comment: comment,
@@ -1166,7 +1179,7 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
                                     behavior: SnackBarBehavior.floating,
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                     content: Text(
-                                      'error_occurred'.tr(),
+                                      errMsg ?? 'error_occurred'.tr(),
                                       style: _kStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                                     ),
                                   ),
@@ -1175,14 +1188,36 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
                               return;
                             }
 
+                            final freshBundle = await _repository.getReviewBundle(
+                              widget.pharmacy.id,
+                            );
+                            final freshList =
+                                (freshBundle['reviews'] as List?) ?? const [];
                             if (mounted) {
                               setState(() {
-                                _reviews.insert(0, {
-                                  'user_name': 'بەکارھێنەر',
-                                  'rating': selectedStars.toDouble(),
-                                  'comment': comment.isNotEmpty ? comment : 'خزمەتگوزارییەکی زۆر باشە.',
-                                  'created_at': 'ئێستا',
-                                });
+                                if (freshList.isNotEmpty) {
+                                  _reviews = freshList
+                                      .map((r) => Map<String, dynamic>.from(r as Map))
+                                      .toList();
+                                } else {
+                                  _reviews.insert(0, {
+                                    'user_name': 'بەکارھێنەر',
+                                    'rating': selectedStars.toDouble(),
+                                    'comment': comment,
+                                    'created_at': DateTime.now().toIso8601String(),
+                                  });
+                                }
+                                _liveRating = double.tryParse(
+                                  '${freshBundle['rating'] ?? ''}',
+                                );
+                                _liveTotalReviews = int.tryParse(
+                                  '${freshBundle['total_reviews'] ?? ''}',
+                                );
+                                if (freshBundle['breakdown'] is Map) {
+                                  _reviewBreakdown = Map<String, dynamic>.from(
+                                    freshBundle['breakdown'] as Map,
+                                  );
+                                }
                               });
                             }
 
@@ -1232,9 +1267,29 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
     );
   }
 
+  double _starRatio(int star, int reviewsCount) {
+    if (reviewsCount <= 0) return 0.0;
+    final fromServer = int.tryParse(
+      '${_reviewBreakdown['$star'] ?? ''}',
+    );
+    if (fromServer != null) {
+      return (fromServer / reviewsCount).clamp(0.0, 1.0);
+    }
+    if (_reviews.isEmpty) return 0.0;
+    final matches = _reviews
+        .where(
+          (r) =>
+              (double.tryParse('${r['rating'] ?? 0}')?.round() ?? 0) == star,
+        )
+        .length;
+    return (matches / _reviews.length).clamp(0.0, 1.0);
+  }
+
   Widget _buildReviewsSection(bool isDark, Color cardBg, Color borderColor) {
-    final double ratingVal = (widget.pharmacy.rating > 0) ? widget.pharmacy.rating : 4.9;
-    final int reviewsCount = _reviews.isNotEmpty ? _reviews.length : 12;
+    final double ratingVal =
+        _liveRating ?? (widget.pharmacy.rating > 0 ? widget.pharmacy.rating : 5.0);
+    final int reviewsCount = _liveTotalReviews ??
+        (_reviews.isNotEmpty ? _reviews.length : widget.pharmacy.totalReviews);
 
     return Container(
       width: double.infinity,
@@ -1369,15 +1424,15 @@ class _PharmacyDetailScreenState extends ConsumerState<PharmacyDetailScreen> {
                   flex: 3,
                   child: Column(
                     children: [
-                      _buildRatingProgressBar('٥', 0.85, isDark),
+                      _buildRatingProgressBar('٥', _starRatio(5, reviewsCount), isDark),
                       const SizedBox(height: 3),
-                      _buildRatingProgressBar('٤', 0.12, isDark),
+                      _buildRatingProgressBar('٤', _starRatio(4, reviewsCount), isDark),
                       const SizedBox(height: 3),
-                      _buildRatingProgressBar('٣', 0.03, isDark),
+                      _buildRatingProgressBar('٣', _starRatio(3, reviewsCount), isDark),
                       const SizedBox(height: 3),
-                      _buildRatingProgressBar('٢', 0.0, isDark),
+                      _buildRatingProgressBar('٢', _starRatio(2, reviewsCount), isDark),
                       const SizedBox(height: 3),
-                      _buildRatingProgressBar('١', 0.0, isDark),
+                      _buildRatingProgressBar('١', _starRatio(1, reviewsCount), isDark),
                     ],
                   ),
                 ),

@@ -428,7 +428,10 @@ class AppController extends Controller
 
     public function doctor($id)
     {
-        $doctor = \App\Models\Doctor::with(['user:id,name,name_kmr,name_en,name_ar,email', 'services' => fn ($q) => $q->where('is_active', true), 'schedules'])->findOrFail($id);
+        $relations = ['user:id,name,name_kmr,name_en,name_ar,email', 'services' => fn ($q) => $q->where('is_active', true), 'schedules'];
+        $doctor = \App\Models\Doctor::with($relations)->find($id)
+            ?? \App\Models\Doctor::with($relations)->where('user_id', $id)->firstOrFail();
+
         return response()->json($doctor);
     }
 }

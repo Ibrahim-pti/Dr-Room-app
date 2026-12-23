@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Medication;
 use App\Models\Order;
+use App\Models\PharmacyReview;
 use Illuminate\Support\Facades\Auth;
 
 class PharmacyDashboardController extends Controller
@@ -15,6 +16,7 @@ class PharmacyDashboardController extends Controller
     public function index()
     {
         $user = Auth::user();
+        $pharmacy = $user->pharmacy;
 
         // Same scope PharmacyOrderController uses: unclaimed pharmacy orders
         // plus everything already assigned to this pharmacy.
@@ -37,12 +39,24 @@ class PharmacyDashboardController extends Controller
             ->where('stock', '<=', self::LOW_STOCK_THRESHOLD)
             ->count();
 
+        $totalReviews = PharmacyReview::where('pharmacy_id', $user->id)->count();
+        $avgRating = $totalReviews > 0 ? PharmacyReview::where('pharmacy_id', $user->id)->avg('rating') : null;
+        $rating = $avgRating ? round((float) $avgRating, 1) : (float) ($pharmacy?->rating ?? 5.0);
+        $recentReviews = PharmacyReview::where('pharmacy_id', $user->id)
+            ->with('user:id,name')
+            ->latest()
+            ->take(4)
+            ->get();
+
         return view('pharmacy.dashboard.index', compact(
             'user',
             'todayOrders',
             'pendingOrders',
             'totalMedications',
-            'lowStockItems'
+            'lowStockItems',
+            'rating',
+            'totalReviews',
+            'recentReviews'
         ));
     }
 }

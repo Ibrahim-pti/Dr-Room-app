@@ -2044,5 +2044,10 @@
   "driver_patient_emr_chronic_prefix": "نەخۆشی درێژخایەن",
   "visit_report_submit_save_btn": "پاشەکەوتکردنی ڕاپۆرتی دوای سەردان",
   "driver_patient_emr_summary_title": "دۆسیەی تەندروستی و پاشخانی نەخۆش",
-  "driver_visit_report_inline_title": "ڕاپۆرتی نەخۆش دوای سەردان"
+  "driver_visit_report_inline_title": "ڕاپۆرتی نەخۆش دوای سەردان",
+  "admin_reviews_type_doctor": "پزیشک",
+  "admin_reviews_type_pharmacy": "دەرمانخانە",
+  "feedback_menu_title": "هەڵسەنگاندن و فیدباک (پێشنیار)",
+  "feedback_no_active_survey": "لە ئێستادا هیچ فۆرمێکی نوێی فیدباک چالاک نییە یان پێشتر وەڵامت داوەتەوە",
+  "feedback_sign_in_required": "تکایە سەرەتا بچۆ ژوورەوە بۆ ناردنی فیدباک"
 }

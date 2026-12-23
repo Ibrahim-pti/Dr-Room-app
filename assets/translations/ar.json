@@ -2044,5 +2044,10 @@
   "driver_patient_emr_chronic_prefix": "أمراض مزمنة",
   "visit_report_submit_save_btn": "حفظ تقرير ما بعد الزيارة",
   "driver_patient_emr_summary_title": "الملف الصحي والتاريخ الطبي",
-  "driver_visit_report_inline_title": "تقرير المريض بعد الزيارة"
+  "driver_visit_report_inline_title": "تقرير المريض بعد الزيارة",
+  "admin_reviews_type_doctor": "طبيب",
+  "admin_reviews_type_pharmacy": "صيدلية",
+  "feedback_menu_title": "التقييم والملاحظات (فيدباك)",
+  "feedback_no_active_survey": "لا يوجد استبيان ملاحظات نشط حالياً أو تمت الإجابة مسبقاً",
+  "feedback_sign_in_required": "يرجى تسجيل الدخول أولاً لإرسال الملاحظات"
 }

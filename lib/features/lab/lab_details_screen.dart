@@ -170,8 +170,10 @@ class _LabDetailsScreenState extends State<LabDetailsScreen> {
         }
       }
 
-      // Fetch Reviews
-      final revRes = await ApiClient.get('/labs/$labId/reviews');
+      // Fetch Reviews using explicit lab_id query param when available to avoid user_id/lab_id collisions
+      final rawLabProfileId = _labData['lab_id']?.toString().trim() ?? '';
+      final revSuffix = rawLabProfileId.isNotEmpty ? '?lab_id=$rawLabProfileId' : '';
+      final revRes = await ApiClient.get('/labs/$labId/reviews$revSuffix');
       if (revRes.statusCode == 200 && mounted) {
         final revDecoded = jsonDecode(revRes.body);
         if (revDecoded is Map && revDecoded['reviews'] is List) {
@@ -1850,18 +1852,26 @@ class _LabDetailsScreenState extends State<LabDetailsScreen> {
                           final labId = _labData['id'];
                           if (labId == null) return;
 
+                          final rawLabProfileId =
+                              _labData['lab_id']?.toString().trim() ?? '';
+                          final revSuffix = rawLabProfileId.isNotEmpty
+                              ? '?lab_id=$rawLabProfileId'
+                              : '';
+
                           setModalState(() => isSubmitting = true);
 
                           try {
                             final res = await ApiClient.post(
-                              '/labs/$labId/reviews',
+                              '/labs/$labId/reviews$revSuffix',
                               body: {
                                 'rating': selectedStars,
                                 'comment': commentController.text.trim(),
                               },
                             );
 
-                            if (res.statusCode == 200 && mounted) {
+                            if ((res.statusCode == 200 ||
+                                    res.statusCode == 201) &&
+                                mounted) {
                               Navigator.pop(context);
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(

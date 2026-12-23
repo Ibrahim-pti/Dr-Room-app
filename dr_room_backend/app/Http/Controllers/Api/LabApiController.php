@@ -40,6 +40,8 @@ class LabApiController extends Controller
 
             return [
                 'id' => $user->id,
+                'lab_id' => $lab?->id,
+                'user_id' => $user->id,
                 'name' => ApiLocale::pickField($user, 'name', $lang, $user->name ?? ''),
                 'name_ku' => $user->name,
                 'name_ar' => $user->name_ar ?? $user->name,
@@ -180,6 +182,8 @@ class LabApiController extends Controller
 
         $data = [
             'id' => $user->id,
+            'lab_id' => $lab?->id,
+            'user_id' => $user->id,
             'name' => ApiLocale::pickField($user, 'name', $lang, $user->name ?? ''),
             'name_ku' => $user->name,
             'name_ar' => $user->name_ar ?? $user->name,

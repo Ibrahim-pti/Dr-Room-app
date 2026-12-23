@@ -2,18 +2,22 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\UpsertsPatientReview;
 use App\Http\Controllers\Controller;
 use App\Models\Medication;
 use App\Models\MedicationCategory;
+use App\Models\Pharmacy;
 use App\Models\PharmacyOffer;
 use App\Models\PharmacyReview;
 use App\Models\User;
 use App\Support\ApiLocale;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class PharmacyApiController extends Controller
 {
+    use UpsertsPatientReview;
     /**
      * Get medication categories with icons and names
      */
@@ -285,13 +289,31 @@ class PharmacyApiController extends Controller
         ]);
     }
 
+    private function resolvePharmacyUser($id): User
+    {
+        $byUser = User::where('role', 'pharmacy')->find($id);
+        if ($byUser) {
+            return $byUser;
+        }
+
+        $pharmacy = Pharmacy::with('user')->find($id);
+        if ($pharmacy && $pharmacy->user && $pharmacy->user->role === 'pharmacy') {
+            return $pharmacy->user;
+        }
+
+        abort(404);
+    }
+
     /**
      * Get reviews for a pharmacy
      */
     public function reviews($id)
     {
+        $pharmacyUser = $this->resolvePharmacyUser($id);
+        $pharmacy = $pharmacyUser->pharmacy;
+
         $reviews = PharmacyReview::with('user:id,name,name_kmr,name_ar,name_en,profile_image')
-            ->where('pharmacy_id', $id)
+            ->where('pharmacy_id', $pharmacyUser->id)
             ->latest()
             ->get();
 
@@ -304,9 +326,21 @@ class PharmacyApiController extends Controller
             return $review;
         });
 
+        $breakdown = [];
+        foreach (range(5, 1) as $star) {
+            $breakdown[$star] = PharmacyReview::where('pharmacy_id', $pharmacyUser->id)
+                ->whereRaw('ROUND(rating) = ?', [$star])
+                ->count();
+        }
+
+        $totalReviews = (int) ($pharmacy?->total_reviews ?? $reviews->count());
+
         return response()->json([
             'success' => true,
-            'data' => $reviews
+            'rating' => (float) ($pharmacy?->rating ?? 5.0),
+            'total_reviews' => $totalReviews,
+            'breakdown' => $breakdown,
+            'data' => $reviews,
         ]);
     }
 
@@ -321,7 +355,7 @@ class PharmacyApiController extends Controller
             'comment' => 'nullable|string|max:1000',
         ]);
 
-        $pharmacyUser = User::where('role', 'pharmacy')->findOrFail($id);
+        $pharmacyUser = $this->resolvePharmacyUser($id);
 
         $userId = Auth::id();
         if (!$userId) {
@@ -336,16 +370,20 @@ class PharmacyApiController extends Controller
             ], 401);
         }
 
-        $review = PharmacyReview::create([
-            'user_id' => $userId,
-            'pharmacy_id' => $pharmacyUser->id,
-            'rating' => $request->rating,
-            'comment' => $request->comment,
-        ]);
+        $review = $this->upsertVisiblePatientReview(
+            PharmacyReview::class,
+            ['pharmacy_id' => $pharmacyUser->id, 'user_id' => $userId],
+            ['rating' => $request->rating, 'comment' => $request->comment]
+        );
+        if ($review instanceof JsonResponse) {
+            return $review;
+        }
 
-        // Recalculate pharmacy rating & total reviews
-        $avgRating = PharmacyReview::where('pharmacy_id', $pharmacyUser->id)->avg('rating');
+        // Recalculate pharmacy rating & total visible reviews
         $totalReviews = PharmacyReview::where('pharmacy_id', $pharmacyUser->id)->count();
+        $avgRating = $totalReviews > 0
+            ? (float) PharmacyReview::where('pharmacy_id', $pharmacyUser->id)->avg('rating')
+            : 5.0;
 
         $pharmacy = $pharmacyUser->pharmacy;
         if ($pharmacy) {
@@ -362,7 +400,9 @@ class PharmacyApiController extends Controller
                 'ar'  => 'تم إرسال تقييمك بنجاح',
                 'en'  => 'Review submitted successfully',
             ], $lang),
-            'data' => $review->load('user:id,name,name_kmr,name_ar,name_en,profile_image')
+            'rating' => $pharmacy ? (float) $pharmacy->rating : round($avgRating, 1),
+            'total_reviews' => $totalReviews,
+            'data' => $review->load('user:id,name,name_kmr,name_ar,name_en,profile_image'),
         ], 201);
     }
 }

@@ -2044,5 +2044,10 @@
   "driver_patient_emr_chronic_prefix": "Chronic",
   "visit_report_submit_save_btn": "Save Post-Visit Report",
   "driver_patient_emr_summary_title": "Patient Health File",
-  "driver_visit_report_inline_title": "Post-Visit Patient Report"
+  "driver_visit_report_inline_title": "Post-Visit Patient Report",
+  "admin_reviews_type_doctor": "Doctor",
+  "admin_reviews_type_pharmacy": "Pharmacy",
+  "feedback_menu_title": "Feedback & Rating",
+  "feedback_no_active_survey": "No active feedback survey right now or already answered",
+  "feedback_sign_in_required": "Please sign in first to submit feedback"
 }

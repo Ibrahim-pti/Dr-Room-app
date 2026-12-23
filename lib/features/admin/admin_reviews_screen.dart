@@ -25,6 +25,8 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
     (value: '', key: 'admin_reviews_type_all'),
     (value: 'nurse', key: 'admin_reviews_type_nurse'),
     (value: 'lab', key: 'admin_reviews_type_lab'),
+    (value: 'doctor', key: 'admin_reviews_type_doctor'),
+    (value: 'pharmacy', key: 'admin_reviews_type_pharmacy'),
   ];
 
   static const _statusFilterKeys = [
@@ -65,9 +67,7 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
 
       final List<dynamic> decoded = res.statusCode == 200 ? jsonDecode(res.body) : [];
       setState(() {
-        _reviews = decoded
-            .where((r) => r is Map && (r['type'] == 'nurse' || r['type'] == 'lab'))
-            .toList();
+        _reviews = decoded.whereType<Map>().toList();
         _error = res.statusCode == 200 ? null : AdminUi.readError(res);
         _isLoading = false;
       });

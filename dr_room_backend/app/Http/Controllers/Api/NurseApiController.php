@@ -135,9 +135,11 @@ class NurseApiController extends Controller
      */
     public function show(Request $request, $id)
     {
-        $nurse = Nurse::where('is_approved', true)
-            ->with(['user:id,name,name_en,name_ar,name_kmr,email,profile_image'])
-            ->findOrFail($id);
+        $baseQuery = Nurse::where('is_approved', true)
+            ->with(['user:id,name,name_en,name_ar,name_kmr,email,profile_image']);
+
+        $nurse = (clone $baseQuery)->find($id)
+            ?? (clone $baseQuery)->where('user_id', $id)->firstOrFail();
 
         return response()->json([
             'success' => true,
@@ -332,6 +334,8 @@ class NurseApiController extends Controller
 
         return [
             'id' => $nurse->id,
+            'nurse_id' => $nurse->id,
+            'user_id' => $nurse->user_id,
             'name' => $selectedName ?: $nameKu,
             'name_ku' => $nameKu,
             'name_ckb' => $nameKu,

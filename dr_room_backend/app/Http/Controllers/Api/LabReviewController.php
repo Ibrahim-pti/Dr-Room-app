@@ -14,14 +14,27 @@ use Illuminate\Support\Facades\Auth;
 class LabReviewController extends Controller
 {
     use UpsertsPatientReview;
+
+    /**
+     * Resolve the target Lab safely whether caller passes `user_id` (from /labs)
+     * or an explicit `?lab_id=` query parameter.
+     */
+    private function resolveLab(Request $request, $labId): Lab
+    {
+        if ($request->filled('lab_id')) {
+            return Lab::findOrFail($request->query('lab_id'));
+        }
+
+        return Lab::where('user_id', $labId)->first()
+            ?? Lab::findOrFail($labId);
+    }
+
     /**
      * Public list of reviews for one lab, newest first.
      */
-    public function index($labId)
+    public function index(Request $request, $labId)
     {
-        $lab = Lab::where('id', $labId)
-            ->orWhere('user_id', $labId)
-            ->firstOrFail();
+        $lab = $this->resolveLab($request, $labId);
 
         $reviews = $lab->reviews()
             ->with('patient:id,name,profile_image')
@@ -58,9 +71,7 @@ class LabReviewController extends Controller
      */
     public function store(Request $request, $labId)
     {
-        $lab = Lab::where('id', $labId)
-            ->orWhere('user_id', $labId)
-            ->firstOrFail();
+        $lab = $this->resolveLab($request, $labId);
 
         $data = $request->validate([
             'rating' => 'required|integer|min:1|max:5',

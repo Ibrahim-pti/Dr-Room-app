@@ -44,8 +44,14 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
     _fetchNurseDetails();
   }
 
+  dynamic get _resolvedNurseId =>
+      _nurseData['nurse_id'] ??
+      widget.nurse['nurse_id'] ??
+      _nurseData['id'] ??
+      widget.nurse['id'];
+
   Future<void> _fetchNurseDetails() async {
-    final nurseId = _nurseData['id'] ?? widget.nurse['id'];
+    final nurseId = _resolvedNurseId;
     if (nurseId == null) return;
     try {
       final res = await ApiClient.get('/nurses/$nurseId');
@@ -69,7 +75,7 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
   }
 
   Future<void> _fetchReviews() async {
-    final nurseId = _nurseData['id'] ?? widget.nurse['id'];
+    final nurseId = _resolvedNurseId;
     if (nurseId == null) return;
     try {
       final res = await ApiClient.get('/nurses/$nurseId/reviews');
@@ -318,7 +324,7 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
         : (_totalReviews > 0
             ? _totalReviews
             : (int.tryParse(nurse['total_reviews']?.toString() ?? '') ?? 0));
-    final int nurseId = int.tryParse(nurse['id']?.toString() ?? '0') ?? 0;
+    final int nurseId = int.tryParse((_resolvedNurseId ?? '0').toString()) ?? 0;
     final lang = Localizations.localeOf(context).languageCode;
     final String serviceTypeLabel = NursingServiceTypes.label(
       nurse['service_type'],
@@ -1897,8 +1903,7 @@ class _NurseDetailsScreenState extends State<NurseDetailsScreen> {
                     onPressed: isSubmitting
                         ? null
                         : () async {
-                            final nurseId =
-                                _nurseData['id'] ?? widget.nurse['id'];
+                            final nurseId = _resolvedNurseId;
                             if (nurseId == null) return;
 
                             setModalState(() => isSubmitting = true);

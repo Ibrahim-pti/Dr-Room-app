@@ -4,16 +4,22 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Models\Doctor;
+use App\Models\DoctorReview;
 use App\Models\LabReview;
 use App\Models\NurseReview;
+use App\Models\Pharmacy;
+use App\Models\PharmacyReview;
 use Illuminate\Http\Request;
 
 class AdminReviewController extends Controller
 {
     /** type => [model, provider relation, foreign key on the review, author relation] */
     private const TYPES = [
-        'lab'   => [LabReview::class,   'lab',   'lab_id',   'patient'],
-        'nurse' => [NurseReview::class, 'nurse', 'nurse_id', 'patient'],
+        'lab'      => [LabReview::class,      'lab',      'lab_id',      'patient'],
+        'nurse'    => [NurseReview::class,    'nurse',    'nurse_id',    'patient'],
+        'doctor'   => [DoctorReview::class,   'doctor',   'doctor_id',   'patient'],
+        'pharmacy' => [PharmacyReview::class, 'pharmacy', 'pharmacy_id', 'user'],
     ];
 
     /**
@@ -158,10 +164,11 @@ class AdminReviewController extends Controller
         }
 
         $visible = $model::where($foreignKey, $providerId);
+        $count = (clone $visible)->count();
 
         $provider->forceFill([
-            'rating'        => round((float)(clone $visible)->avg('rating'), 1),
-            'total_reviews' => (clone $visible)->count(),
+            'rating'        => $count > 0 ? round((float) (clone $visible)->avg('rating'), 1) : 5.0,
+            'total_reviews' => $count,
         ])->save();
     }
 
@@ -171,9 +178,11 @@ class AdminReviewController extends Controller
     private function resolveProvider(string $type, $providerId)
     {
         return match ($type) {
-            'lab'   => \App\Models\Lab::find($providerId),
-            'nurse' => \App\Models\Nurse::find($providerId),
-            default => null,
+            'lab'      => \App\Models\Lab::find($providerId),
+            'nurse'    => \App\Models\Nurse::find($providerId),
+            'doctor'   => Doctor::find($providerId),
+            'pharmacy' => Pharmacy::where('user_id', $providerId)->first(),
+            default    => null,
         };
     }
 
@@ -188,14 +197,21 @@ class AdminReviewController extends Controller
             return 'نەناسراو';
         }
 
+        if ($type === 'pharmacy') {
+            $pharmacy = Pharmacy::with('user')->where('user_id', $providerId)->first();
+            return $pharmacy?->name ?: ($pharmacy?->user?->name ?? 'نەناسراو');
+        }
+
         return $this->resolveProvider($type, $providerId)?->user?->name ?? 'نەناسراو';
     }
 
     private function typeLabel(string $type): string
     {
         return [
-            'lab'   => 'تاقیگە',
-            'nurse' => 'پەرستار',
+            'lab'      => 'تاقیگە',
+            'nurse'    => 'پەرستار',
+            'doctor'   => 'پزیشک',
+            'pharmacy' => 'دەرمانخانە',
         ][$type] ?? $type;
     }
 }

@@ -105,23 +105,36 @@ class PharmacyRepository {
     }
   }
 
-  Future<List<dynamic>> getReviews(int pharmacyId) async {
+  Future<Map<String, dynamic>> getReviewBundle(int pharmacyId) async {
     try {
       final response = await ApiClient.get('/pharmacies/$pharmacyId/reviews');
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        if (data['success'] == true && data['data'] != null) {
-          return data['data'] as List;
+        if (data is Map && data['success'] == true) {
+          return {
+            'reviews': (data['data'] as List?) ?? const [],
+            'rating': data['rating'],
+            'total_reviews': data['total_reviews'],
+            'breakdown': data['breakdown'] is Map ? data['breakdown'] : const {},
+          };
         }
       }
-      return [];
     } catch (e) {
-      print('Error fetching pharmacy reviews: $e');
-      return [];
+      print('Error fetching pharmacy review bundle: $e');
     }
+    return const {'reviews': [], 'breakdown': {}};
   }
 
-  Future<bool> addReview(int pharmacyId, {required double rating, String? comment}) async {
+  Future<List<dynamic>> getReviews(int pharmacyId) async {
+    final bundle = await getReviewBundle(pharmacyId);
+    return (bundle['reviews'] as List?) ?? const [];
+  }
+
+  Future<(bool, String?)> addReviewWithResult(
+    int pharmacyId, {
+    required double rating,
+    String? comment,
+  }) async {
     try {
       final response = await ApiClient.post(
         '/pharmacies/$pharmacyId/reviews',
@@ -130,10 +143,25 @@ class PharmacyRepository {
           'comment': comment ?? '',
         },
       );
-      return response.statusCode == 200 || response.statusCode == 201;
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return (true, null);
+      }
+      String? msg;
+      try {
+        final decoded = json.decode(response.body);
+        if (decoded is Map && decoded['message'] != null) {
+          msg = decoded['message'].toString();
+        }
+      } catch (_) {}
+      return (false, msg);
     } catch (e) {
-      return false;
+      return (false, null);
     }
+  }
+
+  Future<bool> addReview(int pharmacyId, {required double rating, String? comment}) async {
+    final (ok, _) = await addReviewWithResult(pharmacyId, rating: rating, comment: comment);
+    return ok;
   }
 
   Future<List<Map<String, String>>> getCategories() async {
