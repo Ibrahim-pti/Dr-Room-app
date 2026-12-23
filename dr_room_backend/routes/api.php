@@ -488,5 +488,24 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::middleware('permission:manage_staff')
             ->post('/add-admin', [\App\Http\Controllers\Api\Admin\AdminUserController::class, 'storeAdmin']);
+
+        // ─── Administrative Staff, Attendance & Payroll (HR) ─────────────────
+        Route::post('/hr/attendance/check-in', [\App\Http\Controllers\Api\Admin\AdminHrPayrollController::class, 'checkIn']);
+        Route::post('/hr/attendance/check-out', [\App\Http\Controllers\Api\Admin\AdminHrPayrollController::class, 'checkOut']);
+
+        Route::middleware('permission:manage_staff|view_payments')->group(function () {
+            Route::get('/hr/overview', [\App\Http\Controllers\Api\Admin\AdminHrPayrollController::class, 'overview']);
+            Route::post('/hr/adjustments', [\App\Http\Controllers\Api\Admin\AdminHrPayrollController::class, 'storeAdjustment']);
+            Route::delete('/hr/adjustments/{id}', [\App\Http\Controllers\Api\Admin\AdminHrPayrollController::class, 'destroyAdjustment']);
+            Route::post('/hr/payroll/pay', [\App\Http\Controllers\Api\Admin\AdminHrPayrollController::class, 'payPayroll']);
+        });
+
+        Route::middleware('permission:manage_staff')->group(function () {
+            Route::post('/hr/staff', [\App\Http\Controllers\Api\Admin\AdminHrPayrollController::class, 'storeStaff']);
+            Route::put('/hr/staff/{id}', [\App\Http\Controllers\Api\Admin\AdminHrPayrollController::class, 'updateStaff']);
+            Route::delete('/hr/staff/{id}', [\App\Http\Controllers\Api\Admin\AdminHrPayrollController::class, 'destroyStaff']);
+            Route::post('/hr/office-config', [\App\Http\Controllers\Api\Admin\AdminHrPayrollController::class, 'updateOfficeConfig']);
+            Route::post('/hr/attendance/status', [\App\Http\Controllers\Api\Admin\AdminHrPayrollController::class, 'updateAttendanceStatus']);
+        });
     });
 });

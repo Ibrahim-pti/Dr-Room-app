@@ -51,6 +51,16 @@ class DashboardController extends Controller
             $openTickets = \App\Models\SupportTicket::where('status', 'open')->count();
             $unreadTicketMessages = \App\Models\TicketMessage::where('is_admin_reply', false)->where('is_read', false)->count();
         } catch (\Throwable $e) {}
+
+        $totalHrStaff = 0;
+        $onlineHrStaff = 0;
+        try {
+            $todayLocal = \Carbon\Carbon::now('Asia/Baghdad')->toDateString();
+            $totalHrStaff = \App\Models\HrStaffMember::where('is_active', true)->count();
+            $onlineHrStaff = \App\Models\HrAttendance::whereDate('work_date', $todayLocal)
+                ->whereIn('status', ['online', 'late'])
+                ->count();
+        } catch (\Throwable $e) {}
         
         $recentAppointments = Appointment::with(['patient', 'doctor.user'])
             ->orderBy('id', 'desc')
@@ -81,6 +91,8 @@ class DashboardController extends Controller
             'open_tickets' => $openTickets,
             'unread_ticket_messages' => $unreadTicketMessages,
             'total_appointments' => $totalAppointments,
+            'total_hr_staff' => $totalHrStaff,
+            'online_hr_staff' => $onlineHrStaff,
             'recent_appointments' => $recentAppointments,
             'recent_orders' => $recentOrders,
         ]);

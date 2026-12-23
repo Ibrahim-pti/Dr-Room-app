@@ -16,6 +16,7 @@ import 'admin_banners_screen.dart';
 import 'admin_coupons_screen.dart';
 import 'admin_drivers_screen.dart';
 import 'admin_feedback_screen.dart';
+import 'admin_hr_payroll_screen.dart';
 import 'admin_labs_screen.dart';
 import 'admin_notifications_screen.dart';
 import 'admin_nurses_screen.dart';
@@ -384,6 +385,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         int.tryParse('${_stats?['total_drivers'] ?? 0}') ?? 0;
     final int onlineDrivers =
         int.tryParse('${_stats?['online_drivers'] ?? 0}') ?? 0;
+    final int totalHrStaff =
+        int.tryParse('${_stats?['total_hr_staff'] ?? 0}') ?? 0;
+    final int onlineHrStaff =
+        int.tryParse('${_stats?['online_hr_staff'] ?? 0}') ?? 0;
 
     final essentials = <Map<String, dynamic>>[
       {
@@ -462,7 +467,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'badge': null,
         'screen': const AdminCouponsScreen(),
       },
-    ].where((e) => AdminPermissions.can(e['perm'] as String)).toList();
+      {
+        'perm': AdminPermissions.manageStaff,
+        'altPerm': AdminPermissions.viewPayments,
+        'title': 'admin_hr_payroll_title'.tr(),
+        'subtitle': '$onlineHrStaff ${'admin_hr_online_sub'.tr()} · $totalHrStaff ${'admin_hr_staff_count_sub'.tr()}',
+        'icon': Iconsax.user_tag,
+        'color': const Color(0xFF0EA5E9),
+        'bg': const Color(0xFFF0F9FF),
+        'badge': null,
+        'screen': const AdminHrPayrollScreen(),
+      },
+    ].where((e) =>
+        AdminPermissions.can(e['perm'] as String) ||
+        (e['altPerm'] != null && AdminPermissions.can(e['altPerm'] as String))).toList();
 
     return GridView.builder(
       shrinkWrap: true,
@@ -491,13 +509,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: AppColors.getBorder(context)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.02),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
