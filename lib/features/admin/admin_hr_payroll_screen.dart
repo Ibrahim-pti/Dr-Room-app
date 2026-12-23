@@ -1135,6 +1135,12 @@ class _AdminHrPayrollScreenState extends State<AdminHrPayrollScreen> {
                 '-${_fmtMoney(payroll['advance_amount'] ?? 0)}',
                 valueColor: const Color(0xFFEF4444),
               ),
+              const SizedBox(height: 5),
+              _payrollRow(
+                '${'admin_hr_absence_deduction_label'.tr()} (${payroll['absence_days'] ?? 0} ${'admin_hr_absence_days_unit'.tr()})',
+                '-${_fmtMoney(payroll['absence_deduction'] ?? 0)}',
+                valueColor: const Color(0xFFEF4444),
+              ),
               const Divider(height: 14),
               _payrollRow(
                 'admin_hr_net_salary_label'.tr(),
@@ -1151,9 +1157,9 @@ class _AdminHrPayrollScreenState extends State<AdminHrPayrollScreen> {
             spacing: 6,
             runSpacing: 6,
             children: adjustments.map((a) {
-              final isAdv = a['type'] == 'advance';
-              final c = isAdv ? const Color(0xFFEF4444) : const Color(0xFF0EA5E9);
-              final prefix = isAdv ? '-' : '+';
+              final isDeduct = a['type'] == 'advance' || a['type'] == 'deduction';
+              final c = isDeduct ? const Color(0xFFEF4444) : const Color(0xFF0EA5E9);
+              final prefix = isDeduct ? '-' : '+';
               final note = (a['note'] ?? '').toString().trim();
               final text = note.isNotEmpty
                   ? '$prefix${_fmtMoney(a['amount'])} ($note)'
@@ -1240,6 +1246,12 @@ class _AdminHrPayrollScreenState extends State<AdminHrPayrollScreen> {
                 icon: Iconsax.minus_cirlce,
                 color: const Color(0xFFEF4444),
                 onTap: () => _openAdjustmentSheet(staffId, s['full_name'].toString(), 'advance'),
+              ),
+              _actionChip(
+                label: 'admin_hr_add_deduction_btn'.tr(),
+                icon: Iconsax.user_remove,
+                color: const Color(0xFFDC2626),
+                onTap: () => _openAdjustmentSheet(staffId, s['full_name'].toString(), 'deduction'),
               ),
               ElevatedButton.icon(
                 onPressed: () => _confirmPayPayroll(staffId, s['full_name'].toString(), payroll),
@@ -1459,7 +1471,7 @@ class _AdminHrPayrollScreenState extends State<AdminHrPayrollScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  '${type == 'advance' ? 'admin_hr_add_advance_btn'.tr() : 'admin_hr_add_bonus_btn'.tr()} • $fullName',
+                  '${switch (type) { 'advance' => 'admin_hr_add_advance_btn'.tr(), 'deduction' => 'admin_hr_add_deduction_btn'.tr(), _ => 'admin_hr_add_bonus_btn'.tr() }} • $fullName',
                   style: AdminUi.title.copyWith(fontSize: 15),
                 ),
                 const SizedBox(height: 12),

@@ -59,7 +59,9 @@ Map<String, dynamic> _sampleHrOverview() {
           'overtime_amount': 30000,
           'bonus_amount': 150000,
           'advance_amount': 200000,
-          'net_salary': 980000,
+          'absence_days': 1,
+          'absence_deduction': 33333,
+          'net_salary': 946667,
           'status': 'pending',
         },
         'adjustments': [
@@ -178,7 +180,9 @@ void main() {
     await tester.tap(find.text('admin_hr_tab_payroll'));
     await tester.pumpAndSettle();
 
-    expect(find.text('980,000 admin_hr_iqd_suffix'), findsOneWidget);
+    expect(find.text('946,667 admin_hr_iqd_suffix'), findsOneWidget);
+    expect(find.text('-33,333 admin_hr_iqd_suffix'), findsOneWidget);
+    expect(find.text('admin_hr_add_deduction_btn'), findsOneWidget);
     expect(find.text('admin_hr_mark_paid_btn'), findsOneWidget);
 
     await tester.drag(find.byType(ListView).first, const Offset(0, -350));

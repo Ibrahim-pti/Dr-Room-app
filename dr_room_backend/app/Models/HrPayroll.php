@@ -18,6 +18,8 @@ class HrPayroll extends Model
         'overtime_amount',
         'bonus_amount',
         'advance_amount',
+        'absence_days',
+        'absence_deduction',
         'net_salary',
         'status',
         'paid_at',
@@ -33,6 +35,8 @@ class HrPayroll extends Model
         'overtime_amount' => 'float',
         'bonus_amount' => 'float',
         'advance_amount' => 'float',
+        'absence_days' => 'integer',
+        'absence_deduction' => 'float',
         'net_salary' => 'float',
         'paid_at' => 'datetime',
     ];

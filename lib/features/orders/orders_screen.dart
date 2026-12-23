@@ -597,6 +597,33 @@ class OrdersScreenState extends State<OrdersScreen> {
                               ],
                             ),
                           ),
+                        if (order.visitReport != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF059669).withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Iconsax.clipboard_tick,
+                                  size: 11,
+                                  color: Color(0xFF059669),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'visit_report_badge_ready'.tr(),
+                                  style: _kStyle(
+                                    color: const Color(0xFF059669),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         Text(
                           DateFormatUtils.formatLocalizedDateTime12(
                             order.date,

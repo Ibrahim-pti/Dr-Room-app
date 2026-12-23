@@ -24,7 +24,7 @@ class DriverController extends Controller
         $user = $request->user() ?: Auth::user();
         $driver = Driver::firstOrCreate(['user_id' => $user->id]);
 
-        $withRelations = ['items', 'patient', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedNurse.nurse', 'staffReplyAuthor'];
+        $withRelations = ['items', 'patient', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedNurse.nurse', 'staffReplyAuthor', 'visitReport'];
 
         $activeOrders = Order::where('assigned_driver_id', $user->id)
             ->whereNotIn('status', ['completed', 'cancelled'])
@@ -615,20 +615,7 @@ class DriverController extends Controller
             } elseif (in_array($next, ['on_the_way', 'arrived'], true)) {
                 $lockedOrder->status = 'processing';
             } elseif ($next === 'delivered') {
-                $lockedOrder->driver_delivered_at = now();
-                $fee = $lockedOrder->resolveDeliveryFee();
-                $lockedOrder->delivery_fee = $fee;
-
-                if ($lockedOrder->isLabService()) {
-                    if (in_array($lockedOrder->status, ['pending', 'accepted', 'confirmed', 'processing'], true)) {
-                        $lockedOrder->status = 'in_progress';
-                    }
-                } else {
-                    $lockedOrder->markCompletedWithFinancials();
-                }
-
-                $driver->increment('completed_deliveries');
-                $driver->increment('total_earnings', $fee);
+                $lockedOrder->finalizeDriverDelivery($driver);
             }
 
             $lockedOrder->save();
@@ -763,6 +750,7 @@ class DriverController extends Controller
             'staff_reply_at' => $order->staff_reply_at?->toIso8601String(),
             'staff_reply_at_display' => $replyLocalAt?->format('Y-m-d h:i A'),
             'staff_reply_by_name' => $replyAuthorName,
+            'visit_report' => $order->visitReport?->toApiArray($lang),
             'items' => collect($order->items ?? [])->map(fn ($it) => [
                 'name' => $it->item_name ?? $it->name ?? \App\Support\ApiLocale::pick(['ckb' => 'خزمەتگوزاری', 'kmr' => 'خزمەتگوزاری', 'ar' => 'خدمة', 'en' => 'Service'], $lang),
                 'quantity' => (int) ($it->quantity ?? 1),

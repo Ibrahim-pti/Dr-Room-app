@@ -138,6 +138,29 @@ class Order extends Model
         return $this->belongsTo(User::class, 'assigned_driver_id');
     }
 
+    public function visitReport()
+    {
+        return $this->hasOne(VisitReport::class, 'order_id');
+    }
+
+    public function finalizeDriverDelivery(Driver $driver): void
+    {
+        $this->driver_delivered_at = now();
+        $fee = $this->resolveDeliveryFee();
+        $this->delivery_fee = $fee;
+
+        if ($this->isLabService()) {
+            if (in_array($this->status, ['pending', 'accepted', 'confirmed', 'processing'], true)) {
+                $this->status = 'in_progress';
+            }
+        } else {
+            $this->markCompletedWithFinancials();
+        }
+
+        $driver->increment('completed_deliveries');
+        $driver->increment('total_earnings', $fee);
+    }
+
     /**
      * Normalize patient delivery/pickup address & GPS coordinates across
      * pharmacy orders (location_details.address_text) and lab/nursing orders

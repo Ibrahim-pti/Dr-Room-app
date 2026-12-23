@@ -525,9 +525,7 @@ class ProviderSlotService
                 if (!$row || !$row['is_available']) {
                     continue;
                 }
-                if ($approvedLeaves->get($pid)?->contains(fn (StaffLeave $l) => $l->coversDateString($dateKey))) {
-                    continue;
-                }
+                $pidLeaves = $approvedLeaves->get($pid);
                 $dayFull = ($dayBookings["$pid|$dateKey"] ?? 0) >= $row['max_daily_orders'];
 
                 $cursor = $date->copy()->setTimeFromTimeString($row['start_time']);
@@ -538,6 +536,10 @@ class ProviderSlotService
                 $step = max(10, $row['slot_minutes']);
 
                 while ($cursor->copy()->addMinutes($step)->lessThanOrEqualTo($end)) {
+                    if ($pidLeaves && $pidLeaves->contains(fn (StaffLeave $l) => $l->coversDateTime($cursor))) {
+                        $cursor->addMinutes($step);
+                        continue;
+                    }
                     $key = $cursor->format('H:i');
                     $endLabel = $cursor->copy()->addMinutes($step)->format('H:i');
                     $booked = $slotBookings["$pid|$dateKey $key"] ?? 0;
@@ -613,10 +615,7 @@ class ProviderSlotService
     public static function canDriverHandleAt(int $driverUserId, Carbon $at, ?int $excludeOrderId = null): bool
     {
         $localAt = self::parseLocal($at);
-        if (StaffLeave::where('user_id', $driverUserId)
-            ->where('status', 'approved')
-            ->coveringDate($localAt->toDateString())
-            ->exists()) {
+        if (self::isOnApprovedLeaveAt($driverUserId, $localAt)) {
             return false;
         }
         $week = collect(self::week($driverUserId, 'driver'));
@@ -672,10 +671,25 @@ class ProviderSlotService
         return $inSlotCount < (int) $row['slot_capacity'];
     }
 
-    /** Is the provider working right now? Uses Asia/Baghdad time and saved schedule / website profile. */
+    /** True when the user has an approved leave or absence covering exact local date/time. */
+    public static function isOnApprovedLeaveAt(int $userId, ?Carbon $at = null): bool
+    {
+        $localAt = $at ? self::parseLocal($at) : self::nowLocal();
+        $rows = StaffLeave::where('user_id', $userId)
+            ->where('status', 'approved')
+            ->coveringDate($localAt->toDateString())
+            ->get(['leave_date', 'start_time', 'end_date', 'end_time']);
+
+        return $rows->contains(fn (StaffLeave $l) => $l->coversDateTime($localAt));
+    }
+
+    /** Is the provider working right now? Uses Asia/Baghdad time, excluding approved leaves. */
     public static function isOnShift(int $userId, ?Carbon $at = null): bool
     {
         $localAt = $at ? self::parseLocal($at) : self::nowLocal();
+        if (self::isOnApprovedLeaveAt($userId, $localAt)) {
+            return false;
+        }
         $week = collect(self::week($userId, 'driver'));
 
         $row = $week->firstWhere('day_of_week', $localAt->format('l'));
@@ -801,10 +815,10 @@ class ProviderSlotService
 
         $isOnline = in_array($dutyStatus, ['available', 'busy'], true);
         $isOnLeaveToday = $leaves->contains(fn (StaffLeave $l) =>
-            $l->status === 'approved' && $l->leave_type === 'leave' && $l->coversDateString($todayStr)
+            $l->status === 'approved' && $l->leave_type === 'leave' && $l->coversDateTime($now)
         );
         $explicitAbsentToday = $leaves->contains(fn (StaffLeave $l) =>
-            $l->status === 'approved' && $l->leave_type === 'absent' && $l->coversDateString($todayStr)
+            $l->status === 'approved' && $l->leave_type === 'absent' && $l->coversDateTime($now)
         );
         $hasPendingLeave = $leaves->contains(function (StaffLeave $l) use ($todayStr) {
             if ($l->status !== 'pending') {
@@ -852,7 +866,7 @@ class ProviderSlotService
             ->where('status', 'approved')
             ->whereDate('leave_date', '<=', $toDate)
             ->whereDate('end_date', '>=', $fromDate)
-            ->get(['user_id', 'leave_date', 'end_date', 'leave_type'])
+            ->get(['user_id', 'leave_date', 'start_time', 'end_date', 'end_time', 'leave_type'])
             ->groupBy('user_id');
     }
 

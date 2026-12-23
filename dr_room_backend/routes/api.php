@@ -156,6 +156,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/nursing/prescription-replies', [\App\Http\Controllers\Api\NurseApiController::class, 'prescriptionReplies']);
     Route::get('/orders', [OrderController::class, 'index']);
     Route::get('/orders/{id}', [OrderController::class, 'show']);
+    Route::get('/orders/{id}/visit-report', [\App\Http\Controllers\Api\VisitReportController::class, 'patientShow']);
     Route::post('/orders', [OrderController::class, 'store']);
 
     // ─── Patient: Lab and Nurse Records ─────────────────────────────────────
@@ -240,6 +241,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/orders/{id}/claim', [\App\Http\Controllers\Api\DriverController::class, 'claimOrder']);
         Route::post('/orders/{id}/status', [\App\Http\Controllers\Api\DriverController::class, 'updateOrderStatus']);
         Route::post('/orders/{id}/reply', [\App\Http\Controllers\Api\DriverController::class, 'replyOrder']);
+        Route::get('/visit-reports', [\App\Http\Controllers\Api\VisitReportController::class, 'driverHistory']);
+        Route::post('/orders/{id}/visit-report', [\App\Http\Controllers\Api\VisitReportController::class, 'storeForDriver']);
     });
 
     // ─── Admin Routes ───────────────────────────────────────────────────────
@@ -331,8 +334,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::middleware('permission:manage_orders')
             ->get('/appointments', [AppointmentController::class, 'index']);
 
-        // Read access for fleet map, order-dispatch driver picker, and recruitment options
+        // Read access for fleet map, order-dispatch driver picker, visit reports, and recruitment options
         Route::middleware('permission:manage_providers|manage_orders')->group(function () {
+            Route::get('/visit-reports', [\App\Http\Controllers\Api\VisitReportController::class, 'adminIndex']);
             Route::get('/drivers', [\App\Http\Controllers\Api\Admin\AdminDriverController::class, 'index']);
             Route::get('/drivers/live-map', [\App\Http\Controllers\Api\Admin\AdminDriverController::class, 'liveMap']);
             Route::get('/drivers/{id}/profile', [\App\Http\Controllers\Api\Admin\AdminDriverController::class, 'show']);

@@ -15,7 +15,7 @@ class OrderController extends Controller
     {
         $lang = \App\Support\ApiLocale::current($request);
         $orders = Order::where('patient_id', Auth::id())
-            ->with(['items', 'assignedNurse.nurse', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedDriver.driver', 'staffReplyAuthor'])
+            ->with(['items', 'assignedNurse.nurse', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedDriver.driver', 'staffReplyAuthor', 'visitReport'])
             ->orderBy('created_at', 'desc')
             ->get();
             
@@ -28,7 +28,7 @@ class OrderController extends Controller
     {
         $lang = \App\Support\ApiLocale::current($request);
         $order = Order::where('patient_id', Auth::id())
-            ->with(['items', 'assignedNurse.nurse', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedDriver.driver', 'staffReplyAuthor'])
+            ->with(['items', 'assignedNurse.nurse', 'assignedPharmacy.pharmacy', 'assignedLab.lab', 'assignedDriver.driver', 'staffReplyAuthor', 'visitReport'])
             ->findOrFail($id);
 
         return response()->json([
@@ -654,6 +654,7 @@ class OrderController extends Controller
             'assigned_lab' => $assignedLab,
             'assigned_driver' => $assignedDriver,
             'prescription_image' => $prescriptionImgUrl,
+            'visit_report' => $order->visitReport?->toApiArray($lang),
         ];
     }
 

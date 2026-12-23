@@ -1814,17 +1814,27 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
           ...leaves.take(3).map((l) {
             final leaveId = (l['id'] as num?)?.toInt();
             final leaveType = (l['leave_type'] ?? 'leave').toString();
+            final leaveCat = (l['leave_category'] ?? 'regular').toString();
             final status = (l['status'] ?? 'pending').toString();
             final start = (l['leave_date'] ?? '').toString();
             final end = (l['end_date'] ?? '').toString();
+            final sTime = (l['start_time'] ?? '').toString();
+            final eTime = (l['end_time'] ?? '').toString();
             final reason = (l['reason'] ?? '').toString().trim();
+            final attachmentUrl = (l['attachment_url'] ?? '').toString().trim();
+            final isPaid = l['is_paid'] != false;
             final dateLabel = (end.isNotEmpty && end != start)
-                ? '$start → $end'
-                : start;
+                ? '$start $sTime → $end $eTime'
+                : (sTime.isNotEmpty ? '$start ($sTime - $eTime)' : start);
 
             final typeLabel = leaveType == 'absent'
                 ? 'admin_staff_schedule_leave_type_absent'.tr()
-                : 'admin_staff_schedule_leave_type_leave'.tr();
+                : switch (leaveCat) {
+                    'sick' => 'leave_cat_sick'.tr(),
+                    'emergency' => 'leave_cat_emergency'.tr(),
+                    'shift_swap' => 'leave_cat_shift_swap'.tr(),
+                    _ => 'leave_cat_regular'.tr(),
+                  };
             final statusColor = switch (status) {
               'approved' => const Color(0xFF059669),
               'rejected' => const Color(0xFFEF4444),
@@ -1907,6 +1917,26 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
                         fontFamily: 'Rabar',
                         fontSize: 11,
                         color: AppColors.getTextTitle(context),
+                      ),
+                    ),
+                  ],
+                  if (status == 'approved') ...[
+                    const SizedBox(height: 4),
+                    _miniTag(
+                      isPaid ? 'leave_paid_badge'.tr() : 'leave_unpaid_badge'.tr(),
+                      isPaid ? const Color(0xFF059669) : const Color(0xFFEF4444),
+                    ),
+                  ],
+                  if (attachmentUrl.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        ApiClient.getImageUrl(attachmentUrl),
+                        width: 56,
+                        height: 56,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     ),
                   ],
@@ -2006,8 +2036,48 @@ class _AdminStaffScheduleScreenState extends State<AdminStaffScheduleScreen> {
   }
 
   Future<void> _approveLeave(int leaveId) async {
+    final choice = await showDialog<bool>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(
+          'admin_staff_schedule_leave_approve'.tr(),
+          style: const TextStyle(fontFamily: 'Rabar', fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          'leave_paid_toggle'.tr(),
+          style: const TextStyle(fontFamily: 'Rabar', fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx, false),
+            child: Text(
+              'leave_unpaid_badge'.tr(),
+              style: const TextStyle(fontFamily: 'Rabar', color: Color(0xFFEF4444)),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dCtx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF059669),
+              foregroundColor: Colors.white,
+              elevation: 0,
+            ),
+            child: Text(
+              'leave_paid_badge'.tr(),
+              style: const TextStyle(fontFamily: 'Rabar', fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+
     try {
-      final res = await ApiClient.patch('/admin/schedules/leaves/$leaveId/approve');
+      final res = await ApiClient.patch(
+        '/admin/schedules/leaves/$leaveId/approve',
+        body: {'is_paid': choice},
+      );
       if (!mounted) return;
       if (res.statusCode == 200) {
         AdminUi.toast(context, 'admin_staff_schedule_leave_saved'.tr());

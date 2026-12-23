@@ -100,6 +100,8 @@ class AdminHrPayrollController extends Controller
                 'overtime_amount' => (float) $existing->overtime_amount,
                 'bonus_amount' => (float) $existing->bonus_amount,
                 'advance_amount' => (float) $existing->advance_amount,
+                'absence_days' => (int) ($existing->absence_days ?? 0),
+                'absence_deduction' => (float) ($existing->absence_deduction ?? 0),
                 'net_salary' => (float) $existing->net_salary,
                 'status' => 'paid',
                 'paid_at' => $existing->paid_at?->toIso8601String(),
@@ -130,8 +132,55 @@ class AdminHrPayrollController extends Controller
             ->where('type', 'advance')
             ->sum('amount'), 2);
 
+        // Absent days & Unpaid Leave Deductions
+        $absentAttendanceDates = HrAttendance::where('hr_staff_id', $staff->id)
+            ->whereBetween('work_date', [$monthStart, $monthEnd])
+            ->where('status', 'absent')
+            ->pluck('work_date')
+            ->map(fn ($d) => $d instanceof \Carbon\CarbonInterface ? $d->toDateString() : substr((string) $d, 0, 10))
+            ->unique()
+            ->values();
+
+        $deductionDaysSet = collect($absentAttendanceDates);
+        $explicitLeaveDeduction = 0.0;
+
+        if ($staff->user_id) {
+            $unpaidLeaves = StaffLeave::where('user_id', $staff->user_id)
+                ->where('status', 'approved')
+                ->whereDate('leave_date', '<=', $monthEnd)
+                ->whereDate('end_date', '>=', $monthStart)
+                ->where(function ($q) {
+                    $q->where('leave_type', 'absent')
+                      ->orWhere('is_paid', false)
+                      ->orWhere('deduction_amount', '>', 0);
+                })
+                ->get();
+
+            foreach ($unpaidLeaves as $ul) {
+                if ((float) ($ul->deduction_amount ?? 0) > 0) {
+                    $explicitLeaveDeduction += (float) $ul->deduction_amount;
+                } elseif ($ul->leave_type === 'absent' || !$ul->is_paid) {
+                    $cursor = Carbon::parse(max($monthStart, $ul->leave_date->toDateString()), self::TIMEZONE);
+                    $endLimit = Carbon::parse(min($monthEnd, $ul->end_date->toDateString()), self::TIMEZONE);
+                    while ($cursor->lessThanOrEqualTo($endLimit)) {
+                        $deductionDaysSet->push($cursor->toDateString());
+                        $cursor->addDay();
+                    }
+                }
+            }
+        }
+
+        $absenceDays = $deductionDaysSet->unique()->count();
         $baseSalary = round((float) $staff->base_salary, 2);
-        $netSalary = max(0.0, round($baseSalary + $otAmount + $bonusAmount - $advanceAmount, 2));
+        $dailyRate = $baseSalary > 0 ? round($baseSalary / 30, 2) : 0.0;
+
+        $manualDeductions = (float) HrSalaryAdjustment::where('hr_staff_id', $staff->id)
+            ->where('month', $month)
+            ->where('type', 'deduction')
+            ->sum('amount');
+
+        $absenceDeduction = round(($absenceDays * $dailyRate) + $explicitLeaveDeduction + $manualDeductions, 2);
+        $netSalary = max(0.0, round($baseSalary + $otAmount + $bonusAmount - $advanceAmount - $absenceDeduction, 2));
 
         return [
             'id' => $existing?->id,
@@ -143,6 +192,8 @@ class AdminHrPayrollController extends Controller
             'overtime_amount' => $otAmount,
             'bonus_amount' => $bonusAmount,
             'advance_amount' => $advanceAmount,
+            'absence_days' => $absenceDays,
+            'absence_deduction' => $absenceDeduction,
             'net_salary' => $netSalary,
             'status' => 'pending',
             'paid_at' => null,
@@ -633,7 +684,7 @@ class AdminHrPayrollController extends Controller
         $validated = $request->validate([
             'hr_staff_id' => 'required|integer|exists:hr_staff_members,id',
             'month' => 'nullable|string|size:7',
-            'type' => 'required|string|in:bonus,advance',
+            'type' => 'required|string|in:bonus,advance,deduction',
             'amount' => 'required|numeric|min:1',
             'entry_date' => 'nullable|date',
             'note' => 'nullable|string|max:255',
@@ -656,9 +707,11 @@ class AdminHrPayrollController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => $validated['type'] === 'advance'
-                ? 'پێشینە / قەرز تۆمارکرا'
-                : 'پاداشت / دەرماڵە تۆمارکرا',
+            'message' => match ($validated['type']) {
+                'advance' => 'پێشینە / قەرز تۆمارکرا',
+                'deduction' => 'لێبڕینی غیاب تۆمارکرا',
+                default => 'پاداشت / دەرماڵە تۆمارکرا',
+            },
             'data' => $adjustment,
         ], 201);
     }
@@ -719,12 +772,14 @@ class AdminHrPayrollController extends Controller
         $result = DB::transaction(function () use ($staff, $month, $calc, $validated, $request) {
             $todayStr = $this->nowLocal()->toDateString();
             $expenseNotes = trim(sprintf(
-                'مووچەی بنەڕەتی: %s | کاتی زیادە (%s کاتژمێر): %s | پاداشت: %s | پێشینە و قەرز: %s%s',
+                'مووچەی بنەڕەتی: %s | کاتی زیادە (%s کاتژمێر): %s | پاداشت: %s | پێشینە و قەرز: %s | لێبڕینی غیاب (%s ڕۆژ): %s%s',
                 number_format($calc['base_salary']),
                 $calc['overtime_hours'],
                 number_format($calc['overtime_amount']),
                 number_format($calc['bonus_amount']),
                 number_format($calc['advance_amount']),
+                $calc['absence_days'],
+                number_format($calc['absence_deduction']),
                 !empty($validated['notes']) ? ' | ' . trim($validated['notes']) : ''
             ));
 
@@ -747,6 +802,8 @@ class AdminHrPayrollController extends Controller
                     'overtime_amount' => $calc['overtime_amount'],
                     'bonus_amount' => $calc['bonus_amount'],
                     'advance_amount' => $calc['advance_amount'],
+                    'absence_days' => $calc['absence_days'],
+                    'absence_deduction' => $calc['absence_deduction'],
                     'net_salary' => $calc['net_salary'],
                     'status' => 'paid',
                     'paid_at' => now(),

@@ -16,6 +16,7 @@ import '../../core/utils/live_route_service.dart';
 import '../../core/utils/time_format_utils.dart';
 import '../../core/providers/order_provider.dart';
 import 'widgets/order_progress_timeline.dart';
+import 'widgets/visit_report_summary_card.dart';
 
 class OrderDetailsScreen extends StatefulWidget {
   final OrderModel order;
@@ -1195,6 +1196,15 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                     ],
                   ),
                 ).animate(delay: 175.ms).fadeIn().slideY(begin: 0.04, end: 0),
+              ],
+
+              if (_currentOrder.visitReport != null) ...[
+                const SizedBox(height: 16),
+                VisitReportSummaryCard(
+                  report: _currentOrder.visitReport!,
+                  showStaffHeader: true,
+                  showPatientName: false,
+                ).animate(delay: 190.ms).fadeIn().slideY(begin: 0.04, end: 0),
               ],
 
               // ── Assigned Pharmacy Card (if Pharmacy) ──

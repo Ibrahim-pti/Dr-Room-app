@@ -87,6 +87,7 @@ class OrderModel {
   final String? staffReplyByNameKmr;
   final String? staffReplyByNameAr;
   final String? staffReplyByNameEn;
+  final Map<String, dynamic>? visitReport;
 
   final double price;
   final DateTime date;
@@ -201,6 +202,7 @@ class OrderModel {
     this.serviceFee,
     this.scheduledAt,
     this.customTitle,
+    this.visitReport,
   });
 
   factory OrderModel.fromJson(Map<String, dynamic> json) {
@@ -340,6 +342,9 @@ class OrderModel {
       scheduledAt: DateTime.tryParse(
         (json['scheduled_at_iso'] ?? json['scheduled_at'] ?? '').toString().replaceFirst(' ', 'T'),
       )?.toLocal(),
+      visitReport: json['visit_report'] is Map
+          ? Map<String, dynamic>.from(json['visit_report'] as Map)
+          : null,
     );
   }
 
@@ -354,6 +359,7 @@ class OrderModel {
     String? prescriptionImage,
     double? serviceFee,
     String? staffReply,
+    Map<String, dynamic>? visitReport,
   }) {
     return OrderModel(
       id: id,
@@ -421,6 +427,7 @@ class OrderModel {
       serviceFee: serviceFee ?? this.serviceFee,
       scheduledAt: scheduledAt,
       customTitle: customTitle,
+      visitReport: visitReport ?? this.visitReport,
     );
   }
 

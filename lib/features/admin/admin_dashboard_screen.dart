@@ -24,6 +24,7 @@ import 'admin_orders_screen.dart';
 import 'admin_pharmacies_screen.dart';
 import 'admin_tickets_screen.dart';
 import 'admin_transactions_screen.dart';
+import 'admin_visit_reports_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -589,7 +590,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // ── 4. Management & Content Grid (Wide Cards) ──
   Widget _buildManagementGrid() {
+    final int totalVisitReports =
+        int.tryParse('${_stats?['total_visit_reports'] ?? 0}') ?? 0;
     final items = <Map<String, dynamic>>[
+      {
+        'perm': AdminPermissions.manageOrders,
+        'title': 'visit_report_title'.tr(),
+        'subtitle': '$totalVisitReports ${'admin_visit_reports_count_sub'.tr()}',
+        'icon': Iconsax.clipboard_tick,
+        'color': const Color(0xFF0D9488),
+        'bg': const Color(0xFFF0FDFA),
+        'screen': const AdminVisitReportsScreen(),
+      },
       {
         'perm': AdminPermissions.viewPayments,
         'title': 'دارایی و داهاتی گشتی',

@@ -264,11 +264,16 @@ class ProviderScheduleController extends Controller
             'user_id' => 'required|integer|exists:users,id',
             'provider_type' => 'nullable|string|in:driver,nurse,lab',
             'leave_date' => 'required|date',
+            'start_time' => 'nullable|string|max:5',
             'end_date' => 'nullable|date|after_or_equal:leave_date',
+            'end_time' => 'nullable|string|max:5',
             'leave_type' => 'nullable|string|in:leave,absent',
+            'leave_category' => 'nullable|string|in:' . implode(',', StaffLeave::CATEGORIES),
             'reason' => 'nullable|string|max:500',
             'admin_note' => 'nullable|string|max:500',
             'status' => 'nullable|string|in:pending,approved,rejected',
+            'is_paid' => 'nullable',
+            'deduction_amount' => 'nullable|numeric|min:0',
         ]);
 
         $leaveDate = Carbon::parse($validated['leave_date'], ProviderSlotService::TIMEZONE)->toDateString();
@@ -278,16 +283,24 @@ class ProviderScheduleController extends Controller
 
         $status = $validated['status'] ?? 'approved';
         $leaveType = $validated['leave_type'] ?? 'leave';
+        $isPaid = array_key_exists('is_paid', $validated)
+            ? filter_var($validated['is_paid'], FILTER_VALIDATE_BOOLEAN)
+            : ($leaveType !== 'absent');
 
         $leave = StaffLeave::create([
             'user_id' => (int) $validated['user_id'],
             'provider_type' => $validated['provider_type'] ?? 'driver',
             'leave_date' => $leaveDate,
+            'start_time' => $validated['start_time'] ?? '00:00',
             'end_date' => $endDate,
+            'end_time' => $validated['end_time'] ?? '23:59',
             'leave_type' => $leaveType,
+            'leave_category' => $validated['leave_category'] ?? ($leaveType === 'absent' ? 'absent' : 'regular'),
             'reason' => $validated['reason'] ?? null,
             'admin_note' => $validated['admin_note'] ?? null,
             'status' => $status,
+            'is_paid' => $isPaid,
+            'deduction_amount' => (float) ($validated['deduction_amount'] ?? 0),
             'reviewed_by' => $status !== 'pending' ? $request->user()?->id : null,
             'reviewed_at' => $status !== 'pending' ? now() : null,
         ]);
@@ -307,9 +320,23 @@ class ProviderScheduleController extends Controller
 
     public function approveLeave(Request $request, int $id)
     {
+        $request->validate([
+            'is_paid' => 'nullable',
+            'deduction_amount' => 'nullable|numeric|min:0',
+            'admin_note' => 'nullable|string|max:500',
+        ]);
+
         $leave = StaffLeave::findOrFail($id);
+        $isPaid = $request->has('is_paid')
+            ? filter_var($request->input('is_paid'), FILTER_VALIDATE_BOOLEAN)
+            : ($leave->leave_type !== 'absent');
+
         $leave->update([
             'status' => 'approved',
+            'is_paid' => $isPaid,
+            'deduction_amount' => $request->has('deduction_amount')
+                ? (float) $request->input('deduction_amount')
+                : ($leave->deduction_amount ?? 0),
             'reviewed_by' => $request->user()?->id,
             'reviewed_at' => now(),
             'admin_note' => $request->input('admin_note', $leave->admin_note),
@@ -378,8 +405,12 @@ class ProviderScheduleController extends Controller
 
         $validated = $request->validate([
             'leave_date' => 'required|date',
+            'start_time' => 'nullable|string|max:5',
             'end_date' => 'nullable|date|after_or_equal:leave_date',
+            'end_time' => 'nullable|string|max:5',
+            'leave_category' => 'nullable|string|in:regular,sick,emergency,shift_swap',
             'reason' => 'required|string|max:500',
+            'attachment' => 'nullable|image|mimes:jpeg,jpg,png,webp|max:10240',
         ]);
 
         $leaveDate = Carbon::parse($validated['leave_date'], ProviderSlotService::TIMEZONE)->toDateString();
@@ -387,14 +418,30 @@ class ProviderScheduleController extends Controller
             ? Carbon::parse($validated['end_date'], ProviderSlotService::TIMEZONE)->toDateString()
             : $leaveDate;
 
+        $attachmentPath = null;
+        if ($request->hasFile('attachment')) {
+            $file = $request->file('attachment');
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+            $filename = 'leave_' . $user->id . '_' . time() . '.' . $ext;
+            $attachmentPath = 'storage/' . $file->storeAs('staff_leaves', $filename, 'public');
+        }
+
+        $category = $validated['leave_category'] ?? 'regular';
+
         $leave = StaffLeave::create([
             'user_id' => $user->id,
             'provider_type' => 'driver',
             'leave_date' => $leaveDate,
+            'start_time' => $validated['start_time'] ?? '00:00',
             'end_date' => $endDate,
+            'end_time' => $validated['end_time'] ?? '23:59',
             'leave_type' => 'leave',
+            'leave_category' => $category,
             'reason' => trim($validated['reason']),
+            'attachment_path' => $attachmentPath,
             'status' => 'pending',
+            'is_paid' => true,
+            'deduction_amount' => 0,
         ]);
 
         $rangeLabel = $leaveDate === $endDate ? $leaveDate : "$leaveDate → $endDate";

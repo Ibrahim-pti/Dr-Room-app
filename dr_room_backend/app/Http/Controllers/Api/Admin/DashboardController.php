@@ -61,6 +61,11 @@ class DashboardController extends Controller
                 ->whereIn('status', ['online', 'late'])
                 ->count();
         } catch (\Throwable $e) {}
+
+        $totalVisitReports = 0;
+        try {
+            $totalVisitReports = \App\Models\VisitReport::count();
+        } catch (\Throwable $e) {}
         
         $recentAppointments = Appointment::with(['patient', 'doctor.user'])
             ->orderBy('id', 'desc')
@@ -93,6 +98,7 @@ class DashboardController extends Controller
             'total_appointments' => $totalAppointments,
             'total_hr_staff' => $totalHrStaff,
             'online_hr_staff' => $onlineHrStaff,
+            'total_visit_reports' => $totalVisitReports,
             'recent_appointments' => $recentAppointments,
             'recent_orders' => $recentOrders,
         ]);

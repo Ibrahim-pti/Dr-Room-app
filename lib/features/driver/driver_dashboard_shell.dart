@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' as intl;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -16,10 +18,13 @@ import '../../core/utils/api_client.dart';
 import '../../core/utils/date_format_utils.dart';
 import '../../core/utils/driver_profile_helper.dart';
 import '../../core/utils/erbil_map_service.dart';
+import '../../core/utils/image_compress_helper.dart';
 import '../../core/utils/live_route_service.dart';
 import '../../core/utils/time_format_utils.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 import '../../main.dart';
+import '../orders/widgets/visit_report_summary_card.dart';
+import 'visit_report_form_sheet.dart';
 
 class DriverDashboardShell extends StatefulWidget {
   const DriverDashboardShell({super.key});
@@ -844,6 +849,24 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     bool confirm = false,
   }) async {
     final id = order['id'].toString();
+    final isNursing = order['is_nursing'] == true;
+
+    // Require Visit Report & Vitals modal before marking a home nursing visit Completed
+    if (nextStatus == 'delivered' && isNursing) {
+      final orderMap = Map<String, dynamic>.from(order as Map);
+      await VisitReportFormSheet.show(
+        context,
+        order: orderMap,
+        onSubmitted: () {
+          if (mounted) {
+            _toast('visit_report_saved_ok'.tr());
+            _loadDashboard(silent: false);
+          }
+        },
+      );
+      return;
+    }
+
     if (confirm) {
       final paymentMethod = (order['payment_method'] ?? '').toString();
       final totalStr = _formatIqd(order['total_price']);
@@ -2217,6 +2240,56 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ],
+
+          if (order['visit_report'] is Map) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  final vr = Map<String, dynamic>.from(
+                    order['visit_report'] as Map,
+                  );
+                  showAppModalBottomSheet<void>(
+                    context: context,
+                    builder: (_) => AppBottomSheetContainer(
+                      backgroundColor: AppColors.getSurface(context),
+                      horizontalPadding: 16,
+                      topPadding: 12,
+                      extraBottomPadding: 20,
+                      topRadius: 24,
+                      showDragHandle: true,
+                      child: SingleChildScrollView(
+                        child: VisitReportSummaryCard(
+                          report: vr,
+                          showStaffHeader: true,
+                          showPatientName: true,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Iconsax.clipboard_text, size: 17),
+                label: Text(
+                  'visit_report_view_btn'.tr(),
+                  style: const TextStyle(
+                    fontFamily: 'Rabar',
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF0EA5E9),
+                  side: BorderSide(
+                    color: const Color(0xFF0EA5E9).withValues(alpha: 0.45),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
               ),
             ),
           ],
@@ -5149,11 +5222,25 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
             ..._driverLeaves.take(5).map((l) {
               final status = (l['status'] ?? 'pending').toString();
               final leaveType = (l['leave_type'] ?? 'leave').toString();
+              final leaveCat = (l['leave_category'] ?? 'regular').toString();
               final start = (l['leave_date'] ?? '').toString();
               final end = (l['end_date'] ?? '').toString();
+              final sTime = (l['start_time'] ?? '').toString();
+              final eTime = (l['end_time'] ?? '').toString();
               final reason = (l['reason'] ?? '').toString().trim();
-              final dateLabel =
-                  (end.isNotEmpty && end != start) ? '$start → $end' : start;
+              final attachmentUrl = (l['attachment_url'] ?? '').toString().trim();
+              final isPaid = l['is_paid'] != false;
+              final deduction = double.tryParse('${l['deduction_amount'] ?? 0}') ?? 0;
+
+              final sTime12 = sTime.isNotEmpty
+                  ? TimeFormatUtils.format12TimeString(sTime, localeCode: _localeCode())
+                  : '';
+              final eTime12 = eTime.isNotEmpty
+                  ? TimeFormatUtils.format12TimeString(eTime, localeCode: _localeCode())
+                  : '';
+              final dateLabel = (end.isNotEmpty && end != start)
+                  ? '$start $sTime12 → $end $eTime12'
+                  : '$start ($sTime12 - $eTime12)';
               final statusColor = switch (status) {
                 'approved' => const Color(0xFF059669),
                 'rejected' => const Color(0xFFEF4444),
@@ -5164,9 +5251,14 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                 'rejected' => 'admin_staff_schedule_leave_status_rejected'.tr(),
                 _ => 'admin_staff_schedule_leave_status_pending'.tr(),
               };
-              final typeLabel = leaveType == 'absent'
+              final catLabel = leaveType == 'absent'
                   ? 'admin_staff_schedule_leave_type_absent'.tr()
-                  : 'admin_staff_schedule_leave_type_leave'.tr();
+                  : switch (leaveCat) {
+                      'sick' => 'leave_cat_sick'.tr(),
+                      'emergency' => 'leave_cat_emergency'.tr(),
+                      'shift_swap' => 'leave_cat_shift_swap'.tr(),
+                      _ => 'leave_cat_regular'.tr(),
+                    };
 
               return Container(
                 margin: const EdgeInsets.only(top: 6),
@@ -5194,7 +5286,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                '$typeLabel • $statusLabel',
+                                '$catLabel • $statusLabel',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -5216,7 +5308,7 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.poppins(
-                                fontSize: 11,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.getTextSubtitle(context),
                               ),
@@ -5225,6 +5317,24 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                         ),
                       ],
                     ),
+                    if (status == 'approved') ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        isPaid
+                            ? 'leave_paid_badge'.tr()
+                            : (deduction > 0
+                                  ? '${'leave_unpaid_badge'.tr()} (${_formatIqd(deduction)})'
+                                  : 'leave_unpaid_badge'.tr()),
+                        style: TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                          color: isPaid
+                              ? const Color(0xFF059669)
+                              : const Color(0xFFEF4444),
+                        ),
+                      ),
+                    ],
                     if (reason.isNotEmpty) ...[
                       const SizedBox(height: 5),
                       Text(
@@ -5233,6 +5343,19 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                           fontFamily: 'Rabar',
                           fontSize: 11.5,
                           color: AppColors.getTextTitle(context),
+                        ),
+                      ),
+                    ],
+                    if (attachmentUrl.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(
+                          ApiClient.getImageUrl(attachmentUrl),
+                          width: 64,
+                          height: 64,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
                         ),
                       ),
                     ],
@@ -5247,12 +5370,26 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
   }
 
   Future<void> _openRequestLeaveSheet() async {
+    var category = 'regular';
     var fromDate = DateTime.now();
     var toDate = DateTime.now();
+    var fromTime = const TimeOfDay(hour: 8, minute: 0);
+    var toTime = const TimeOfDay(hour: 16, minute: 0);
     final reasonCtrl = TextEditingController();
+    String? attachmentPath;
+    var compressing = false;
     var submitting = false;
 
     String fmtDate(DateTime dt) => intl.DateFormat('yyyy-MM-dd', 'en').format(dt);
+    String fmtTime24(TimeOfDay t) =>
+        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+    final categories = [
+      ('regular', 'leave_cat_regular'.tr(), const Color(0xFF2563EB)),
+      ('sick', 'leave_cat_sick'.tr(), const Color(0xFFEF4444)),
+      ('emergency', 'leave_cat_emergency'.tr(), const Color(0xFFD97706)),
+      ('shift_swap', 'leave_cat_shift_swap'.tr(), const Color(0xFF7C3AED)),
+    ];
 
     await showAppModalBottomSheet<void>(
       context: context,
@@ -5278,7 +5415,56 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                     color: AppColors.getTextTitle(ctx),
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
+                Text(
+                  'leave_category_label'.tr(),
+                  style: TextStyle(
+                    fontFamily: 'Rabar',
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.getTextSubtitle(ctx),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: categories.map((cat) {
+                    final selected = category == cat.$1;
+                    return GestureDetector(
+                      onTap: () => setModalState(() => category = cat.$1),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? cat.$3
+                              : AppColors.getBackground(ctx),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: selected
+                                ? cat.$3
+                                : AppColors.getBorder(ctx),
+                          ),
+                        ),
+                        child: Text(
+                          cat.$2,
+                          style: TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: selected
+                                ? Colors.white
+                                : AppColors.getTextTitle(ctx),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
@@ -5301,17 +5487,43 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                             });
                           }
                         },
-                        icon: const Icon(Iconsax.calendar_1, size: 15),
+                        icon: const Icon(Iconsax.calendar_1, size: 14),
                         label: Text(
                           '${'admin_staff_schedule_leave_from'.tr()}: ${fmtDate(fromDate)}',
                           style: const TextStyle(
                             fontFamily: 'Rabar',
-                            fontSize: 11,
+                            fontSize: 10.5,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showTimePicker(
+                            context: ctx,
+                            initialTime: fromTime,
+                          );
+                          if (picked != null) {
+                            setModalState(() => fromTime = picked);
+                          }
+                        },
+                        icon: const Icon(Iconsax.clock, size: 14),
+                        label: Text(
+                          '${'leave_start_time'.tr()}: ${TimeFormatUtils.formatTimeOfDay12(fromTime, localeCode: _localeCode())}',
+                          style: const TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 10.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () async {
@@ -5327,12 +5539,34 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                             setModalState(() => toDate = picked);
                           }
                         },
-                        icon: const Icon(Iconsax.calendar_1, size: 15),
+                        icon: const Icon(Iconsax.calendar_1, size: 14),
                         label: Text(
                           '${'admin_staff_schedule_leave_to'.tr()}: ${fmtDate(toDate)}',
                           style: const TextStyle(
                             fontFamily: 'Rabar',
-                            fontSize: 11,
+                            fontSize: 10.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showTimePicker(
+                            context: ctx,
+                            initialTime: toTime,
+                          );
+                          if (picked != null) {
+                            setModalState(() => toTime = picked);
+                          }
+                        },
+                        icon: const Icon(Iconsax.clock, size: 14),
+                        label: Text(
+                          '${'leave_end_time'.tr()}: ${TimeFormatUtils.formatTimeOfDay12(toTime, localeCode: _localeCode())}',
+                          style: const TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 10.5,
                           ),
                         ),
                       ),
@@ -5354,6 +5588,79 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'leave_attachment_label'.tr(),
+                        style: TextStyle(
+                          fontFamily: 'Rabar',
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.getTextTitle(ctx),
+                        ),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: compressing
+                          ? null
+                          : () async {
+                              setModalState(() => compressing = true);
+                              final path = await ImageCompressHelper.pickAndCompress(
+                                source: ImageSource.gallery,
+                              );
+                              if (ctx.mounted) {
+                                setModalState(() {
+                                  compressing = false;
+                                  if (path != null) attachmentPath = path;
+                                });
+                              }
+                            },
+                      icon: const Icon(Iconsax.gallery, size: 14),
+                      label: Text('visit_report_gallery'.tr()),
+                    ),
+                  ],
+                ),
+                if (compressing) const LinearProgressIndicator(),
+                if (attachmentPath != null) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Stack(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.file(
+                            File(attachmentPath!),
+                            width: 72,
+                            height: 72,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        Positioned(
+                          top: 2,
+                          right: 2,
+                          child: GestureDetector(
+                            onTap: () => setModalState(() => attachmentPath = null),
+                            child: Container(
+                              padding: const EdgeInsets.all(2),
+                              decoration: const BoxDecoration(
+                                color: Colors.black54,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.close_rounded,
+                                size: 13,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 ElevatedButton(
                   onPressed: submitting
@@ -5374,14 +5681,25 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
                           }
                           setModalState(() => submitting = true);
                           try {
-                            final res = await ApiClient.post(
-                              '/driver/leaves',
-                              body: {
-                                'leave_date': fmtDate(fromDate),
-                                'end_date': fmtDate(toDate),
-                                'reason': reason,
-                              },
-                            );
+                            final fields = {
+                              'leave_category': category,
+                              'leave_date': fmtDate(fromDate),
+                              'start_time': fmtTime24(fromTime),
+                              'end_date': fmtDate(toDate),
+                              'end_time': fmtTime24(toTime),
+                              'reason': reason,
+                            };
+                            final res = attachmentPath != null
+                                ? await ApiClient.uploadMultipart(
+                                    '/driver/leaves',
+                                    fields: fields,
+                                    fileField: 'attachment',
+                                    filePath: attachmentPath,
+                                  )
+                                : await ApiClient.post(
+                                    '/driver/leaves',
+                                    body: fields,
+                                  );
                             if (!ctx.mounted) return;
                             if (res.statusCode == 201 || res.statusCode == 200) {
                               Navigator.pop(ctx);
@@ -5842,7 +6160,128 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
             ),
           ),
 
-          const SizedBox(height: 22),
+          const SizedBox(height: 14),
+          InkWell(
+            onTap: _openRequestLeaveSheet,
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.getSurface(context),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: const Color(0xFFD97706).withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD97706).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      Iconsax.calendar_add,
+                      size: 20,
+                      color: Color(0xFFD97706),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'driver_request_leave_btn'.tr(),
+                          style: const TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'driver_my_leaves_title'.tr(),
+                          style: TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 11,
+                            color: AppColors.getTextSubtitle(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_left_rounded,
+                    color: Color(0xFFD97706),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          InkWell(
+            onTap: _openDriverVisitReportsHistory,
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.getSurface(context),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: const Color(0xFF0EA5E9).withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0EA5E9).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      Iconsax.clipboard_tick,
+                      size: 20,
+                      color: Color(0xFF0EA5E9),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'visit_report_title'.tr(),
+                          style: const TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'visit_report_driver_history_sub'.tr(),
+                          style: TextStyle(
+                            fontFamily: 'Rabar',
+                            fontSize: 11,
+                            color: AppColors.getTextSubtitle(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_left_rounded,
+                    color: Color(0xFF0EA5E9),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 16),
           ElevatedButton.icon(
             onPressed: _logout,
             icon: const Icon(Iconsax.logout, size: 18),
@@ -5936,6 +6375,96 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _openDriverVisitReportsHistory() async {
+    List<Map<String, dynamic>> reports = [];
+    var loading = true;
+    var loadedOnce = false;
+
+    await showAppModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (sheetCtx, setModalState) {
+          if (!loadedOnce) {
+            loadedOnce = true;
+            ApiClient.get('/driver/visit-reports').then((res) {
+              if (!sheetCtx.mounted) return;
+              if (res.statusCode == 200) {
+                final decoded = jsonDecode(res.body);
+                reports = (decoded['data'] as List? ?? [])
+                    .whereType<Map>()
+                    .map((e) => Map<String, dynamic>.from(e))
+                    .toList();
+              }
+              setModalState(() => loading = false);
+            }).catchError((_) {
+              if (sheetCtx.mounted) setModalState(() => loading = false);
+            });
+          }
+
+          return AppBottomSheetContainer(
+            backgroundColor: AppColors.getBackground(sheetCtx),
+            horizontalPadding: 16,
+            topPadding: 12,
+            extraBottomPadding: 20,
+            topRadius: 24,
+            showDragHandle: true,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(sheetCtx).size.height * 0.82,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'visit_report_title'.tr(),
+                    style: const TextStyle(
+                      fontFamily: 'Rabar',
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (loading)
+                    const Padding(
+                      padding: EdgeInsets.all(28),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (reports.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Center(
+                        child: Text(
+                          'visit_report_empty'.tr(),
+                          style: TextStyle(
+                            fontFamily: 'Rabar',
+                            color: AppColors.getTextSubtitle(sheetCtx),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: reports.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (_, i) => VisitReportSummaryCard(
+                          report: reports[i],
+                          showStaffHeader: true,
+                          showPatientName: true,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
