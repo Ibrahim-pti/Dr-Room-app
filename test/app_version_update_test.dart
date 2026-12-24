@@ -150,7 +150,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('v1.0.6'), findsOneWidget);
+    expect(find.text('v${AppVersionService.currentAppVersion}'), findsOneWidget);
     expect(find.text('Google Play: v1.0.8'), findsOneWidget);
     expect(find.text('App Store: v1.0.8'), findsOneWidget);
     expect(find.text('admin_version_sync_btn'), findsOneWidget);
