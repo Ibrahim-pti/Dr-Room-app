@@ -462,6 +462,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
             Route::get('/report-settings', [\App\Http\Controllers\Api\Admin\ReportSettingsController::class, 'index']);
             Route::post('/report-settings', [\App\Http\Controllers\Api\Admin\ReportSettingsController::class, 'update']);
+
+            Route::get('/ai-settings', [\App\Http\Controllers\Api\Admin\AdminAiSettingsController::class, 'index']);
+            Route::post('/ai-settings', [\App\Http\Controllers\Api\Admin\AdminAiSettingsController::class, 'update']);
+            Route::post('/ai-settings/test', [\App\Http\Controllers\Api\Admin\AdminAiSettingsController::class, 'test']);
         });
 
         // ─── Commission, Expenses & Analytics (Payments) ─────────────────────

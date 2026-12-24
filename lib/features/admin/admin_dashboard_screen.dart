@@ -11,6 +11,7 @@ import '../../core/widgets/app_bottom_sheet.dart';
 import '../home/main_shell.dart';
 import 'admin_app_bar.dart';
 import 'admin_analytics_screen.dart';
+import 'admin_ai_settings_screen.dart';
 import 'admin_articles_screen.dart';
 import 'admin_banners_screen.dart';
 import 'admin_coupons_screen.dart';
@@ -637,6 +638,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'color': const Color(0xFF4F46E5),
         'bg': const Color(0xFFEEF2FF),
         'screen': const AdminFeedbackScreen(),
+      },
+      {
+        'perm': AdminPermissions.manageContent,
+        'title': 'admin_ai_title'.tr(),
+        'subtitle': 'admin_ai_subtitle'.tr(),
+        'icon': Iconsax.cpu_setting,
+        'color': const Color(0xFF2563EB),
+        'bg': const Color(0xFFEFF6FF),
+        'screen': const AdminAiSettingsScreen(),
       },
       {
         'perm': AdminPermissions.manageContent,

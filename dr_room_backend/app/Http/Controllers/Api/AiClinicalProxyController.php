@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\AiConfigService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -23,8 +24,8 @@ class AiClinicalProxyController extends Controller
             'model' => 'nullable|string|max:64',
         ]);
 
-        $rawKeys = (string) config('services.gemini.key', '');
-        $keys = array_values(array_filter(array_map('trim', explode(',', $rawKeys))));
+        $gemini = AiConfigService::gemini();
+        $keys = $gemini['keys'];
 
         if ($keys === []) {
             return response()->json([
@@ -32,16 +33,11 @@ class AiClinicalProxyController extends Controller
             ], 503);
         }
 
-        $allowedModels = [
-            'gemini-3.5-flash-lite',
-            'gemini-3.1-flash-lite',
-            'gemini-flash-lite-latest',
-            'gemini-flash-latest',
-        ];
+        $allowedModels = AiConfigService::ALLOWED_MODELS;
         $requestedModel = trim((string) ($validated['model'] ?? ''));
         $model = in_array($requestedModel, $allowedModels, true)
             ? $requestedModel
-            : (string) config('services.gemini.vision_model', 'gemini-3.5-flash-lite');
+            : $gemini['vision_model'];
 
         $parts = [['text' => $validated['prompt']]];
         if (!empty($validated['image_base64'])) {

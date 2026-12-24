@@ -134,8 +134,13 @@ PROMPT;
      */
     private function providers(): array
     {
+        $gemini = AiConfigService::gemini();
+
         return [
-            'gemini' => config('services.gemini'),
+            'gemini' => [
+                'key' => $gemini['key'],
+                'vision_model' => $gemini['vision_model'],
+            ],
             'groq' => config('services.groq'),
             'mistral' => config('services.mistral'),
         ];
