@@ -2092,5 +2092,7 @@
   "admin_version_preview_btn": "Preview Dialog",
   "admin_version_save_btn": "Save Settings",
   "admin_version_saved_toast": "App version settings saved",
-  "admin_version_synced_toast": "Synced versions from App Store & Google Play"
+  "admin_version_synced_toast": "Synced versions from App Store & Google Play",
+  "delete": "Delete",
+  "status": "Status"
 }

@@ -2092,5 +2092,7 @@
   "admin_version_preview_btn": "پێشبینینی پەنجەرە",
   "admin_version_save_btn": "پاشەکەوتکردن",
   "admin_version_saved_toast": "ڕێکخستنی وەشان و ئەپدەیت بە سەرکەوتوویی نوێکرایەوە",
-  "admin_version_synced_toast": "پشکنینی ستۆرەکانی App Store و Google Play تەواو بوو"
+  "admin_version_synced_toast": "پشکنینی ستۆرەکانی App Store و Google Play تەواو بوو",
+  "delete": "سڕینەوە",
+  "status": "دۆخ"
 }
