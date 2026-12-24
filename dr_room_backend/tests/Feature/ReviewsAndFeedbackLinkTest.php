@@ -79,7 +79,12 @@ class ReviewsAndFeedbackLinkTest extends TestCase
         $this->assertSame(0, $labA->reviews()->count());
         $this->assertSame(1, $labB->reviews()->count());
 
-        // Appears in Lab B's Web Portal reviews page & dashboard
+        // Appears in Lab B's Web Portal reviews page & dashboard with refined Sapphire Blue theme
+        $this->actingAs($labUserB)->get('/lab/dashboard')
+            ->assertOk()
+            ->assertSee('#1e40af')
+            ->assertSee('#f3f7fc');
+
         $this->actingAs($labUserB)->get('/lab/reviews')
             ->assertOk()
             ->assertSee('نوێکرایەوە بۆ زۆر نایاب');
@@ -138,6 +143,11 @@ class ReviewsAndFeedbackLinkTest extends TestCase
             'comment' => 'پەرستاری دەستسووک و ڕێکوپێک',
         ])->assertCreated()
             ->assertJsonPath('total_reviews', 1);
+
+        $this->actingAs($nurseUser)->get('/nurse/dashboard')
+            ->assertOk()
+            ->assertSee('#0f766e')
+            ->assertSee('#f3f9f8');
 
         $this->actingAs($nurseUser)->get('/nurse/reviews')
             ->assertOk()

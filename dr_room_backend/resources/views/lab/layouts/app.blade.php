@@ -11,12 +11,12 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <style>
-        body { font-family: 'Rabar', 'Inter', sans-serif; background: #f8fafc; margin: 0; }
-        * { font-family: 'Rabar', sans-serif; }
+        body { font-family: 'Rabar', 'Inter', sans-serif; background: #f3f7fc; color: #0f172a; margin: 0; }
+        * { font-family: 'Rabar', sans-serif; box-sizing: border-box; }
         ::-webkit-scrollbar { width: 5px; }
         ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: rgba(139,92,246,0.3); border-radius: 10px; }
-        ::-webkit-scrollbar-thumb:hover { background: rgba(139,92,246,0.5); }
+        ::-webkit-scrollbar-thumb { background: rgba(29,78,216,0.24); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(29,78,216,0.42); }
         
         .table-responsive {
             width: 100%;
@@ -32,58 +32,58 @@
         .dr-sidebar {
             position: fixed; top: 0; right: 0; width: 270px; height: 100vh;
             background: #ffffff;
-            border-left: 1px solid #e2e8f0;
+            border-left: 1px solid #dce6f5;
             z-index: 50; display: flex; flex-direction: column;
             transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1); overflow: hidden;
         }
         .dr-sidebar.collapsed { transform: translateX(100%); }
-        .dr-sidebar .logo-area { padding: 24px 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #f1f5f9; }
-        .dr-sidebar .logo-icon { width: 42px; height: 42px; background: #f5f3ff; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
-        .dr-sidebar .logo-text { font-size: 1.4rem; font-weight: 800; color: #1e293b; letter-spacing: -0.02em; }
+        .dr-sidebar .logo-area { padding: 22px 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #e8f0fb; background: #f8fbff; }
+        .dr-sidebar .logo-icon { width: 42px; height: 42px; background: #eff6ff; border-radius: 12px; display: flex; align-items: center; justify-content: center; border: 1px solid #bfdbfe; }
+        .dr-sidebar .logo-text { font-size: 1.35rem; font-weight: 800; color: #1d4ed8; letter-spacing: -0.02em; }
 
         .dr-sidebar nav { flex: 1; overflow-y: auto; padding: 16px 12px; }
         .dr-sidebar nav::-webkit-scrollbar { width: 3px; }
-        .dr-sidebar nav::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+        .dr-sidebar nav::-webkit-scrollbar-thumb { background: #bfdbfe; border-radius: 10px; }
 
-        .nav-item { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 10px; color: #64748b; font-weight: 600; font-size: 0.88rem; cursor: pointer; transition: all 0.2s ease; text-decoration: none; border: none; background: none; width: 100%; text-align: right; }
-        .nav-item:hover { background: #f8fafc; color: #1e293b; }
-        .nav-item.active { background: #f5f3ff; color: #7c3aed; font-weight: 700; }
+        .nav-item { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px; color: #475569; font-weight: 600; font-size: 0.88rem; cursor: pointer; transition: all 0.18s ease; text-decoration: none; border: 1px solid transparent; background: none; width: 100%; text-align: right; margin-bottom: 2px; }
+        .nav-item:hover { background: #f4f8ff; color: #0f172a; }
+        .nav-item.active { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; font-weight: 800; }
         .nav-item svg { width: 20px; height: 20px; flex-shrink: 0; }
         .nav-item .chevron { margin-right: auto; margin-left: 0; transition: transform 0.25s ease; }
         .nav-item .chevron.open { transform: rotate(180deg); }
 
         .nav-sub { padding-right: 44px; padding-left: 8px; overflow: hidden; max-height: 0; transition: max-height 0.3s ease; }
         .nav-sub.open { max-height: 300px; }
-        .nav-sub a { display: block; padding: 8px 12px; font-size: 0.82rem; color: #94a3b8; text-decoration: none; border-radius: 8px; transition: all 0.2s ease; font-weight: 500; }
-        .nav-sub a:hover { color: #1e293b; background: #f8fafc; }
-        .nav-sub a.active { color: #7c3aed; font-weight: 700; }
+        .nav-sub a { display: block; padding: 8px 12px; font-size: 0.82rem; color: #64748b; text-decoration: none; border-radius: 8px; transition: all 0.2s ease; font-weight: 500; }
+        .nav-sub a:hover { color: #0f172a; background: #f4f8ff; }
+        .nav-sub a.active { color: #1d4ed8; font-weight: 700; }
 
-        .nav-label { font-size: 0.7rem; font-weight: 700; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.08em; padding: 16px 14px 6px; }
+        .nav-label { font-size: 0.72rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; padding: 16px 14px 6px; }
 
-        .sidebar-footer { padding: 16px; border-top: 1px solid #f1f5f9; }
-        .logout-btn { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 10px; color: #fca5a5; font-weight: 600; font-size: 0.88rem; cursor: pointer; transition: all 0.2s ease; border: none; background: none; width: 100%; text-align: right; }
-        .logout-btn:hover { background: rgba(239,68,68,0.12); color: #fecaca; }
+        .sidebar-footer { padding: 16px; border-top: 1px solid #e8f0fb; background: #fafcff; }
+        .logout-btn { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px; color: #dc2626; font-weight: 700; font-size: 0.88rem; cursor: pointer; transition: all 0.2s ease; border: 1px solid transparent; background: #fef2f2; width: 100%; text-align: right; }
+        .logout-btn:hover { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
         .logout-btn svg { width: 20px; height: 20px; }
 
-        .sidebar-overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.5); backdrop-filter: blur(4px); z-index: 40; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+        .sidebar-overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.45); backdrop-filter: blur(4px); z-index: 40; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
         .sidebar-overlay.show { opacity: 1; pointer-events: auto; }
 
         .dr-main { margin-right: 270px; min-height: 100vh; min-width: 0; transition: margin-right 0.35s cubic-bezier(0.4, 0, 0.2, 1); }
-        .dr-header { position: sticky; top: 0; z-index: 30; height: 68px; background: rgba(255,255,255,0.85); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid rgba(0,0,0,0.04); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; }
-        .dr-header .menu-btn { display: none; width: 40px; height: 40px; border-radius: 10px; border: none; background: #f1f5f9; color: #64748b; cursor: pointer; align-items: center; justify-content: center; transition: all 0.2s ease; }
-        .dr-header .menu-btn:hover { background: #e2e8f0; color: #334155; }
+        .dr-header { position: sticky; top: 0; z-index: 30; height: 68px; background: rgba(255,255,255,0.92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid #dce6f5; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; }
+        .dr-header .menu-btn { display: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid #dce6f5; background: #f4f8ff; color: #1d4ed8; cursor: pointer; align-items: center; justify-content: center; transition: all 0.2s ease; }
+        .dr-header .menu-btn:hover { background: #eff6ff; color: #1d4ed8; }
         .dr-header .menu-btn svg { width: 22px; height: 22px; }
 
         .header-profile { display: flex; align-items: center; gap: 12px; }
         .header-profile .info { text-align: right; }
-        .header-profile .info .name { font-size: 0.88rem; font-weight: 700; color: #1e293b; }
-        .header-profile .info .role { font-size: 0.75rem; color: #94a3b8; font-weight: 500; }
-        .header-profile .avatar { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #ede9fe, #e0e7ff); display: flex; align-items: center; justify-content: center; font-weight: 700; color: #7c3aed; font-size: 1rem; overflow: hidden; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .header-profile .info .name { font-size: 0.88rem; font-weight: 800; color: #0f172a; }
+        .header-profile .info .role { font-size: 0.75rem; color: #2563eb; font-weight: 600; }
+        .header-profile .avatar { width: 40px; height: 40px; border-radius: 50%; background: #eff6ff; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #1d4ed8; font-size: 1rem; overflow: hidden; border: 1.5px solid #bfdbfe; }
         .header-profile .avatar img { width: 100%; height: 100%; object-fit: cover; }
 
-        .notif-btn { position: relative; width: 40px; height: 40px; border-radius: 50%; border: none; background: #f8fafc; color: #94a3b8; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease; }
-        .notif-btn:hover { background: #f1f5f9; color: #64748b; }
-        .notif-btn svg { width: 22px; height: 22px; }
+        .notif-btn { position: relative; width: 40px; height: 40px; border-radius: 12px; border: 1px solid #dce6f5; background: #f8fbff; color: #475569; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease; }
+        .notif-btn:hover { background: #eff6ff; color: #1d4ed8; }
+        .notif-btn svg { width: 20px; height: 20px; }
         .notif-btn .dot { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; background: #ef4444; border-radius: 50%; border: 2px solid #fff; }
 
         .dr-content { padding: 24px; width: 100%; max-width: 1280px; margin: 0 auto; }

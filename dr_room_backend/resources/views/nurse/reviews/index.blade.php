@@ -13,7 +13,7 @@
 @endphp
 
 <!-- Summary Card -->
-<div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6 mb-6">
+<div class="bg-white rounded-2xl border border-[#d9ece8] p-6 mb-6">
     <div class="grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
         <div class="text-center md:border-l md:border-slate-200">
             <p class="text-5xl font-extrabold text-slate-800">{{ number_format($average, 1) }}</p>
@@ -43,7 +43,7 @@
 </div>
 
 <!-- Review list -->
-<div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 overflow-hidden">
+<div class="bg-white rounded-2xl border border-[#d9ece8] overflow-hidden">
     @forelse($reviews as $review)
         <div class="p-5 {{ !$loop->last ? 'border-b border-slate-100' : '' }}">
             <div class="flex items-start justify-between gap-4">
