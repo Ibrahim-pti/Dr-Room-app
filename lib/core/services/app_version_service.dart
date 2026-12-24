@@ -32,7 +32,7 @@ class AppVersionDecision {
 class AppVersionService {
   static const String currentAppVersion = String.fromEnvironment(
     'APP_VERSION',
-    defaultValue: '1.0.6',
+    defaultValue: '1.0.7',
   );
   static const String fallbackAndroidPackage = 'com.drroom.app';
   static const String fallbackWebsiteUrl = 'https://sys.shaqamonline.org';

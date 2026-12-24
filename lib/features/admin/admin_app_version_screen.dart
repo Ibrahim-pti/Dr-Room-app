@@ -69,7 +69,7 @@ class _AdminAppVersionScreenState extends State<AdminAppVersionScreen> {
   }
 
   void _applyData(Map<String, dynamic> d) {
-    _latestCtrl.text = (d['latest_version'] ?? '1.0.6').toString();
+    _latestCtrl.text = (d['latest_version'] ?? '1.0.7').toString();
     _minCtrl.text = (d['min_required_version'] ?? '1.0.0').toString();
     _forceUpdate = d['force_update'] == true;
     _autoStoreCheck = d['auto_store_check'] != false;

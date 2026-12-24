@@ -13,7 +13,7 @@ class AppVersionConfigService
     private const GROUP = 'app_version';
     private const CACHE_KEY = 'app_version_store_probe_v1';
 
-    public const DEFAULT_LATEST_VERSION = '1.0.6';
+    public const DEFAULT_LATEST_VERSION = '1.0.7';
     public const DEFAULT_MIN_VERSION = '1.0.0';
     public const DEFAULT_ANDROID_PACKAGE = 'com.drroom.app';
     public const DEFAULT_IOS_BUNDLE_ID = 'com.drroom.drRoom';

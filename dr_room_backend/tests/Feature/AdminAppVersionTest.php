@@ -28,10 +28,10 @@ class AdminAppVersionTest extends TestCase
         $admin = $this->createUser('admin', 'Yahya Admin', '07506148003');
         $patient = $this->createUser('patient', 'Patient Ali', '07501112233');
 
-        // Default public /app-version matches 1.0.6 and has no placeholder 6400000000
+        // Default public /app-version matches 1.0.7 and has no placeholder 6400000000
         $defaultPublic = $this->getJson('/api/app-version')
             ->assertOk()
-            ->assertJsonPath('latest_version', '1.0.6')
+            ->assertJsonPath('latest_version', '1.0.7')
             ->assertJsonPath('force_update', false)
             ->assertJsonPath('ios_store_url', '');
         $this->assertStringNotContainsString('6400000000', $defaultPublic->getContent());
