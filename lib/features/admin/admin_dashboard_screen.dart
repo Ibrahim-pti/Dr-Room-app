@@ -12,6 +12,7 @@ import '../home/main_shell.dart';
 import 'admin_app_bar.dart';
 import 'admin_analytics_screen.dart';
 import 'admin_ai_settings_screen.dart';
+import 'admin_app_version_screen.dart';
 import 'admin_articles_screen.dart';
 import 'admin_banners_screen.dart';
 import 'admin_coupons_screen.dart';
@@ -647,6 +648,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'color': const Color(0xFF2563EB),
         'bg': const Color(0xFFEFF6FF),
         'screen': const AdminAiSettingsScreen(),
+      },
+      {
+        'perm': AdminPermissions.manageContent,
+        'title': 'admin_version_title'.tr(),
+        'subtitle': 'admin_version_subtitle'.tr(),
+        'icon': Iconsax.refresh_circle,
+        'color': const Color(0xFF0D9488),
+        'bg': const Color(0xFFF0FDFA),
+        'screen': const AdminAppVersionScreen(),
       },
       {
         'perm': AdminPermissions.manageContent,

@@ -12,6 +12,7 @@ import 'package:intl/intl.dart' as intl;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/services/app_version_service.dart';
 import '../../core/services/driver_earnings_pdf_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_client.dart';
@@ -95,6 +96,9 @@ class _DriverDashboardShellState extends State<DriverDashboardShell> {
     _ensureLocationAndFetch();
     _loadDashboard();
     _loadDriverSchedule();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppVersionService.checkAppVersion(context);
+    });
     _refreshTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       if (mounted) _loadDashboard(silent: true);
     });

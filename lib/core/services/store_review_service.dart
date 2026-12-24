@@ -3,19 +3,27 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/dr_room_fonts.dart';
 import '../widgets/app_bottom_sheet.dart';
+import 'app_version_service.dart';
 
 class StoreReviewService {
-  static const String androidPackageName = 'com.drroom.app';
-  static const String appleAppId = '6400000000';
+  static Future<void> openStoreReview([BuildContext? context]) async {
+    final isIOS =
+        context != null && Theme.of(context).platform == TargetPlatform.iOS;
+    final urls = await AppVersionService.getCachedStoreUrls();
 
-  static void openStoreReview([BuildContext? context]) async {
-    final playStoreUrl = 'https://play.google.com/store/apps/details?id=$androidPackageName';
-    final appStoreUrl = 'https://apps.apple.com/app/id$appleAppId?action=write-review';
+    String targetUrl;
+    if (isIOS) {
+      if (urls.iosUrl.isNotEmpty) {
+        final sep = urls.iosUrl.contains('?') ? '&' : '?';
+        targetUrl = '${urls.iosUrl}${sep}action=write-review';
+      } else {
+        targetUrl = AppVersionService.fallbackWebsiteUrl;
+      }
+    } else {
+      targetUrl = urls.androidUrl;
+    }
 
-    final isIOS = context != null && Theme.of(context).platform == TargetPlatform.iOS;
-    final urlStr = isIOS ? appStoreUrl : playStoreUrl;
-
-    final uri = Uri.parse(urlStr);
+    final uri = Uri.parse(targetUrl);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }

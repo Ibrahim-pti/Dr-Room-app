@@ -21,6 +21,7 @@ import 'admin_staff_screen.dart';
 import 'admin_account_screen.dart';
 import 'admin_activity_log_screen.dart';
 import 'admin_ai_settings_screen.dart';
+import 'admin_app_version_screen.dart';
 import 'admin_ui.dart';
 
 class AdminMenuScreen extends StatefulWidget {
@@ -99,6 +100,14 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
             'icon': Iconsax.cpu_setting,
             'color': const Color(0xFF2563EB),
             'screen': const AdminAiSettingsScreen(),
+          },
+          {
+            'title': 'admin_version_title'.tr(),
+            'permission': AdminPermissions.manageContent,
+            'subtitle': 'admin_version_subtitle'.tr(),
+            'icon': Iconsax.refresh_circle,
+            'color': const Color(0xFF0D9488),
+            'screen': const AdminAppVersionScreen(),
           },
           {
             'title': 'service_fee'.tr(),

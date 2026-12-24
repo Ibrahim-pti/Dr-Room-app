@@ -38,25 +38,7 @@ Route::get('/report-branding', [\App\Http\Controllers\Api\Admin\ReportSettingsCo
 // App Version & Force Update Config
 Route::get('/app-version', function (\Illuminate\Http\Request $request) {
     $lang = \App\Support\ApiLocale::current($request);
-    return response()->json([
-        'latest_version' => '1.0.2',
-        'min_required_version' => '1.0.0',
-        'force_update' => false,
-        'update_title' => \App\Support\ApiLocale::pick([
-            'ckb' => 'وەشانی نوێ بەردەستە',
-            'kmr' => 'ڤێرژنا نوو بەر دەستە',
-            'ar' => 'يتوفر تحديث جديد',
-            'en' => 'New Update Available',
-        ], $lang),
-        'update_message' => \App\Support\ApiLocale::pick([
-            'ckb' => 'تکایە ئەپەکە نوێبکەرەوە بۆ بەدەستهێنانی نوێترین تایبەتمەندی و خزمەتگوزارییە تەندروستییەکان.',
-            'kmr' => 'هیڤیە ئەپێ نوو بکە بۆ ب دەستڤەئینانا نووترین تایبەتمەندی و خزمەتگوزاریێن ساخلەمیێ.',
-            'ar' => 'يرجى تحديث التطبيق للحصول على أحدث الميزات والخدمات الصحية.',
-            'en' => 'Please update the app to get the latest healthcare features and services.',
-        ], $lang),
-        'android_store_url' => 'https://play.google.com/store/apps/details?id=com.drroom.app',
-        'ios_store_url' => 'https://apps.apple.com/app/id6400000000',
-    ]);
+    return response()->json(\App\Services\AppVersionConfigService::publicPayload($lang));
 });
 
 // Public User App Routes
@@ -466,6 +448,10 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/ai-settings', [\App\Http\Controllers\Api\Admin\AdminAiSettingsController::class, 'index']);
             Route::post('/ai-settings', [\App\Http\Controllers\Api\Admin\AdminAiSettingsController::class, 'update']);
             Route::post('/ai-settings/test', [\App\Http\Controllers\Api\Admin\AdminAiSettingsController::class, 'test']);
+
+            Route::get('/app-version', [\App\Http\Controllers\Api\Admin\AdminAppVersionController::class, 'index']);
+            Route::post('/app-version', [\App\Http\Controllers\Api\Admin\AdminAppVersionController::class, 'update']);
+            Route::post('/app-version/sync-stores', [\App\Http\Controllers\Api\Admin\AdminAppVersionController::class, 'syncStores']);
         });
 
         // ─── Commission, Expenses & Analytics (Payments) ─────────────────────
